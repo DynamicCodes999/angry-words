@@ -1,0 +1,33 @@
+import { applyMove, Nope, toView } from '@/lib/game'
+import { ipOf, isFlooding, isSameOrigin, parseMove } from '@/lib/guard'
+import { countFinish, leaderboardOn } from '@/lib/leaderboard'
+import { loadGame, saveGame } from '@/lib/session'
+
+export async function POST(request: Request) {
+  if (!isSameOrigin(request)) return refuse(403, 'something broke. reload the page')
+  if (isFlooding(request)) return refuse(429, 'yo chill. too many tries, wait a minute')
+
+  const move = parseMove(await request.text())
+  if (!move) return refuse(400, 'something broke. reload the page')
+
+  try {
+    const game = applyMove(await loadGame(), move)
+    await saveGame(game)
+    const view = toView(game)
+
+    // Only a guess can end a game, so this runs once per finished daily word.
+    if (move.type === 'guess' && game.daily && view.status !== 'playing' && leaderboardOn) {
+      const finish = view.status === 'won' ? view.rows.length - 1 : 6
+      await countFinish(game.day, ipOf(request), finish).catch((error) => console.error('Leaderboard not updated:', error))
+    }
+    return reply(200, view)
+  } catch (error) {
+    if (error instanceof Nope) return refuse(422, error.message)
+    throw error
+  }
+}
+
+const refuse = (status: number, error: string) => reply(status, { error })
+
+const reply = (status: number, body: object) =>
+  Response.json(body, { status, headers: { 'Cache-Control': 'no-store' } })

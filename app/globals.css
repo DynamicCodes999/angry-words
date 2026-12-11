@@ -1,0 +1,925 @@
+:root {
+  --ink: #26211f;
+  --soft: #6a6f74;
+  --line: #d3d6da;
+  --paper: #fff;
+
+  --hit: #3a8745;
+  --near: #f5c842;
+  --miss: #73777a;
+  --red: #d42a1e;
+
+  --tile: clamp(38px, min(13.4vw, 5.7svh), 58px);
+  --gap: 5px;
+  /* Uneven corners make a straight border look drawn by hand. */
+  --wobble: 255px 18px 225px 18px / 18px 225px 18px 255px;
+  /* The same idea for buttons, where the big one pinches the corners into points. */
+  --wobble-small: 28px 9px 24px 10px / 10px 22px 9px 24px;
+}
+
+* {
+  box-sizing: border-box;
+  margin: 0;
+}
+
+body {
+  background: var(--paper);
+  color: var(--ink);
+  font: 400 16px/1.4 var(--plain), sans-serif;
+}
+
+h1,
+h2,
+h3,
+button,
+.speech,
+.hint,
+.note {
+  font-family: var(--handwritten), sans-serif;
+}
+
+h1,
+h2,
+h3 {
+  font-weight: 800;
+  line-height: 1.1;
+  letter-spacing: -0.01em;
+}
+
+h2 { font-size: 28px }
+h3 { font-size: 19px }
+
+a {
+  color: inherit;
+}
+
+button {
+  padding: 9px 20px;
+  border: 2px solid var(--ink);
+  border-radius: var(--wobble-small);
+  background: var(--paper);
+  color: inherit;
+  font-size: 17px;
+  font-weight: 600;
+  cursor: pointer;
+  touch-action: manipulation;
+}
+
+button:hover:not(:disabled) {
+  background: #f3f4f5;
+}
+
+button.primary {
+  border-color: var(--red);
+  background: var(--red);
+  color: var(--paper);
+}
+
+button.primary:hover:not(:disabled) {
+  background: #b92218;
+}
+
+button.link,
+button.link:hover:not(:disabled) {
+  padding: 4px 0;
+  border: 0;
+  background: none;
+  color: var(--soft);
+  font-size: 15px;
+  font-weight: 500;
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+
+button.link:hover:not(:disabled) {
+  color: var(--ink);
+}
+
+button:disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
+}
+
+:focus-visible {
+  outline: 3px solid #2f6fd0;
+  outline-offset: 2px;
+}
+
+/* Page and ads */
+
+.page {
+  display: grid;
+  grid-template:
+    'top top top'
+    'left game right' 1fr
+    'bottom bottom bottom'
+    / 1fr minmax(0, 480px) 1fr;
+  gap: 8px 20px;
+  justify-items: center;
+  min-height: 100svh;
+  overflow-x: clip;
+}
+
+.ad {
+  display: grid;
+  place-items: center;
+  overflow: hidden;
+  background: #f6f7f8;
+  color: var(--soft);
+  font-size: 13px;
+}
+
+.ad ins {
+  display: block;
+  width: 100%;
+  height: 100%;
+}
+
+.ad[data-place='top'] { grid-area: top }
+.ad[data-place='left'] { grid-area: left }
+.ad[data-place='right'] { grid-area: right }
+.ad[data-place='bottom'] { grid-area: bottom }
+
+.ad:is([data-place='top'], [data-place='bottom']) {
+  width: 728px;
+  height: 90px;
+}
+
+/* Google wants ads at least 150px from a game, so nobody clicks one by accident. */
+.ad[data-place='bottom'] { margin-top: 150px }
+.ad[data-place='left'] { justify-self: start }
+.ad[data-place='right'] { justify-self: end }
+
+.ad:is([data-place='left'], [data-place='right']) {
+  position: sticky;
+  top: 16px;
+  width: 160px;
+  height: 600px;
+  margin-top: 16px;
+}
+
+@media (max-width: 1130px) {
+  .ad:is([data-place='left'], [data-place='right']) { display: none }
+  .page { grid-template-columns: 0 minmax(0, 480px) 0; justify-content: center; column-gap: 0; padding-inline: 10px }
+}
+
+@media (max-width: 760px) {
+  .ad:is([data-place='top'], [data-place='bottom']) { width: 320px; height: 50px }
+}
+
+/* Game */
+
+.game {
+  grid-area: game;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  width: 100%;
+}
+
+.face {
+  display: block;
+  width: 100%;
+  overflow: visible;
+}
+
+.face[data-shaking] {
+  animation: rattle 160ms infinite;
+}
+
+.flush {
+  transition: transform 800ms cubic-bezier(0.3, 1.3, 0.5, 1);
+}
+
+.blink {
+  transform-origin: 100px 85px;
+  animation: blink 4.2s infinite;
+}
+
+.flames {
+  transform-origin: 100px 104px;
+  animation: flicker 360ms steps(3) infinite alternate;
+}
+
+.steam {
+  transform-origin: 100px 90px;
+  animation: puff 900ms infinite;
+}
+
+.welcome {
+  align-items: center;
+  justify-content: center;
+  gap: 12px;
+  padding: 24px 10px;
+  text-align: center;
+  text-wrap: balance;
+  font-size: 18px;
+}
+
+.welcome .face { width: 190px }
+.welcome h1 { font-size: clamp(44px, 13vw, 64px) }
+
+.welcome .primary {
+  margin-top: 8px;
+  padding: 11px 52px;
+  font-size: 21px;
+}
+
+header {
+  display: grid;
+  grid-template-columns: 1fr auto 1fr;
+  align-items: center;
+  border-bottom: 1px solid var(--line);
+  padding-block: 4px;
+}
+
+header h1 { font-size: clamp(23px, 6.6vw, 30px) }
+
+header button { justify-self: start }
+
+header span {
+  justify-self: end;
+  color: var(--soft);
+  font-size: 15px;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+.norm {
+  display: grid;
+  grid-template-columns: 116px 1fr;
+  align-items: center;
+  gap: 14px;
+}
+
+.speech {
+  position: relative;
+  display: grid;
+  align-items: center;
+  align-content: center;
+  gap: 3px;
+  min-height: 104px;
+  padding: 8px 16px;
+  border: 2px solid var(--ink);
+  border-radius: var(--wobble);
+  background: var(--paper);
+  font-size: 17px;
+  font-weight: 500;
+  line-height: 1.25;
+}
+
+.speech::before {
+  content: '';
+  position: absolute;
+  top: 50%;
+  left: -8px;
+  width: 13px;
+  height: 13px;
+  border: solid var(--ink);
+  border-width: 0 0 2px 2px;
+  background: var(--paper);
+  transform: translateY(-50%) rotate(45deg);
+}
+
+[data-complaint] {
+  animation: shake 320ms;
+}
+
+.says {
+  text-wrap: balance;
+  animation: say 220ms;
+}
+
+/* What really happened, in plain English. */
+.means {
+  color: var(--ink);
+  font: 400 14px/1.3 var(--plain), sans-serif;
+}
+
+.asks {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 12px;
+  margin-block: 9px 4px;
+}
+
+.hint {
+  color: var(--soft);
+  font-size: 15px;
+  line-height: 1.25;
+  text-align: left;
+}
+
+.rage-quit {
+  flex: none;
+  padding: 3px 12px;
+  border-color: var(--red);
+  color: var(--red);
+  font-size: 14px;
+  white-space: nowrap;
+}
+
+.rage-quit:active:not(:disabled) {
+  background: var(--red);
+  color: var(--paper);
+  translate: 0 2px;
+}
+
+.board {
+  display: grid;
+  gap: var(--gap);
+}
+
+.row {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) repeat(5, var(--tile)) minmax(0, 1fr);
+  align-items: center;
+  gap: var(--gap);
+}
+
+.row .tile:first-child { grid-column: 2 }
+.row .tile:nth-child(2) { grid-column: 3 }
+.row .tile:nth-child(3) { grid-column: 4 }
+.row .tile:nth-child(4) { grid-column: 5 }
+.row .tile:nth-child(5) { grid-column: 6 }
+.row .note { grid-column: 7 }
+
+.tile {
+  position: relative;
+  display: grid;
+  place-items: center;
+  height: var(--tile);
+  border: 2px solid var(--face, var(--line));
+  border-radius: 5px;
+  background: var(--face, var(--paper));
+  color: var(--letter, var(--ink));
+  font-size: calc(var(--tile) * 0.56);
+  font-weight: 800;
+  line-height: 1;
+  text-transform: uppercase;
+}
+
+.tile[data-filled]:not([data-mark]) {
+  border-color: var(--soft);
+  animation: pop 100ms;
+}
+
+[data-mark='hit'] { --face: var(--hit); --letter: var(--paper) }
+[data-mark='near'] { --face: var(--near) }
+[data-mark='miss'] { --face: var(--miss); --letter: var(--paper) }
+
+.row .tile[data-mark] {
+  animation: flip 440ms backwards;
+}
+
+.row .tile:nth-child(2) { animation-delay: 120ms }
+.row .tile:nth-child(3) { animation-delay: 240ms }
+.row .tile:nth-child(4) { animation-delay: 360ms }
+.row .tile:nth-child(5) { animation-delay: 480ms }
+
+.row .tile[data-lied] {
+  animation: flip 440ms backwards, shake 420ms 500ms;
+  animation-delay: 0s, 500ms;
+}
+
+/* A red pen circle around the tile that just got caught lying. */
+.tile[data-lied]::after {
+  content: '';
+  position: absolute;
+  inset: -8px;
+  z-index: 1;
+  background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100' preserveAspectRatio='none'%3E%3Cpath d='M62 8C30 2 6 22 7 52 8 80 32 95 57 93 84 90 96 68 92 42 88 18 62 5 34 13' fill='none' stroke='%23d42a1e' stroke-width='5' stroke-linecap='round'/%3E%3C/svg%3E") center / 100% 100%;
+}
+
+/* The row with a liar in it. */
+.row[data-lying]::before {
+  content: '';
+  grid-area: 1 / 2 / 2 / 7;
+  align-self: stretch;
+  margin: -4px;
+  border: 2.5px dashed var(--red);
+  border-radius: 9px;
+  pointer-events: none;
+  animation: appear 300ms 400ms backwards;
+}
+
+.row[data-lying] > * {
+  grid-row: 1;
+}
+
+.note {
+  justify-self: start;
+  display: grid;
+  margin-left: 6px;
+  padding-inline: 4px;
+  border-radius: 4px;
+  background: var(--paper);
+  color: var(--red);
+  font-size: 16px;
+  font-weight: 700;
+  line-height: 1.15;
+  white-space: nowrap;
+  rotate: -4deg;
+}
+
+.note span {
+  animation: appear 300ms 400ms backwards;
+}
+
+.note .fake {
+  width: min-content;
+  line-height: 1;
+  white-space: normal;
+}
+
+.bonus {
+  color: var(--hit);
+}
+
+.keyboard {
+  display: grid;
+  gap: 6px;
+}
+
+.keys {
+  display: flex;
+  justify-content: center;
+  gap: 5px;
+}
+
+.key,
+.key:hover:not(:disabled) {
+  flex: 1;
+  max-width: 43px;
+  height: clamp(44px, 6.4svh, 56px);
+  padding: 0;
+  border: 0;
+  border-radius: 6px;
+  background: var(--face, #e2e5e8);
+  color: var(--letter, var(--ink));
+  font: 700 16px var(--plain), sans-serif;
+  text-transform: uppercase;
+}
+
+.key[data-wide] {
+  flex: 1.6;
+  max-width: 70px;
+  font-size: clamp(10px, 2.9vw, 13px);
+}
+
+.key:active {
+  translate: 0 2px;
+}
+
+/* Keeps yellow keys from disappearing into the fire. */
+.game[data-rage~='3'] .key {
+  box-shadow: 0 0 0 1.5px var(--ink);
+}
+
+.keyboard[data-dropped] .key {
+  animation: drop 700ms cubic-bezier(0.3, 1.6, 0.5, 1) backwards;
+}
+
+.keyboard[data-dropped] .key:nth-child(3n) { animation-delay: 90ms }
+.keyboard[data-dropped] .key:nth-child(4n + 1) { animation-delay: 160ms }
+
+.results {
+  display: grid;
+  gap: 10px;
+  padding: 4px 0 16px;
+  text-align: center;
+}
+
+.results strong {
+  display: block;
+  font-size: 22px;
+  font-weight: 800;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+}
+
+.word-number {
+  color: var(--soft);
+  font-size: 15px;
+}
+
+.welcome .word-number {
+  margin-top: -8px;
+}
+
+.welcome p {
+  text-wrap: balance;
+}
+
+/* This week's event, written on a scrap of paper. */
+.event {
+  max-width: 340px;
+  padding: 8px 16px;
+  border: 2px solid var(--ink);
+  border-radius: var(--wobble-small);
+  font-size: 16px;
+  rotate: -1.5deg;
+}
+
+.event strong,
+dialog .events strong {
+  color: var(--red);
+}
+
+dialog .events li {
+  display: block;
+}
+
+.next-word time {
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+}
+
+/* Played, won, streak and best, side by side. */
+dl.stats {
+  display: flex;
+  justify-content: center;
+  gap: clamp(14px, 6vw, 28px);
+  width: auto;
+}
+
+.stats div {
+  flex-direction: column-reverse;
+  align-items: center;
+  padding: 0;
+}
+
+.stats dt {
+  color: var(--soft);
+  font-size: 13px;
+}
+
+.stats dd {
+  font: 800 26px/1.15 var(--handwritten), sans-serif;
+}
+
+/* Today's leaderboard: one bar per number of guesses, like a drawn bar chart. */
+.leaderboard {
+  display: grid;
+  gap: 8px;
+  width: min(300px, 100%);
+  margin: 8px auto 0;
+}
+
+.leaderboard p {
+  color: var(--soft);
+  font-size: 15px;
+  text-wrap: balance;
+}
+
+.leaderboard ol {
+  display: grid;
+  gap: 5px;
+  padding: 0;
+  list-style: none;
+}
+
+.leaderboard li {
+  display: grid;
+  grid-template-columns: 16px 1fr;
+  align-items: center;
+  gap: 8px;
+  font: 700 15px var(--handwritten), sans-serif;
+}
+
+.bar {
+  width: calc(30px + (100% - 30px) * var(--share));
+  padding: 1px 8px;
+  border-radius: var(--wobble-small);
+  background: var(--miss);
+  color: var(--paper);
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+}
+
+.leaderboard [data-mine='won'] .bar { background: var(--hit) }
+.leaderboard [data-mine='lost'] .bar { background: var(--red) }
+.leaderboard [data-mine] > span:first-child { color: var(--red) }
+
+.actions {
+  display: flex;
+  justify-content: center;
+  gap: 10px;
+}
+
+dl {
+  width: min(300px, 100%);
+  margin: 4px auto 0;
+}
+
+dl div {
+  display: flex;
+  justify-content: space-between;
+  padding: 4px 0;
+}
+
+dd {
+  font-variant-numeric: tabular-nums;
+}
+
+.total {
+  border-top: 2px solid var(--ink);
+  font-weight: 700;
+}
+
+/* Rage. Each level adds to the one before. Ads never move or get covered. */
+
+.fire {
+  position: fixed;
+  inset: auto 0 0;
+  z-index: -1;
+  height: 0;
+  pointer-events: none;
+  transition: height 700ms cubic-bezier(0.2, 1.4, 0.4, 1);
+}
+
+/* Once he calms down it goes out right away, so nobody has to read their score through flames. */
+.fire[data-rage=''] { transition: height 300ms }
+.fire[data-rage~='1'] { height: 6svh }
+.fire[data-rage~='2'] { height: 13svh }
+.fire[data-rage~='3'] { height: 21svh }
+.fire[data-rage~='4'] { height: 30svh }
+.fire[data-rage~='5'] { height: 40svh }
+.fire[data-rage~='6'] { height: 56svh }
+
+.fire,
+.fire::before,
+.fire::after {
+  --size: clamp(140px, 20svh, 190px);
+  /* Flames on top, then solid color all the way down. */
+  background:
+    var(--flames) var(--slide) 0 / auto min(100%, var(--size)) repeat-x,
+    linear-gradient(var(--color) 0 0) 0 calc(var(--size) - 1px) no-repeat;
+}
+
+.fire::before,
+.fire::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  transform-origin: bottom;
+  animation: flicker 480ms steps(3) infinite alternate;
+}
+
+.fire {
+  --flames: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 260 150'%3E%3Cpath d='M-40 200V104H0C14 104 32 86 30 34 50 52 56 110 74 110 84 110 94 100 92 66 104 80 106 114 120 114 138 114 154 84 150 8 178 36 180 108 200 108 210 108 222 96 220 58 236 74 244 104 260 104H300V200Z' fill='%23f4531c' stroke='%2326211f' stroke-width='3' vector-effect='non-scaling-stroke'/%3E%3C/svg%3E");
+  --color: #f4531c;
+  --slide: 0px;
+}
+
+.fire::before {
+  --flames: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 200 150'%3E%3Cpath d='M-40 200V92H0C10 92 20 76 18 30 34 46 38 100 52 100 60 100 68 88 66 58 76 70 80 104 92 104 106 104 120 78 116 14 140 38 144 98 160 98 168 98 178 84 176 50 186 64 190 92 200 92H240V200Z' fill='%23ff8420' stroke='%2326211f' stroke-width='3' vector-effect='non-scaling-stroke'/%3E%3C/svg%3E");
+  --color: #ff8420;
+  --slide: 90px;
+  top: 22%;
+}
+
+.fire::after {
+  --flames: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 260 150'%3E%3Cpath d='M-40 200V104H0C14 104 32 86 30 34 50 52 56 110 74 110 84 110 94 100 92 66 104 80 106 114 120 114 138 114 154 84 150 8 178 36 180 108 200 108 210 108 222 96 220 58 236 74 244 104 260 104H300V200Z' fill='%23ffd23f' stroke='%2326211f' stroke-width='3' vector-effect='non-scaling-stroke'/%3E%3C/svg%3E");
+  --color: #ffd23f;
+  --slide: 170px;
+  top: 58%;
+  animation-delay: -200ms;
+}
+
+body {
+  transition: background-color 700ms;
+}
+
+body:has(.fire[data-rage='']) { transition: background-color 300ms }
+body:has(.fire[data-rage~='3']) { background-color: #fff6ec }
+body:has(.fire[data-rage~='4']) { background-color: #ffeadb }
+body:has(.fire[data-rage~='5']) { background-color: #ffdcc2 }
+body:has(.fire[data-rage~='6']) { background-color: #ffc6a3 }
+
+.game[data-rage~='4'] {
+  --soft: #453e3b;
+}
+
+.game[data-rage~='2'] h1 { color: var(--red); rotate: -2deg }
+.game[data-rage~='4'] h1 { text-transform: uppercase; rotate: 2deg }
+
+.game[data-rage~='3'] .speech { border-width: 3px }
+.game[data-rage~='4'] .speech { border-color: var(--red) }
+.game[data-rage~='4'] .says { font-weight: 800 }
+.game[data-rage~='5'] .says { text-transform: uppercase }
+.game[data-rage~='3'] .speech::before { left: -9px; border-width: 0 0 3px 3px }
+.game[data-rage~='4'] .speech::before { border-color: var(--red) }
+
+/* When something happens, everything else fades so you look at it. */
+
+.tile,
+.keyboard,
+.norm {
+  transition: opacity 250ms;
+}
+
+.game[data-spotlight='lie'] :is(.tile:not([data-lied]), .keyboard),
+.game[data-spotlight='typing'] .row:not([data-typing]) .tile {
+  opacity: 0.25;
+}
+
+.game[data-spotlight='lie'] .tile[data-lied] {
+  z-index: 2;
+  scale: 1.2;
+}
+
+/* Norm's pranks. */
+
+.board {
+  transition: rotate 700ms cubic-bezier(0.4, 1.4, 0.5, 1);
+}
+
+.game[data-prank='flip'] .board {
+  rotate: 180deg;
+}
+
+.timer {
+  position: absolute;
+  top: 0;
+  left: 2px;
+  color: var(--red);
+  font: 800 clamp(38px, 11vw, 64px) / 1 var(--handwritten), sans-serif;
+  animation: tick 1000ms;
+}
+
+/* Things get knocked out of place. */
+.game[data-rage~='3'] .row:nth-child(even) { rotate: 0.8deg }
+.game[data-rage~='4'] .row:nth-child(odd) { rotate: -1deg }
+.game[data-rage~='5'] .row .tile:nth-child(2) { rotate: -5deg }
+.game[data-rage~='5'] .row .tile:nth-child(5) { rotate: 6deg; translate: 0 4px }
+.game[data-rage~='4'] .key:nth-child(3n) { rotate: -4deg }
+.game[data-rage~='5'] .key:nth-child(4n + 2) { rotate: 5deg; translate: 0 3px }
+
+.table {
+  position: relative;
+}
+
+.stamp {
+  position: absolute;
+  inset: 0;
+  z-index: 2;
+  display: grid;
+  place-items: center;
+  color: var(--red);
+  font: 800 clamp(64px, 20vw, 96px) / 1 var(--handwritten), sans-serif;
+  white-space: nowrap;
+  paint-order: stroke;
+  -webkit-text-stroke: 12px var(--paper);
+  pointer-events: none;
+  opacity: 0;
+  animation: slam 1600ms;
+}
+
+.stamp[data-happy] {
+  color: var(--hit);
+}
+
+.game[data-rage~='6'] .results {
+  padding: 16px;
+  border: 3px solid var(--ink);
+  border-radius: var(--wobble);
+  background: var(--paper);
+}
+
+dialog {
+  max-width: min(440px, calc(100vw - 28px));
+  margin: auto;
+  padding: 26px;
+  border: 2px solid var(--ink);
+  border-radius: 26px 14px 30px 16px / 16px 28px 14px 26px;
+  background: var(--paper);
+  color: inherit;
+  text-align: left;
+  text-wrap: pretty;
+  font-size: 16px;
+}
+
+dialog:focus {
+  outline: none;
+}
+
+dialog::backdrop {
+  background: rgb(0 0 0 / 45%);
+}
+
+dialog > * + * {
+  margin-top: 12px;
+}
+
+dialog h3 {
+  margin-top: 20px;
+}
+
+dialog ul {
+  display: grid;
+  gap: 13px;
+  padding: 0;
+  list-style: none;
+}
+
+dialog li {
+  --tile: 42px;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+
+dialog .tile {
+  width: var(--tile);
+  flex: none;
+}
+
+dialog form {
+  margin-top: 20px;
+}
+
+@media (max-width: 480px) {
+  .norm { grid-template-columns: 92px 1fr; gap: 12px }
+  .speech { min-height: 99px; padding-inline: 13px; font-size: 16px }
+  .means { font-size: 13px }
+  .note { margin-left: 3px; padding-inline: 2px; font-size: 14px }
+  .hint,
+  button.hint { font-size: 14px }
+  button.hint { white-space: nowrap }
+}
+
+@media (max-width: 360px) {
+  .norm { grid-template-columns: 76px 1fr; gap: 10px }
+  header h1 { font-size: 20px }
+  header span { font-size: 14px }
+  .rage-quit { padding-inline: 9px }
+  .results h2 { font-size: 24px }
+}
+
+@keyframes flip {
+  0% { border-color: var(--soft); background: var(--paper); color: var(--ink) }
+  49% { border-color: var(--soft); background: var(--paper); color: var(--ink); transform: rotateX(90deg) }
+  50% { transform: rotateX(90deg) }
+}
+
+@keyframes pop {
+  50% { transform: scale(1.08) }
+}
+
+@keyframes appear {
+  from { opacity: 0 }
+}
+
+@keyframes shake {
+  20%, 60% { transform: translateX(-5px) rotate(-1deg) }
+  40%, 80% { transform: translateX(5px) rotate(1deg) }
+}
+
+@keyframes say {
+  from { transform: scale(0.94); opacity: 0 }
+}
+
+@keyframes blink {
+  0%, 94%, 100% { transform: none }
+  97% { transform: scaleY(0.08) }
+}
+
+@keyframes tick {
+  from { transform: scale(1.5) }
+}
+
+@keyframes drop {
+  from { transform: translateY(-140px) rotate(60deg); opacity: 0 }
+}
+
+@keyframes rattle {
+  25% { transform: translate(-1.5px, 1px) rotate(-1.2deg) }
+  75% { transform: translate(1.5px, -1px) rotate(1.2deg) }
+}
+
+@keyframes flicker {
+  to { transform: scaleY(1.08) skewX(-2deg) }
+}
+
+@keyframes puff {
+  from { transform: scale(0.82); opacity: 1 }
+  to { transform: scale(1.04); opacity: 0.2 }
+}
+
+@keyframes slam {
+  0% { opacity: 0; transform: scale(3) rotate(-18deg) }
+  12%, 70% { opacity: 1; transform: rotate(-9deg) }
+  16% { transform: scale(0.92) rotate(-9deg) }
+  100% { opacity: 0; transform: rotate(-9deg) translateY(12px) }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  ::before,
+  ::after {
+    animation: none !important;
+    transition: none !important;
+  }
+}
