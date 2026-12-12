@@ -1,52 +1,68 @@
 import type { Mark, Row } from '@/lib/types'
 
-const TRIES = [0, 1, 2, 3, 4, 5]
 const LETTERS = [0, 1, 2, 3, 4]
 const SPOKEN: Record<Mark, string> = { hit: 'right spot', near: 'wrong spot', miss: 'not in the word' }
 
-export function Board({ rows, draft }: { rows: Row[]; draft: string }) {
+type Props = {
+  rows: Row[]
+  draft: string
+  size?: number
+  bonus?: number
+  active?: boolean
+  invalid?: number
+  echo?: boolean
+  room?: boolean
+}
+
+/** Keep row keys stable when another guess arrives. */
+export function Board({ rows, draft, size = 6, bonus = 0, active = true, invalid = 0, echo = false, room = false }: Props) {
   const justExposed = rows.length - 2
   return (
-    <div className="board" role="group" aria-label="Your guesses">
-      {TRIES.map((n) => {
+    <div className="board" role="group" aria-label={room ? 'Room guesses' : 'Your guesses'}>
+      {Array.from({ length: size }, (_, n) => {
         const row = rows[n]
-        const word = row?.word ?? (n === rows.length ? draft : '')
+        const typing = n === rows.length
+        const word = row?.word ?? (typing ? draft : '')
+        const corrected = n === justExposed ? row.lies : []
+        const award = row?.angry ? bonus : 0
         return (
           <div
             className="row"
             key={n}
-            data-lying={row && row.hiddenLies > 0 ? '' : undefined}
-            data-typing={n === rows.length ? '' : undefined}
+            data-lying={row?.hiddenLies || undefined}
+            data-typing={typing || undefined}
+            data-empty={n > rows.length || undefined}
+            data-invalid={typing && invalid ? invalid % 2 : undefined}
           >
-            {LETTERS.map((i) => (
-              <div
-                className="tile"
-                // A new letter or a new color makes a new tile, so it pops or flips again.
-                key={`${i}${word[i]}${row?.marks[i]}`}
-                role="img"
-                aria-label={row ? `${word[i]}, ${SPOKEN[row.marks[i]]}` : word[i] || 'empty'}
-                data-filled={word[i] ? '' : undefined}
-                data-mark={row?.marks[i]}
-                data-lied={n === justExposed && row.lies.some(({ at }) => at === i) ? '' : undefined}
-              >
-                {word[i]}
+            {LETTERS.map((i) => {
+              const lied = corrected.some(({ at }) => at === i)
+              return (
+                <div
+                  className="tile"
+                  key={`${i}${word[i]}${row?.marks[i]}`}
+                  role="img"
+                  aria-label={row ? `${word[i]}, ${lied ? 'corrected to ' : ''}${SPOKEN[row.marks[i]]}` : word[i] || 'empty'}
+                  data-filled={word[i] ? '' : undefined}
+                  data-echo={echo && typing && !word[i] ? draft.at(-1) : undefined}
+                  data-next={active && typing && i === word.length || undefined}
+                  data-mark={row?.marks[i]}
+                  data-lied={lied || undefined}
+                >
+                  {word[i]}
+                </div>
+              )
+            })}
+            {row && (award > 0 || corrected.length > 0 || row.hiddenLies > 0) && (
+              <div className="note">
+                {award > 0 && <span className="bonus">+{award}</span>}
+                {corrected.length > 0 && <span className="fake">{corrected.length === 1 ? 'Fake' : '2 fakes'}</span>}
+                {row.hiddenLies > 0 && <span>{row.hiddenLies === 1 ? '1 lie' : `${row.hiddenLies} lies`}</span>}
               </div>
-            ))}
-            {row && <Note row={row} exposed={n === justExposed && row.lies.length > 0} />}
+            )}
+            {row?.by && <div className="by" title={row.by}>{row.by}</div>}
           </div>
         )
       })}
-    </div>
-  )
-}
-
-/** What someone with a pen would scribble next to the row. */
-function Note({ row: { angry, hiddenLies }, exposed }: { row: Row; exposed: boolean }) {
-  return (
-    <div className="note">
-      {angry && <span className="bonus">+50</span>}
-      {exposed && <span className="fake">was fake</span>}
-      {hiddenLies > 0 && <span>{hiddenLies === 1 ? '1 lie' : `${hiddenLies} lies`}</span>}
     </div>
   )
 }

@@ -2,10 +2,10 @@ import 'server-only'
 import { randomInt, randomUUID } from 'node:crypto'
 import { today } from './days.ts'
 import { DICTIONARY } from './dictionary.ts'
-import { eventOn } from './events.ts'
+import { eventOn, WORD_VALUE } from './events.ts'
 import { roll } from './secret.ts'
 import type { Lie, Mark, Move, Row, ScoreLine, View } from './types.ts'
-import { ANGRY_WORDS, CLUES } from './words.ts'
+import { ANGRY_WORDS, ANSWERS, CLUES, dailyAnswer } from './words.ts'
 
 export const TRIES = 6
 
@@ -27,15 +27,11 @@ export type Game = {
 export class Nope extends Error {}
 
 export function dealDaily(day = today()): Game {
-  // Ordered by the secret, so this file does not give away tomorrow's word.
-  const words = Object.keys(CLUES).sort((a, b) => roll('order', a) - roll('order', b))
-  const dayNumber = Date.parse(day) / 86_400_000
-  return { id: day, day, daily: true, answer: words[dayNumber % words.length], guesses: [], hinted: false }
+  return { id: day, day, daily: true, answer: dailyAnswer(day), guesses: [], hinted: false }
 }
 
 function dealRandom(): Game {
-  const words = Object.keys(CLUES)
-  return { id: randomUUID(), day: today(), daily: false, answer: words[randomInt(words.length)], guesses: [], hinted: false }
+  return { id: randomUUID(), day: today(), daily: false, answer: ANSWERS[randomInt(ANSWERS.length)], guesses: [], hinted: false }
 }
 
 export function applyMove(game: Game, move: Move): Game {
@@ -44,16 +40,20 @@ export function applyMove(game: Game, move: Move): Game {
     if (playing) throw new Nope('nah finish this one first')
     return dealRandom()
   }
-  if (!playing) throw new Nope("it's over bro")
+  if (!playing) throw new Nope("this round is over.")
   if (move.type === 'hint') return { ...game, hinted: true }
-  if (!DICTIONARY.has(move.word)) throw new Nope("that's not a word, you buggin")
-  if (game.guesses.includes(move.word)) throw new Nope('you already tried that lol')
+  if (!DICTIONARY.has(move.word)) throw new Nope("that's not a word. try another.")
+  if (game.daily && !ANGRY_WORDS.has(move.word)) {
+    throw new Nope("too tame. try an angry word like WRATH or BRAWL.")
+  }
+  if (game.guesses.includes(move.word)) throw new Nope('you already tried that one.')
   return { ...game, guesses: [...game.guesses, move.word] }
 }
 
 export function toView(game: Game): View {
   const status = statusOf(game)
   return {
+    id: game.id,
     day: game.day,
     daily: game.daily,
     status,
@@ -61,6 +61,9 @@ export function toView(game: Game): View {
     score: scoreFor(game),
     clue: game.hinted || status !== 'playing' ? CLUES[game.answer] : null,
     answer: status === 'playing' ? null : game.answer,
+    definitions: status === 'playing' ? undefined : game.guesses
+      .filter((word) => word !== game.answer && ANGRY_WORDS.has(word))
+      .map((word) => ({ word, clue: CLUES[word] })),
   }
 }
 
@@ -81,13 +84,19 @@ export function mark(guess: string, answer: string): Mark[] {
   })
 }
 
-/** Only the newest row lies. Once there is another guess, it shows the truth and what it lied about. */
 function rowOf(game: Game, row: number): Row {
+  const perRow = eventOn(game.day)?.lies ?? LIES_PER_ROW
+  return markRow(game, row, perRow[row], statusOf(game) === 'playing' && row === game.guesses.length - 1)
+}
+
+/** Guesses to mark, and the seed for picking which tiles lie. */
+type Marking = Pick<Game, 'id' | 'answer' | 'guesses'>
+
+/** Only the newest row lies. Once there is another guess, it shows the truth and what it lied about. */
+export function markRow(game: Marking, row: number, lieCount: number, lying: boolean): Row {
   const word = game.guesses[row]
   const truth = mark(word, game.answer)
-  const perRow = eventOn(game.day)?.lies ?? LIES_PER_ROW
-  const lies = word === game.answer ? [] : liesFor(game, row).slice(0, perRow[row])
-  const lying = statusOf(game) === 'playing' && row === game.guesses.length - 1
+  const lies = word === game.answer ? [] : liesFor(game, row).slice(0, lieCount)
   return {
     word,
     angry: ANGRY_WORDS.has(word),
@@ -98,7 +107,7 @@ function rowOf(game: Game, row: number): Row {
 }
 
 /** One possible lie per tile, with the most believable first. */
-function liesFor(game: Game, row: number): Lie[] {
+function liesFor(game: Marking, row: number): Lie[] {
   const truth = mark(game.guesses[row], game.answer)
   return truth
     .flatMap((real, at) => MARKS.filter((m) => m !== real).map((showed) => ({ at, showed })))
@@ -111,7 +120,7 @@ function liesFor(game: Game, row: number): Lie[] {
 }
 
 /** Would someone who remembers the earlier rows spot this lie right away? */
-function isObvious(game: Game, row: number, { at, showed }: Lie) {
+function isObvious(game: Marking, row: number, { at, showed }: Lie) {
   const letter = game.guesses[row][at]
   return game.guesses.slice(0, row).some((word) => {
     const truth = mark(word, game.answer)
@@ -129,8 +138,8 @@ function scoreFor(game: Game): ScoreLine[] {
   const angry = guesses.filter((word) => ANGRY_WORDS.has(word)).length
   const lines: ScoreLine[] = []
   if (won) lines.push({ label: `Solved in ${guesses.length}`, points: 100 * (TRIES + 1 - guesses.length) })
-  if (angry) lines.push({ label: `Angry words guessed: ${angry}`, points: 50 * angry })
-  if (won && hinted) lines.push({ label: 'Used a hint', points: -50 })
+  if (angry) lines.push({ label: `Angry words guessed: ${angry}`, points: WORD_VALUE * angry })
+  if (won && hinted) lines.push({ label: 'Used a hint', points: -WORD_VALUE })
   if (won && event?.winBonus) lines.push({ label: `Beat ${event.name}`, points: event.winBonus })
   const subtotal = lines.reduce((sum, line) => sum + line.points, 0)
   if (event?.double && subtotal > 0) lines.push({ label: event.name, points: subtotal })

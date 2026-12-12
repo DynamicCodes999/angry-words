@@ -2,15 +2,21 @@
 
 ![Norm with his head on fire, next to the word WRATH](app/opengraph-image.png)
 
-Angry Words is a five-letter word game like Wordle, with two differences. Every answer is a word about being mad, like WRATH, LIVID or FUMED. And the game is trying to make you as mad as the word.
+Angry Words has 1,000 five-letter answers about anger, violence and conflict. Each word has its own clue. Norm’s job is to make you as mad as the word.
+
+See the [Vercel and AdSense launch guide](LAUNCH.md) for setup, placement testing and the notes on the video.
 
 ## How to play
 
-You have six tries to guess the word. After each guess the tiles change color:
+You have six tries. In Daily, every guess has to fit the theme. Try WRATH, BRAWL or TAUNT. If Norm rejects a word, you keep the try. Type to replace it or use Backspace to fix a letter. Practice accepts any five-letter word in the dictionary.
+
+The tiles change color after each guess.
 
 - Green: right letter in the right spot.
 - Yellow: the letter is in the word, but in a different spot.
 - Gray: the letter isn't in the word.
+
+Once the game ends, open **What your guesses mean** to see definitions for any themed guesses you missed.
 
 ## The lie
 
@@ -20,21 +26,15 @@ After your first guess, one tile in your newest row always shows the wrong color
 
 Norm is the guy at the top of the screen. He gets angrier with every guess you miss. First he goes red, then steam comes out of his ears, then his head catches fire, and the fire climbs up the page behind the board.
 
-He also messes with you. While you're typing a guess, he might:
+At midnight UTC, everyone gets the same new word and the same new set of tricks. Consecutive days share no typing tricks or fake-outs. Reloading keeps the schedule. Each practice round gets its own draw.
 
-- Autocorrect your word to RELAX.
-- Steal the last letter you typed.
-- Drop the keyboard, so the keys on screen are in ABC order.
-- Flip the board upside down.
-- Start a 10-second countdown that doesn't mean anything.
+The first guess is safe. While you type guesses two through five, Norm might flip the board, rearrange the keys, steal a letter, start a fake timer or briefly autocorrect your word to RELAX. He can also make a row read backwards, spill ink on it, hide keyboard colors, echo the last letter or move the row to the bottom of the board.
 
-After a wrong guess he might tell you that you won, tell you that you lost, or delete all your guesses. Each time he admits it was a joke a couple of seconds later.
+On two of the middle turns, a miss can prompt a fake win, loss, erased board, score deduction, extra guess or resignation. Norm comes clean in a couple of seconds. Your saved guesses and points are safe.
 
-There's more:
-
-- When you finally get the word, he grays out the whole row and says you're wrong before showing the real colors.
-- On your last guess he asks if you're sure, twice.
-- The first hint you ask for is "it has 5 letters." Ask again for a real one.
+- The final guess can go straight through, get a second opinion from Norm or get stuck on his fake progress bar.
+- When you win, he might congratulate you, demand a recount or briefly turn the winning row gray. Every color stays real on Sunday.
+- The first hint is a different useless tip each day. Ask again for a real one.
 - The Rage quit button doesn't do anything. It just counts how many times you pressed it.
 - If you lose, you have to say sorry to Norm before you can play again.
 - If you take too long, he nags you.
@@ -56,3 +56,19 @@ Fridays and weekends change the rules:
 | Petty Friday | Two tiles lie in every row instead of one. Winning pays 200 extra points. |
 | Double Points Saturday | Every point counts twice. |
 | No Lies Sunday | Every color is real. Norm still pulls his other tricks. |
+
+## Hot Head
+
+Hot Head is the party mode, for 2 to 8 people on their own phones or computers. One person starts a room and sends the others the link or the four-letter room code. You see the rooftop from behind your own character. The other players line the edges in passing order.
+
+Choose **Customize player** beside your name or in the lobby to try eight styles, six skin tones and eight jersey colors. You can turn around in the preview. Saving remembers your pick on this device. If you skip it, the room assigns an available style. Looks lock when play starts.
+
+- Everyone shares one board and one secret angry word.
+- Whoever has Norm can pass him with any five-letter word in the dictionary that nobody has tried this round. The whole room sees each letter as it's typed.
+- An angry guess that misses sends a hot pass. The next player’s on-screen keyboard switches to ABC order for one turn. With three or more players left, Norm also reverses direction.
+- Norm’s hidden fuse starts at 35–60 seconds. Every handoff gives the next player at least eight seconds, even at full heat. If Norm blows up while you have him, you're out.
+- If someone guesses the secret word, nobody goes out that round.
+- Tiles still lie, one per row after the first. Once Norm is mad enough, he lets the meaning slip.
+- He also fakes blowing up, sometimes turns around and goes the other way, and now and then drops your keyboard into ABC order.
+- While you wait or after you're out, you can throw a tomato, cream pie or rubber duck at Norm. The room gets one throw every three seconds. Throws leave the fuse and board alone.
+- Between rounds, the countdown names the next player. The last one standing wins. The scoreboard shows passes and solves for the whole match.

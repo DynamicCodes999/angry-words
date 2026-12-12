@@ -1,3 +1,5 @@
+import type { Outfit } from './outfit.ts'
+
 /** The faces Norm makes. */
 export type Look = 'mad' | 'happy' | 'laughing' | 'smug'
 
@@ -13,14 +15,18 @@ export type Row = {
   hiddenLies: number
   /** The tiles that were lying. Filled in once the next guess exposes them. */
   lies: Lie[]
-  /** The guess was itself an angry word, so it scored. */
+  /** A themed guess earns points in solo play and a hot pass in a room. */
   angry: boolean
+  /** Who typed it, in Hot Head. */
+  by?: string
 }
 
 export type ScoreLine = { label: string; points: number }
 
 /** Everything the browser is allowed to know about a game. */
 export type View = {
+  /** UTC day in Daily, random round ID in practice. Independent of the answer. */
+  id: string
   day: string
   daily: boolean
   status: 'playing' | 'won' | 'lost'
@@ -30,6 +36,55 @@ export type View = {
   clue: string | null
   /** Null until the game is over. */
   answer: string | null
+  /** Only definitions for themed misses once the round is over. */
+  definitions?: { word: string; clue: string }[]
 }
 
 export type Move = { type: 'guess'; word: string } | { type: 'hint' } | { type: 'new' }
+
+/** Hot Head: friends pass Norm around until he blows up on someone. */
+export type PartyPlayer = { outfit: Outfit; id: string; name: string; out: boolean; left: boolean; solves: number; passes: number }
+
+/** Everything a player in a Hot Head room is allowed to know. The word stays hidden until the round is over. */
+export type PartyView = {
+  code: string
+  status: 'lobby' | 'playing' | 'over'
+  host: string
+  players: PartyPlayer[]
+  round: number
+  rows: Row[]
+  /** Who has Norm right now. Null between rounds. */
+  holder: string | null
+  /** How close he is to blowing up, from 0 to 6. */
+  rage: number
+  /** He is pretending to blow up. */
+  faking: boolean
+  /** The last pass went the other way around the room. */
+  reversed: boolean
+  /** Whoever has Norm gets their on-screen keyboard knocked into ABC order. */
+  dropped: boolean
+  /** What the word means. He lets it slip once he's mad enough. */
+  clue: string | null
+  /** How the last round ended, and its word. */
+  ended: { how: 'boom' | 'solved'; who: string; answer: string } | null
+  /** Only the public break between rounds has a countdown. */
+  nextRound: { inMs: number; first: string | null } | null
+  /** A spectator tossed something at Norm. `line` picks from the heckles, `at` tells one yell from the next. */
+  heckle: { from: string; line: number; at: number } | null
+  winner: string | null
+}
+
+/** Proof of which seat in which room is yours. Kept per tab, so each tab can be a different player. */
+export type Seat = { code: string; id: string; token: string }
+
+/** What whoever has Norm has typed so far. */
+export type Draft = { by: string; letters: string }
+
+export type PartyMove =
+  | { type: 'create'; name: string; outfit?: Outfit }
+  | { type: 'join'; code: string; name: string; outfit?: Outfit }
+  | { type: 'outfit'; code: string; token: string; outfit: Outfit }
+  | { type: 'start' | 'again' | 'leave'; code: string; token: string }
+  | { type: 'guess'; code: string; token: string; word: string }
+  | { type: 'heckle'; code: string; token: string; line: number }
+  | { type: 'draft'; code: string; token: string; letters: string }

@@ -2,6 +2,7 @@ import type { NextConfig } from 'next'
 
 const config: NextConfig = {
   poweredByHeader: false,
+  devIndicators: false, // The floating badge covers Enter on small screens.
   headers: async () => [
     {
       source: '/:path*',

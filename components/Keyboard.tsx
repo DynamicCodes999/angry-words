@@ -1,27 +1,66 @@
+import { useEffect, useEffectEvent } from 'react'
 import type { Mark, Row } from '@/lib/types'
+import { Mark as Icon } from './Menu'
 
-type Props = { rows: Row[]; dropped: boolean; onPress: (key: string) => void }
+type Props = {
+  rows: Row[]
+  dropped: boolean
+  onPress: (key: string) => void
+  ready: boolean
+  disabled?: boolean
+}
+
+/** Typing replaces a rejected word. Backspace still edits it one letter at a time. */
+export function editDraft(draft: string, key: string, invalid: number) {
+  if (key === 'delete') return draft.slice(0, -1)
+  if (draft.length < 5) return draft + key
+  return invalid ? key : draft
+}
+
+/** Hardware and on-screen keys follow the same rules in either mode. Keep
+ * native Enter activation for links and buttons that have keyboard focus. */
+export function useGameKeys(press: (key: string) => void) {
+  const onKey = useEffectEvent((event: KeyboardEvent) => {
+    if (event.defaultPrevented || event.ctrlKey || event.metaKey || event.altKey || event.isComposing) return
+    if (document.querySelector('dialog[open]') || event.target instanceof HTMLInputElement || event.target instanceof HTMLTextAreaElement) return
+    const key = event.key.toLowerCase()
+    if (key !== 'enter' && key !== 'backspace' && !/^[a-z]$/.test(key)) return
+    if (key === 'enter' && event.target instanceof Element && event.target.closest('button, a, summary')) return
+    event.preventDefault()
+    if (event.repeat && key !== 'backspace') return
+    if (document.activeElement instanceof HTMLButtonElement || document.activeElement instanceof HTMLAnchorElement) document.activeElement.blur()
+    press(key === 'backspace' ? 'delete' : key)
+  })
+
+  useEffect(() => {
+    const handle = (event: KeyboardEvent) => onKey(event)
+    window.addEventListener('keydown', handle)
+    return () => window.removeEventListener('keydown', handle)
+  }, [])
+}
 
 /** Dropping it puts the keys in the wrong order. Real keyboards are not affected. */
-export function Keyboard({ rows, dropped, onPress }: Props) {
+export function Keyboard({ rows, dropped, onPress, ready, disabled }: Props) {
   const marks = bestMarks(rows)
-  const layout = (dropped ? DROPPED : NORMAL).split('/').map((row) => row.split(' '))
+  const layout = dropped ? DROPPED : NORMAL
   return (
-    <div className="keyboard" role="group" aria-label="Keyboard" data-dropped={dropped ? '' : undefined}>
+    <div className="keyboard" role="group" aria-label="Keyboard" data-dropped={dropped || undefined}>
       {layout.map((keys) => (
-        <div className="keys" key={keys.join()}>
+        <div className="keys" key={keys[0]}>
           {keys.map((key) => (
             <button
               key={key}
               type="button"
               className="key"
+              disabled={disabled}
               data-mark={marks.get(key)}
-              data-wide={key.length > 1 ? '' : undefined}
-              // Keeps focus off the key, so Enter on a real keyboard submits instead of typing it again.
+              data-ready={key === 'enter' && ready || undefined}
+              data-wide={key.length > 1 || undefined}
+              aria-label={key === 'delete' ? 'Delete' : undefined}
               onPointerDown={(event) => event.preventDefault()}
               onClick={() => onPress(key)}
             >
-              {key}
+              {key === 'delete' ? <Icon name="erase" /> : key}
             </button>
           ))}
         </div>
@@ -30,8 +69,8 @@ export function Keyboard({ rows, dropped, onPress }: Props) {
   )
 }
 
-const NORMAL = 'q w e r t y u i o p/a s d f g h j k l/enter z x c v b n m delete'
-const DROPPED = 'a b c d e f g h i j/k l m n o p q r s/delete t u v w x y z enter'
+const NORMAL = [[...'qwertyuiop'], [...'asdfghjkl'], ['enter', ...'zxcvbnm', 'delete']]
+const DROPPED = [[...'abcdefghij'], [...'klmnopqrs'], ['delete', ...'tuvwxyz', 'enter']]
 
 function bestMarks(rows: Row[]) {
   const best = new Map<string, Mark>()

@@ -9,7 +9,7 @@
   --miss: #73777a;
   --red: #d42a1e;
 
-  --tile: clamp(38px, min(13.4vw, 5.7svh), 58px);
+  --tile: clamp(33px, min(20vw - 30px, 6.05svh), 58px);
   --gap: 5px;
   /* Uneven corners make a straight border look drawn by hand. */
   --wobble: 255px 18px 225px 18px / 18px 225px 18px 255px;
@@ -22,20 +22,17 @@
   margin: 0;
 }
 
+/* One hand-drawn typeface for everything, so no line of text looks like it came from another site. */
 body {
   background: var(--paper);
   color: var(--ink);
-  font: 400 16px/1.4 var(--plain), sans-serif;
+  font: 400 16px/1.45 var(--handwritten), sans-serif;
 }
 
-h1,
-h2,
-h3,
 button,
-.speech,
-.hint,
-.note {
-  font-family: var(--handwritten), sans-serif;
+input,
+textarea {
+  font-family: inherit;
 }
 
 h1,
@@ -70,9 +67,21 @@ button:hover:not(:disabled) {
 }
 
 button.primary {
-  border-color: var(--red);
   background: var(--red);
   color: var(--paper);
+}
+
+/* Menu buttons are inked with a thick bottom edge, and pressing one pushes it down onto the page. */
+button:not(.key, .link),
+.friends {
+  box-shadow: 0 4px 0 var(--ink);
+  transition: translate 70ms, box-shadow 70ms;
+}
+
+button:not(.key, .link):active:not(:disabled),
+.friends:active {
+  translate: 0 3px;
+  box-shadow: 0 1px 0 var(--ink);
 }
 
 button.primary:hover:not(:disabled) {
@@ -113,59 +122,53 @@ button:disabled {
     'top top top'
     'left game right' 1fr
     'bottom bottom bottom'
-    / 1fr minmax(0, 480px) 1fr;
+    / minmax(0, 1fr) minmax(0, 480px) minmax(0, 1fr);
   gap: 8px 20px;
   justify-items: center;
   min-height: 100svh;
   overflow-x: clip;
 }
 
+/* Display units sit outside the game. Never take space from the keyboard. */
 .ad {
-  display: grid;
-  place-items: center;
-  overflow: hidden;
-  background: #f6f7f8;
+  display: none;
+  width: 728px;
+  height: 112px;
+  grid-template-rows: 22px 1fr;
+  text-align: center;
   color: var(--soft);
   font-size: 13px;
 }
 
-.ad ins {
-  display: block;
-  width: 100%;
-  height: 100%;
+.ad ins { display: block; width: 100%; height: 100% }
+.ad[data-place='left'] { grid-area: left; justify-self: start }
+.ad[data-place='right'] { grid-area: right; justify-self: end }
+.ad[data-place='top'] { grid-area: top; margin-bottom: 150px }
+.ad[data-place='bottom'] { grid-area: bottom; margin-top: 150px }
+
+/* A side unit needs 160px plus a clear 150px on the game side.
+   A live Hot Head room has a wider board, so leave the whole arena intact. */
+@media (min-width: 1131px) {
+  .page:has(.game:not(.welcome, .party)) .ad:is([data-place='left'], [data-place='right']) {
+    display: grid;
+    width: 160px;
+    height: 622px;
+    margin-top: 12px;
+  }
 }
-
-.ad[data-place='top'] { grid-area: top }
-.ad[data-place='left'] { grid-area: left }
-.ad[data-place='right'] { grid-area: right }
-.ad[data-place='bottom'] { grid-area: bottom }
-
-.ad:is([data-place='top'], [data-place='bottom']) {
-  width: 728px;
-  height: 90px;
+@media (min-width: 1131px) and (min-height: 1180px) {
+  .page:has(.game:not(.welcome, .party)) .ad[data-place='top'] { display: grid }
 }
-
-/* Google wants ads at least 150px from a game, so nobody clicks one by accident. */
-.ad[data-place='bottom'] { margin-top: 150px }
-.ad[data-place='left'] { justify-self: start }
-.ad[data-place='right'] { justify-self: end }
-
-.ad:is([data-place='left'], [data-place='right']) {
-  position: sticky;
-  top: 16px;
-  width: 160px;
-  height: 600px;
-  margin-top: 16px;
+@media (min-width: 345px) {
+  .page:has(.results) .ad[data-place='bottom'] { display: grid }
 }
-
+@media (max-width: 760px) {
+  .ad[data-place='bottom'] { width: 320px; height: 72px }
+}
 @media (max-width: 1130px) {
-  .ad:is([data-place='left'], [data-place='right']) { display: none }
   .page { grid-template-columns: 0 minmax(0, 480px) 0; justify-content: center; column-gap: 0; padding-inline: 10px }
 }
-
-@media (max-width: 760px) {
-  .ad:is([data-place='top'], [data-place='bottom']) { width: 320px; height: 50px }
-}
+.page .ad:has(ins[data-ad-status='unfilled']) { display: none !important }
 
 /* Game */
 
@@ -188,7 +191,7 @@ button:disabled {
 }
 
 .flush {
-  transition: transform 800ms cubic-bezier(0.3, 1.3, 0.5, 1);
+  transition: transform 520ms ease-out;
 }
 
 .blink {
@@ -198,7 +201,7 @@ button:disabled {
 
 .flames {
   transform-origin: 100px 104px;
-  animation: flicker 360ms steps(3) infinite alternate;
+  animation: boil 540ms steps(1) infinite;
 }
 
 .steam {
@@ -216,7 +219,6 @@ button:disabled {
   font-size: 18px;
 }
 
-.welcome .face { width: 190px }
 .welcome h1 { font-size: clamp(44px, 13vw, 64px) }
 
 .welcome .primary {
@@ -229,18 +231,45 @@ header {
   display: grid;
   grid-template-columns: 1fr auto 1fr;
   align-items: center;
-  border-bottom: 1px solid var(--line);
-  padding-block: 4px;
 }
 
-header h1 { font-size: clamp(23px, 6.6vw, 30px) }
+body:has(.game[data-rage]) {
+  background-image: radial-gradient(#dbbd8a2b 1px, transparent 1.3px);
+  background-size: 14px 14px;
+}
+
+body:has(.fire) { background-color: #fffcf5 }
+
+.game[data-rage] {
+  justify-content: safe center;
+  gap: clamp(11px, 2svh, 22px);
+  padding: 5px 0 max(13px, env(safe-area-inset-bottom));
+}
+
+header .game-title { font-size: clamp(22px, 6.45vw, 32px) }
+.game-tools { display: flex; margin-left: -4px }
+header button.link,
+header button.link:hover:not(:disabled) {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 3px;
+  min-height: 40px;
+  min-width: 38px;
+  text-decoration: none;
+  font-weight: 600;
+  color: var(--ink);
+}
+
+header button.link:hover:not(:disabled) { color: var(--red) }
+.game-tools button.link .mark { width: 22px; height: 22px }
 
 header button { justify-self: start }
 
-header span {
+header > span {
   justify-self: end;
-  color: var(--soft);
-  font-size: 15px;
+  font-size: clamp(13px, 3.6vw, 16px);
+  font-weight: 650;
   font-variant-numeric: tabular-nums;
   white-space: nowrap;
 }
@@ -286,14 +315,15 @@ header span {
 }
 
 .says {
+  font-weight: 700;
   text-wrap: balance;
   animation: say 220ms;
 }
 
 /* What really happened, in plain English. */
 .means {
-  color: var(--ink);
-  font: 400 14px/1.3 var(--plain), sans-serif;
+  color: #544943;
+  font: 400 14px/1.3 var(--handwritten), sans-serif;
 }
 
 .asks {
@@ -351,7 +381,8 @@ header span {
   place-items: center;
   height: var(--tile);
   border: 2px solid var(--face, var(--line));
-  border-radius: 5px;
+  border-radius: 7px 6px 8px 6px;
+  box-shadow: 0 1px 0 #cabdaf;
   background: var(--face, var(--paper));
   color: var(--letter, var(--ink));
   font-size: calc(var(--tile) * 0.56);
@@ -361,30 +392,45 @@ header span {
 }
 
 .tile[data-filled]:not([data-mark]) {
-  border-color: var(--soft);
-  animation: pop 100ms;
+  border-color: var(--ink);
+  box-shadow: 0 2px var(--ink);
+  animation: pop 120ms;
 }
+
+.board { --line: #d6cdc1 }
+
+.tile[data-next] {
+  border-color: var(--ink);
+  background: #fff3be;
+  box-shadow: 0 2px var(--ink);
+}
+
+.row[data-invalid] .tile { border-color: var(--red); box-shadow: 0 2px var(--red) }
+.row[data-invalid='1'] { animation: shake 260ms }
+.row[data-invalid='0'] { animation: shake-again 260ms }
 
 [data-mark='hit'] { --face: var(--hit); --letter: var(--paper) }
 [data-mark='near'] { --face: var(--near) }
 [data-mark='miss'] { --face: var(--miss); --letter: var(--paper) }
 
 .row .tile[data-mark] {
-  animation: flip 440ms backwards;
+  box-shadow: 0 2px color-mix(in srgb, var(--face) 60%, var(--ink));
+  animation: flip 380ms backwards;
 }
 
-.row .tile:nth-child(2) { animation-delay: 120ms }
-.row .tile:nth-child(3) { animation-delay: 240ms }
-.row .tile:nth-child(4) { animation-delay: 360ms }
-.row .tile:nth-child(5) { animation-delay: 480ms }
+.row .tile[data-mark]:nth-child(2) { animation-delay: 105ms }
+.row .tile[data-mark]:nth-child(3) { animation-delay: 210ms }
+.row .tile[data-mark]:nth-child(4) { animation-delay: 315ms }
+.row .tile[data-mark]:nth-child(5) { animation-delay: 420ms }
 
-.row .tile[data-lied] {
+.row .tile[data-mark][data-lied] {
   animation: flip 440ms backwards, shake 420ms 500ms;
   animation-delay: 0s, 500ms;
 }
 
 /* A red pen circle around the tile that just got caught lying. */
-.tile[data-lied]::after {
+.tile[data-lied]::after,
+.cover-tile[data-lied]::after {
   content: '';
   position: absolute;
   inset: -8px;
@@ -411,8 +457,8 @@ header span {
 .note {
   justify-self: start;
   display: grid;
-  margin-left: 6px;
-  padding-inline: 4px;
+  margin-left: 3px;
+  padding-inline: 2px;
   border-radius: 4px;
   background: var(--paper);
   color: var(--red);
@@ -428,7 +474,6 @@ header span {
 }
 
 .note .fake {
-  width: min-content;
   line-height: 1;
   white-space: normal;
 }
@@ -439,7 +484,9 @@ header span {
 
 .keyboard {
   display: grid;
-  gap: 6px;
+  gap: 8px;
+  user-select: none;
+  -webkit-user-select: none;
 }
 
 .keys {
@@ -454,31 +501,40 @@ header span {
   max-width: 43px;
   height: clamp(44px, 6.4svh, 56px);
   padding: 0;
-  border: 0;
-  border-radius: 6px;
-  background: var(--face, #e2e5e8);
+  min-width: 0;
+  border: 1.5px solid var(--edge, #91877c);
+  border-radius: 7px;
+  box-shadow: 0 2px 0 var(--edge, #91877c);
+  background: var(--face, #f5efe5);
   color: var(--letter, var(--ink));
-  font: 700 16px var(--plain), sans-serif;
+  font: 750 clamp(16px, 4.6vw, 19px) var(--handwritten), sans-serif;
+  transition: translate 70ms, box-shadow 70ms;
   text-transform: uppercase;
 }
 
 .key[data-wide] {
-  flex: 1.6;
+  flex: 1.7;
   max-width: 70px;
-  font-size: clamp(10px, 2.9vw, 13px);
+  font-size: clamp(10px, 3vw, 13px);
 }
 
-.key:active {
+.key .mark { width: 1.8em; height: 1.8em }
+.key:disabled { opacity: 1; cursor: default }
+.key[data-mark] { --edge: color-mix(in srgb, var(--face) 65%, var(--ink)) }
+.key[data-ready] { --face: var(--red); --edge: #8b180e; --letter: white }
+.game[data-rage~='3'] .key { --edge: var(--ink) }
+
+@media (hover: hover) {
+  .key:hover:not(:disabled) { filter: brightness(.94) }
+}
+
+.key:active:not(:disabled) {
   translate: 0 2px;
-}
-
-/* Keeps yellow keys from disappearing into the fire. */
-.game[data-rage~='3'] .key {
-  box-shadow: 0 0 0 1.5px var(--ink);
+  box-shadow: none;
 }
 
 .keyboard[data-dropped] .key {
-  animation: drop 700ms cubic-bezier(0.3, 1.6, 0.5, 1) backwards;
+  animation: drop 430ms cubic-bezier(.18,.84,.32,1) backwards;
 }
 
 .keyboard[data-dropped] .key:nth-child(3n) { animation-delay: 90ms }
@@ -486,8 +542,15 @@ header span {
 
 .results {
   display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  overflow-wrap: anywhere;
   gap: 10px;
-  padding: 4px 0 16px;
+  margin-bottom: 16px;
+  padding: 16px;
+  border: 2px solid var(--ink);
+  border-radius: var(--wobble);
+  background: var(--paper);
+  box-shadow: 5px 6px 0 var(--ink);
   text-align: center;
 }
 
@@ -499,30 +562,47 @@ header span {
   text-transform: uppercase;
 }
 
-.word-number {
-  color: var(--soft);
-  font-size: 15px;
+.receipt {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  font-size: clamp(13px, 3.7vw, 16px);
+  padding-bottom: 9px;
+  border-bottom: 2px dashed #dcd2be;
 }
-
-.welcome .word-number {
-  margin-top: -8px;
+.receipt b { white-space: nowrap }
+.receipt .mark { margin-right: -4px }
+.answer-tiles {
+  display: flex;
+  justify-content: center;
+  gap: 5px;
+  margin: 3px auto 7px;
+  color: var(--ink);
 }
-
-.welcome p {
-  text-wrap: balance;
-}
-
-/* This week's event, written on a scrap of paper. */
-.event {
-  max-width: 340px;
-  padding: 8px 16px;
+.answer-tiles b {
+  display: grid;
+  place-items: center;
+  width: 1.46em;
+  aspect-ratio: 1;
+  background: #ffdb57;
+  font-size: clamp(20px, 6vw, 26px);
+  font-weight: 800;
+  line-height: 1;
   border: 2px solid var(--ink);
-  border-radius: var(--wobble-small);
-  font-size: 16px;
-  rotate: -1.5deg;
+  border-radius: 6px 8px 5px;
+  box-shadow: 1px 3px var(--ink);
+  text-transform: uppercase;
+  rotate: -3deg;
 }
+.answer-tiles b:nth-child(even) { rotate: 3deg; translate: 0 2px }
+.results[data-outcome='won'] .answer-tiles b { color: white; background: var(--hit) }
+.word-review { width: min(100%, 328px); margin: 2px auto }
+.word-review summary { cursor: pointer; font-size: 15px; font-weight: 650 }
+.word-review summary:hover { color: var(--red) }
+.word-review dl { text-align: left; font-size: 14px; line-height: 1.28 }
+.word-review dl div { display: grid; grid-template-columns: 4.8em 1fr; border-bottom: 1px dashed var(--line); padding-block: 8px }
+.word-review dt { text-transform: uppercase; font-weight: 800 }
 
-.event strong,
 dialog .events strong {
   color: var(--red);
 }
@@ -540,8 +620,16 @@ dialog .events li {
 dl.stats {
   display: flex;
   justify-content: center;
-  gap: clamp(14px, 6vw, 28px);
-  width: auto;
+  gap: clamp(5px, 2vw, 12px);
+  width: 100%;
+}
+
+.stats > div {
+  flex: 1;
+  max-width: 76px;
+  border: 2px solid var(--ink);
+  border-radius: var(--wobble-small);
+  background: #fff8e1;
 }
 
 .stats div {
@@ -556,7 +644,7 @@ dl.stats {
 }
 
 .stats dd {
-  font: 800 26px/1.15 var(--handwritten), sans-serif;
+  font: 800 clamp(18px, 5.6vw, 26px)/1.2 var(--handwritten), sans-serif;
 }
 
 /* Today's leaderboard: one bar per number of guesses, like a drawn bar chart. */
@@ -606,6 +694,24 @@ dl.stats {
   display: flex;
   justify-content: center;
   gap: 10px;
+  margin-bottom: 6px;
+}
+
+.actions button {
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  gap: 6px;
+  padding: 10px clamp(9px, 4vw, 19px);
+  font-size: clamp(15px, 4.1vw, 17px);
+}
+
+.results textarea {
+  width: 100%;
+  padding: 8px;
+  font-size: 16px;
+  border: 2px solid var(--ink);
+  border-radius: 8px;
 }
 
 dl {
@@ -636,7 +742,7 @@ dd {
   z-index: -1;
   height: 0;
   pointer-events: none;
-  transition: height 700ms cubic-bezier(0.2, 1.4, 0.4, 1);
+  transition: height 500ms cubic-bezier(.16,.85,.32,1);
 }
 
 /* Once he calms down it goes out right away, so nobody has to read their score through flames. */
@@ -664,28 +770,30 @@ dd {
   position: absolute;
   inset: 0;
   transform-origin: bottom;
-  animation: flicker 480ms steps(3) infinite alternate;
+  animation: boil 540ms steps(1) infinite;
 }
 
 .fire {
-  --flames: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 260 150'%3E%3Cpath d='M-40 200V104H0C14 104 32 86 30 34 50 52 56 110 74 110 84 110 94 100 92 66 104 80 106 114 120 114 138 114 154 84 150 8 178 36 180 108 200 108 210 108 222 96 220 58 236 74 244 104 260 104H300V200Z' fill='%23f4531c' stroke='%2326211f' stroke-width='3' vector-effect='non-scaling-stroke'/%3E%3C/svg%3E");
+  --flames: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 300 150'%3E%3Cfilter id='i'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.04' numOctaves='2' seed='3'/%3E%3CfeDisplacementMap in='SourceGraphic' scale='3' xChannelSelector='R' yChannelSelector='G'/%3E%3C/filter%3E%3Cg filter='url(%23i)' fill='%23f4531c' stroke='%2326211f' stroke-width='3' stroke-linejoin='round'%3E%3Cpath vector-effect='non-scaling-stroke' transform='translate(14 128) rotate(-5) scale(1.15 1.15)' d='M-18 0C-26-14-20-30-10-42-4-50-6-60-14-70 2-66 14-54 16-40 18-30 14-22 16-14 18-8 16-2 14 0Z'/%3E%3Cpath vector-effect='non-scaling-stroke' transform='translate(314 128) rotate(-5) scale(1.15 1.15)' d='M-18 0C-26-14-20-30-10-42-4-50-6-60-14-70 2-66 14-54 16-40 18-30 14-22 16-14 18-8 16-2 14 0Z'/%3E%3Cpath vector-effect='non-scaling-stroke' transform='translate(58 128) rotate(4) scale(-1.45 1.45)' d='M-16 0C-22-16-16-34-2-48 6-56 8-66 4-78 18-66 24-48 20-32 18-20 22-10 16 0Z'/%3E%3Cpath vector-effect='non-scaling-stroke' transform='translate(102 128) rotate(-6) scale(-1.05 1.05)' d='M-18 0C-26-14-20-30-10-42-4-50-6-60-14-70 2-66 14-54 16-40 18-30 14-22 16-14 18-8 16-2 14 0Z'/%3E%3Cpath vector-effect='non-scaling-stroke' transform='translate(146 128) rotate(-2) scale(1.6 1.6)' d='M-16 0C-22-16-16-34-2-48 6-56 8-66 4-78 18-66 24-48 20-32 18-20 22-10 16 0Z'/%3E%3Cpath vector-effect='non-scaling-stroke' transform='translate(194 128) rotate(7) scale(-1.2 1.2)' d='M-18 0C-26-14-20-30-10-42-4-50-6-60-14-70 2-66 14-54 16-40 18-30 14-22 16-14 18-8 16-2 14 0Z'/%3E%3Cpath vector-effect='non-scaling-stroke' transform='translate(240 128) rotate(-4) scale(1.4 1.4)' d='M-16 0C-22-16-16-34-2-48 6-56 8-66 4-78 18-66 24-48 20-32 18-20 22-10 16 0Z'/%3E%3Cpath vector-effect='non-scaling-stroke' transform='translate(-18 128) rotate(5) scale(1.0 1.0)' d='M-18 0C-26-14-20-30-10-42-4-50-6-60-14-70 2-66 14-54 16-40 18-30 14-22 16-14 18-8 16-2 14 0Z'/%3E%3Cpath vector-effect='non-scaling-stroke' transform='translate(282 128) rotate(5) scale(1.0 1.0)' d='M-18 0C-26-14-20-30-10-42-4-50-6-60-14-70 2-66 14-54 16-40 18-30 14-22 16-14 18-8 16-2 14 0Z'/%3E%3Cpath vector-effect='non-scaling-stroke' transform='translate(80 30) rotate(14.0) scale(0.35)' d='M-16 0C-22-16-16-34-2-48 6-56 8-66 4-78 18-66 24-48 20-32 18-20 22-10 16 0Z'/%3E%3Cpath vector-effect='non-scaling-stroke' transform='translate(214 22) rotate(10.0) scale(0.25)' d='M-16 0C-22-16-16-34-2-48 6-56 8-66 4-78 18-66 24-48 20-32 18-20 22-10 16 0Z'/%3E%3Cpath stroke='none' d='M-10 116H310V160H-10Z'/%3E%3C/g%3E%3C/svg%3E");
   --color: #f4531c;
   --slide: 0px;
+  transform-origin: bottom;
+  animation: boil 720ms steps(1) infinite;
 }
 
 .fire::before {
-  --flames: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 200 150'%3E%3Cpath d='M-40 200V92H0C10 92 20 76 18 30 34 46 38 100 52 100 60 100 68 88 66 58 76 70 80 104 92 104 106 104 120 78 116 14 140 38 144 98 160 98 168 98 178 84 176 50 186 64 190 92 200 92H240V200Z' fill='%23ff8420' stroke='%2326211f' stroke-width='3' vector-effect='non-scaling-stroke'/%3E%3C/svg%3E");
+  --flames: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 240 150'%3E%3Cfilter id='i'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.04' numOctaves='2' seed='3'/%3E%3CfeDisplacementMap in='SourceGraphic' scale='3' xChannelSelector='R' yChannelSelector='G'/%3E%3C/filter%3E%3Cg filter='url(%23i)' fill='%23ff8420' stroke='%2326211f' stroke-width='3' stroke-linejoin='round'%3E%3Cpath vector-effect='non-scaling-stroke' transform='translate(20 128) rotate(4) scale(-1.2 1.2)' d='M-16 0C-22-16-16-34-2-48 6-56 8-66 4-78 18-66 24-48 20-32 18-20 22-10 16 0Z'/%3E%3Cpath vector-effect='non-scaling-stroke' transform='translate(260 128) rotate(4) scale(-1.2 1.2)' d='M-16 0C-22-16-16-34-2-48 6-56 8-66 4-78 18-66 24-48 20-32 18-20 22-10 16 0Z'/%3E%3Cpath vector-effect='non-scaling-stroke' transform='translate(62 128) rotate(-5) scale(1.0 1.0)' d='M-18 0C-26-14-20-30-10-42-4-50-6-60-14-70 2-66 14-54 16-40 18-30 14-22 16-14 18-8 16-2 14 0Z'/%3E%3Cpath vector-effect='non-scaling-stroke' transform='translate(106 128) rotate(3) scale(1.35 1.35)' d='M-16 0C-22-16-16-34-2-48 6-56 8-66 4-78 18-66 24-48 20-32 18-20 22-10 16 0Z'/%3E%3Cpath vector-effect='non-scaling-stroke' transform='translate(150 128) rotate(-6) scale(-1.05 1.05)' d='M-18 0C-26-14-20-30-10-42-4-50-6-60-14-70 2-66 14-54 16-40 18-30 14-22 16-14 18-8 16-2 14 0Z'/%3E%3Cpath vector-effect='non-scaling-stroke' transform='translate(196 128) rotate(5) scale(-1.3 1.3)' d='M-16 0C-22-16-16-34-2-48 6-56 8-66 4-78 18-66 24-48 20-32 18-20 22-10 16 0Z'/%3E%3Cpath vector-effect='non-scaling-stroke' transform='translate(-6 128) rotate(-3) scale(0.95 0.95)' d='M-18 0C-26-14-20-30-10-42-4-50-6-60-14-70 2-66 14-54 16-40 18-30 14-22 16-14 18-8 16-2 14 0Z'/%3E%3Cpath vector-effect='non-scaling-stroke' transform='translate(234 128) rotate(-3) scale(0.95 0.95)' d='M-18 0C-26-14-20-30-10-42-4-50-6-60-14-70 2-66 14-54 16-40 18-30 14-22 16-14 18-8 16-2 14 0Z'/%3E%3Cpath vector-effect='non-scaling-stroke' transform='translate(128 34) rotate(12) scale(0.3)' d='M-16 0C-22-16-16-34-2-48 6-56 8-66 4-78 18-66 24-48 20-32 18-20 22-10 16 0Z'/%3E%3Cpath stroke='none' d='M-10 116H250V160H-10Z'/%3E%3C/g%3E%3C/svg%3E");
   --color: #ff8420;
   --slide: 90px;
   top: 22%;
 }
 
 .fire::after {
-  --flames: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 260 150'%3E%3Cpath d='M-40 200V104H0C14 104 32 86 30 34 50 52 56 110 74 110 84 110 94 100 92 66 104 80 106 114 120 114 138 114 154 84 150 8 178 36 180 108 200 108 210 108 222 96 220 58 236 74 244 104 260 104H300V200Z' fill='%23ffd23f' stroke='%2326211f' stroke-width='3' vector-effect='non-scaling-stroke'/%3E%3C/svg%3E");
+  --flames: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 270 150'%3E%3Cfilter id='i'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.04' numOctaves='2' seed='3'/%3E%3CfeDisplacementMap in='SourceGraphic' scale='3' xChannelSelector='R' yChannelSelector='G'/%3E%3C/filter%3E%3Cg filter='url(%23i)' fill='%23ffd23f' stroke='%2326211f' stroke-width='3' stroke-linejoin='round'%3E%3Cpath vector-effect='non-scaling-stroke' transform='translate(18 128) rotate(-4) scale(-1.0 1.0)' d='M-18 0C-26-14-20-30-10-42-4-50-6-60-14-70 2-66 14-54 16-40 18-30 14-22 16-14 18-8 16-2 14 0Z'/%3E%3Cpath vector-effect='non-scaling-stroke' transform='translate(288 128) rotate(-4) scale(-1.0 1.0)' d='M-18 0C-26-14-20-30-10-42-4-50-6-60-14-70 2-66 14-54 16-40 18-30 14-22 16-14 18-8 16-2 14 0Z'/%3E%3Cpath vector-effect='non-scaling-stroke' transform='translate(60 128) rotate(5) scale(1.25 1.25)' d='M-16 0C-22-16-16-34-2-48 6-56 8-66 4-78 18-66 24-48 20-32 18-20 22-10 16 0Z'/%3E%3Cpath vector-effect='non-scaling-stroke' transform='translate(104 128) rotate(-5) scale(0.95 0.95)' d='M-18 0C-26-14-20-30-10-42-4-50-6-60-14-70 2-66 14-54 16-40 18-30 14-22 16-14 18-8 16-2 14 0Z'/%3E%3Cpath vector-effect='non-scaling-stroke' transform='translate(150 128) rotate(-2) scale(-1.3 1.3)' d='M-16 0C-22-16-16-34-2-48 6-56 8-66 4-78 18-66 24-48 20-32 18-20 22-10 16 0Z'/%3E%3Cpath vector-effect='non-scaling-stroke' transform='translate(198 128) rotate(6) scale(-1.05 1.05)' d='M-18 0C-26-14-20-30-10-42-4-50-6-60-14-70 2-66 14-54 16-40 18-30 14-22 16-14 18-8 16-2 14 0Z'/%3E%3Cpath vector-effect='non-scaling-stroke' transform='translate(-28 128) rotate(-4) scale(1.2 1.2)' d='M-16 0C-22-16-16-34-2-48 6-56 8-66 4-78 18-66 24-48 20-32 18-20 22-10 16 0Z'/%3E%3Cpath vector-effect='non-scaling-stroke' transform='translate(242 128) rotate(-4) scale(1.2 1.2)' d='M-16 0C-22-16-16-34-2-48 6-56 8-66 4-78 18-66 24-48 20-32 18-20 22-10 16 0Z'/%3E%3Cpath vector-effect='non-scaling-stroke' transform='translate(176 40) rotate(10.0) scale(0.25)' d='M-16 0C-22-16-16-34-2-48 6-56 8-66 4-78 18-66 24-48 20-32 18-20 22-10 16 0Z'/%3E%3Cpath stroke='none' d='M-10 116H280V160H-10Z'/%3E%3C/g%3E%3C/svg%3E");
   --color: #ffd23f;
   --slide: 170px;
   top: 58%;
-  animation-delay: -200ms;
+  animation-delay: -180ms;
 }
 
 body {
@@ -702,8 +810,7 @@ body:has(.fire[data-rage~='6']) { background-color: #ffc6a3 }
   --soft: #453e3b;
 }
 
-.game[data-rage~='2'] h1 { color: var(--red); rotate: -2deg }
-.game[data-rage~='4'] h1 { text-transform: uppercase; rotate: 2deg }
+.game[data-rage~='4'] h1 { rotate: 2deg }
 
 .game[data-rage~='3'] .speech { border-width: 3px }
 .game[data-rage~='4'] .speech { border-color: var(--red) }
@@ -720,25 +827,49 @@ body:has(.fire[data-rage~='6']) { background-color: #ffc6a3 }
   transition: opacity 250ms;
 }
 
-.game[data-spotlight='lie'] :is(.tile:not([data-lied]), .keyboard),
+.game[data-spotlight='lie'] .tile:not([data-lied]),
 .game[data-spotlight='typing'] .row:not([data-typing]) .tile {
-  opacity: 0.25;
+  opacity: 0.83;
 }
 
 .game[data-spotlight='lie'] .tile[data-lied] {
   z-index: 2;
-  scale: 1.2;
+  scale: 1.1;
 }
 
 /* Norm's pranks. */
 
 .board {
-  transition: rotate 700ms cubic-bezier(0.4, 1.4, 0.5, 1);
+  transition: rotate 520ms cubic-bezier(.25,.85,.35,1);
 }
 
 .game[data-prank='flip'] .board {
   rotate: 180deg;
 }
+
+.game[data-prank='mirror'] .row[data-typing] { direction: rtl }
+.game[data-prank='detour'] .row[data-typing] { order: 1 }
+
+.tile[data-echo]::after {
+  content: attr(data-echo);
+  opacity: .32;
+  rotate: -9deg;
+}
+
+/* The ink comes off before the player commits their word. */
+.game[data-prank='ink'] .row[data-typing]:has(.tile:not([data-filled])) .tile[data-filled]::after {
+  content: '';
+  position: absolute;
+  inset: 8% 7%;
+  background: radial-gradient(ellipse 9% 6% at 29% 19%, white 80%, transparent), var(--ink);
+  border-radius: 48% 65% 42% 55% / 60% 48% 56% 41%;
+  box-shadow: .32em -.34em 0 -.26em var(--ink), -.38em .3em 0 -.32em var(--ink);
+  rotate: var(--ink-angle, -12deg);
+}
+
+.game[data-prank='ink'] .tile:nth-child(even) { --ink-angle: 16deg }
+.game[data-bluff='quit'] .norm .face { visibility: hidden }
+.game[data-bluff='tax'] .score { text-decoration: line-through 3px var(--red) }
 
 .timer {
   position: absolute;
@@ -754,8 +885,8 @@ body:has(.fire[data-rage~='6']) { background-color: #ffc6a3 }
 .game[data-rage~='4'] .row:nth-child(odd) { rotate: -1deg }
 .game[data-rage~='5'] .row .tile:nth-child(2) { rotate: -5deg }
 .game[data-rage~='5'] .row .tile:nth-child(5) { rotate: 6deg; translate: 0 4px }
-.game[data-rage~='4'] .key:nth-child(3n) { rotate: -4deg }
-.game[data-rage~='5'] .key:nth-child(4n + 2) { rotate: 5deg; translate: 0 3px }
+.game[data-rage~='4'] .key:nth-child(3n) { rotate: -2.5deg }
+.game[data-rage~='5'] .key:nth-child(4n + 2) { rotate: 3deg; translate: 0 1px }
 
 .table {
   position: relative;
@@ -768,24 +899,17 @@ body:has(.fire[data-rage~='6']) { background-color: #ffc6a3 }
   display: grid;
   place-items: center;
   color: var(--red);
-  font: 800 clamp(64px, 20vw, 96px) / 1 var(--handwritten), sans-serif;
+  font: 800 clamp(46px, 15vw, 86px) / 1 var(--handwritten), sans-serif;
   white-space: nowrap;
   paint-order: stroke;
   -webkit-text-stroke: 12px var(--paper);
   pointer-events: none;
   opacity: 0;
-  animation: slam 1600ms;
+  animation: slam 1050ms;
 }
 
 .stamp[data-happy] {
   color: var(--hit);
-}
-
-.game[data-rage~='6'] .results {
-  padding: 16px;
-  border: 3px solid var(--ink);
-  border-radius: var(--wobble);
-  background: var(--paper);
 }
 
 dialog {
@@ -795,6 +919,7 @@ dialog {
   border: 2px solid var(--ink);
   border-radius: 26px 14px 30px 16px / 16px 28px 14px 26px;
   background: var(--paper);
+  box-shadow: 6px 7px 0 var(--ink);
   color: inherit;
   text-align: left;
   text-wrap: pretty;
@@ -814,7 +939,10 @@ dialog > * + * {
 }
 
 dialog h3 {
-  margin-top: 20px;
+  width: fit-content;
+  margin-top: 22px;
+  /* A quick marker underline. */
+  background: linear-gradient(transparent 62%, #ffd23f 62% 92%, transparent 92%);
 }
 
 dialog ul {
@@ -836,15 +964,167 @@ dialog .tile {
   flex: none;
 }
 
-dialog form {
-  margin-top: 20px;
+dialog form { margin-top: 20px }
+dialog form button.primary,
+.welcome dialog form button.primary {
+  width: 100%;
+  margin: 0;
+  padding: 10px;
+  font-size: 18px;
+  font-weight: 700;
+}
+
+dialog .about {
+  margin-top: 22px;
+  color: var(--soft);
+  font-size: 14px;
+}
+
+dialog .about summary {
+  width: fit-content;
+  cursor: pointer;
+}
+
+dialog .about p {
+  margin-top: 6px;
+}
+
+/* Hot Head */
+
+.party .results a {
+  color: var(--soft);
+  font-size: 15px;
+  text-underline-offset: 3px;
+}
+
+/* The 3D table. three.js draws it into .world, and the name tags float over it as plain HTML. */
+
+.stage {
+  position: relative;
+  height: clamp(146px, min(53vw, 23svh), 248px);
+}
+
+.stage[data-solo] {
+  width: min(300px, 86vw);
+  height: 240px;
+}
+
+.world,
+.labels {
+  position: absolute;
+  inset: 0;
+}
+
+.world canvas { display: block }
+
+.tag {
+  cursor: default;
+  max-width: 120px;
+  overflow: hidden;
+  padding: 0 5px;
+  border: 2px solid var(--ink);
+  border-radius: var(--wobble-small);
+  background: var(--paper);
+  font: 700 13px/1.2 var(--handwritten), sans-serif;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.tag[data-me] {
+  max-width: none;
+  background: var(--ink);
+  color: var(--paper);
+}
+
+.tag[data-holder] {
+  border-color: var(--red);
+  background: var(--red);
+  color: var(--paper);
+}
+
+.tag[data-out] {
+  background: var(--paper);
+  color: var(--soft);
+  text-decoration: line-through;
+}
+
+/* A shared spot at the front of the table keeps live letters clear of the players. */
+.typed {
+  position: absolute;
+  bottom: 6%;
+  left: 50%;
+  translate: -50% 0;
+  padding: 1px 4px;
+  border: 2px solid var(--ink);
+  border-radius: 6px;
+  background: var(--paper);
+  font-weight: 800;
+  font-size: clamp(12px, 3.6vw, 16px);
+  letter-spacing: .08em;
+}
+
+.stage .stamp {
+  z-index: 5;
+  font-size: clamp(56px, 17vw, 90px);
+}
+
+.game .speech.below {
+  min-height: 0;
+  padding-block: 8px 9px;
+}
+
+.game .speech.below::before {
+  top: -8px;
+  left: 50%;
+  transform: translateX(-50%) rotate(135deg);
+}
+
+.party .start {
+  align-self: center;
+  padding: 11px 52px;
+  font-size: 21px;
+}
+
+.waiting {
+  color: var(--soft);
+  text-align: center;
+}
+
+.row .by {
+  grid-column: 1;
+  grid-row: 1;
+  justify-self: end;
+  max-width: 100%;
+  overflow: hidden;
+  color: var(--soft);
+  font: 500 13px var(--handwritten), sans-serif;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.heckle {
+  color: var(--red);
+  font-weight: 700;
+  animation: shake 320ms;
+}
+
+.sr-only {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
 }
 
 @media (max-width: 480px) {
   .norm { grid-template-columns: 92px 1fr; gap: 12px }
   .speech { min-height: 99px; padding-inline: 13px; font-size: 16px }
   .means { font-size: 13px }
-  .note { margin-left: 3px; padding-inline: 2px; font-size: 14px }
+  .note { font-size: 13px }
+  .norm:has(p.hint) { row-gap: 5px }
+  .norm > div:has(p.hint) { display: contents }
+  .asks:has(p.hint) { grid-column: 1 / -1; margin-top: 0 }
   .hint,
   button.hint { font-size: 14px }
   button.hint { white-space: nowrap }
@@ -852,10 +1132,33 @@ dialog form {
 
 @media (max-width: 360px) {
   .norm { grid-template-columns: 76px 1fr; gap: 10px }
-  header h1 { font-size: 20px }
-  header span { font-size: 14px }
+  .game-tools button.link { min-width: 34px }
+  .note { font-size: 12px }
+  header > span.score { text-align: right; line-height: 1.1 }
+  .score span { display: block }
+  .results { padding: 14px 12px; font-size: 15px }
   .rage-quit { padding-inline: 9px }
   .results h2 { font-size: 24px }
+}
+
+@media (max-height: 740px) {
+  .game[data-rage] { gap: 10px; padding-top: 0 }
+}
+
+@media (max-height: 675px) {
+  .game[data-rage] { gap: 8px }
+  .speech { min-height: 86px }
+  .keys .key { height: 42px }
+  .norm { grid-template-columns: 72px 1fr }
+  .asks { margin-block: 6px 3px }
+  dialog { padding: 18px }
+}
+
+@media (max-height: 605px) {
+  .game[data-rage] { gap: 6px; padding-block: 0 5px; --gap: 4px; --tile: 32px }
+  .keys .key { height: 39px }
+  .speech { min-height: 70px; font-size: 15px }
+  .means { font-size: 12px }
 }
 
 @keyframes flip {
@@ -877,8 +1180,13 @@ dialog form {
   40%, 80% { transform: translateX(5px) rotate(1deg) }
 }
 
+@keyframes shake-again {
+  20%, 60% { transform: translateX(5px) rotate(1deg) }
+  40%, 80% { transform: translateX(-5px) rotate(-1deg) }
+}
+
 @keyframes say {
-  from { transform: scale(0.94); opacity: 0 }
+  from { transform: scale(0.97); opacity: .72 }
 }
 
 @keyframes blink {
@@ -899,8 +1207,10 @@ dialog form {
   75% { transform: translate(1.5px, -1px) rotate(1.2deg) }
 }
 
-@keyframes flicker {
-  to { transform: scaleY(1.08) skewX(-2deg) }
+/* Fire is drawn three ways and swapped a few times a second, the way hand-drawn cartoons animate it. */
+@keyframes boil {
+  33% { transform: scaleY(1.06) skewX(-2deg) }
+  66% { transform: scaleX(-1) }
 }
 
 @keyframes puff {
@@ -923,3 +1233,8 @@ dialog form {
     transition: none !important;
   }
 }
+
+.face-paint { display: none }
+.stand-in { display: flex; align-items: center; justify-content: center; height: 100%; gap: 16px }
+.stand-in .face { width: auto; height: 72%; max-width: 74% }
+.stand-in p { max-width: 45%; max-height: 100%; overflow: auto; overflow-wrap: anywhere; font-size: 14px }

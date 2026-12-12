@@ -1,7 +1,7 @@
 import { daysBetween } from './days.ts'
-import { eventOn } from './events.ts'
+import { eventOn, wordBonus } from './events.ts'
 import type { Tally } from './tally.ts'
-import type { Look, Mark, Row, View } from './types.ts'
+import type { Look, Mark, PartyView, Row, View } from './types.ts'
 
 const COLORS: Record<Mark, string> = { hit: 'green', near: 'yellow', miss: 'gray' }
 
@@ -11,45 +11,45 @@ export type Line = { says: string; means?: string; look?: Look }
 /** Where Norm ends up after a guess. Every line is about something the player can see right now. */
 export function normSays(view: View): Line {
   const { status, rows, answer, day } = view
-  const seed = rows.map((row) => row.word).join('') || day
+  const seed = view.id + rows.map((row) => row.word).join('')
   const word = answer?.toUpperCase()
 
   if (status === 'won') {
     const lines =
       rows.length <= 3
-        ? [`nah jk it was ${word}. you cooked`, `jk it's ${word}. how'd you get that so fast`]
-        : [`nah jk it was ${word}. took you long enough`, `jk you got it, it was ${word}. finally bro`]
+        ? [`fine, it was ${word}. who told you?`, `${word}. i barely had time to get mad.`]
+        : [`fine. it was ${word}. took you long enough.`, `${word}. you got lucky.`]
     return { says: pick(lines, seed), means: 'You won!', look: 'happy' }
   }
   if (status === 'lost') {
     return {
-      says: pick([`it was ${word}. wtf were those guesses`, `it was ${word} bro, you sold so bad`, `how did you not get ${word}`], seed),
+      says: pick([`it was ${word}. want a seventh guess?`, `${word}. i was rooting against you.`], seed),
       means: 'You lost this one.',
     }
   }
   if (rows.length === 0 && !view.daily) {
     return {
-      says: pick(["practice round. this one don't count lol", 'another one? you must love losing'], seed),
-      means: "Practice words don't change your streak. Type a word and press Enter.",
+      says: pick(["practice? you could use it.", 'another one? you must love losing'], seed),
+      means: "Any five-letter word works in practice. Your streak is safe.",
     }
   }
   const event = eventOn(day)
-  if (rows.length === 0 && event) return { says: event.hello, means: `${event.name}: ${event.rule}` }
+  if (rows.length === 0 && event) return { says: event.hello, means: 'Use five-letter words about anger, fights or getting even.' }
   if (rows.length === 0) {
     return {
-      says: pick(["yo i'm norm. guess the angry word", "yo it's norm. go ahead, guess something"], seed),
-      means: 'Type any five-letter word, then press Enter.',
+      says: pick(["i'm norm. go on, guess my word.", "name a five-letter word. i dare you."], seed),
+      means: 'Try five letters about anger or a fight, like IRATE or PUNCH.',
     }
   }
-  if (rows.length === 1) return { says: roast(rows), means: 'Those colors are all real. You have 5 guesses left.' }
+  if (rows.length === 1) return { says: roast(rows, view.id), means: 'Those colors are all real. You have 5 guesses left.' }
 
   const left = 6 - rows.length
   const hidden = rows.at(-1)!.hiddenLies
-  if (hidden === 0) return { says: roast(rows), means: `Every color is real today. You have ${guesses(left)} left.` }
+  if (hidden === 0) return { says: roast(rows, view.id), means: `Every color is real today. You have ${guesses(left)} left.` }
   if (rows.length === 2) {
     const [count, is] = hidden === 1 ? ['one', 'is'] : ['two', 'are']
     return {
-      says: pick([`btw i lied about ${count} of those lol`, `lol ${count} of those colors ${is} fake`], seed),
+      says: pick([`i lied about ${count} of those. good luck.`, `${count} of those colors ${is} fake.`], seed),
       means: `${hidden === 1 ? 'One color' : 'Two colors'} in that row ${is} wrong. Guess again and he'll show you which.`,
       look: 'smug',
     }
@@ -61,12 +61,9 @@ export function normSays(view: View): Line {
   const lie = fakes.map(({ letter, showed }) => `${COLORS[showed]} ${letter}`).join(' and ')
   const truth = fakes.map(({ letter, real }) => `the ${letter} is really ${COLORS[real]}`).join(' and ')
   const [that, was] = fakes.length > 1 ? ['the', 'were'] : ['that', 'was']
-  const lines =
-    left === 1
-      ? [`${that} ${lie} ${was} fake too. last guess bro`, `the ${lie} ${was} cap. you got one guess left`]
-      : [`yeah ${that} ${lie} ${was} fake lol`, `nah ${that} ${lie} ${was} cap`]
+  const confession = `${that} ${lie} ${was} fake.`
   return {
-    says: pick(lines, seed),
+    says: left === 1 ? `${confession} last guess.` : `fine, ${confession}`,
     means: `${truth[0].toUpperCase()}${truth.slice(1)}. Your new row has ${hidden === 1 ? 'a wrong color' : 'two wrong colors'} too.`,
     look: 'smug',
   }
@@ -79,24 +76,25 @@ export function rageOf({ status, rows }: View) {
 }
 
 /** Makes fun of the newest guess, going only by the colors on screen. */
-export function roast(rows: Row[]) {
+export function roast(rows: Row[], game: string) {
   const { word } = rows.at(-1)!
+  const seed = game + word
   const { greens, yellows } = colorsOf(rows)
   const dead = deadLetter(rows)
 
-  if (greens === 5) return rows.at(-1)!.hiddenLies > 1 ? 'five greens but two of em are fake lol' : "five greens but one of em's fake lol"
-  if (greens === 4) return pick(['one letter off bro', 'damn that was close. still wrong tho'], word)
-  if (dead) return pick([`bro there's no ${dead}. we been knew that`, `why you still using ${dead}, it's gray`], word)
-  if (greens + yellows === 0) return pick(['wtf kinda guess was that', 'not even one letter? you buggin'], word)
-  if (greens === 0) return pick(['no greens? you just guessing', 'zero greens bro come on'], word)
-  return pick([`${greens} green, that's it?`, `wow ${greens} green. want a cookie?`], word)
+  if (greens === 5) return 'all green? check again.'
+  if (greens === 4) return pick(['four greens. stop making me nervous.', 'i felt that one.', 'one more green and i walk.'], seed)
+  if (dead) return pick([`${dead} again? it was gray last time.`, `you and that ${dead}. let it go.`], seed)
+  if (greens + yellows === 0) return pick([`${word.toUpperCase()}? a perfect zero.`, 'five letters. five misses.', 'you missed the entire alphabet i picked.'], seed)
+  if (greens === 0) return pick(['right letters. terrible aim.', 'you missed every seat.', 'all those letters and nobody’s home.'], seed)
+  return pick([`${greens} green, that's it?`, `wow ${greens} green. want a cookie?`, `i’ll allow ${greens} green. for now.`], seed)
 }
 
 export function stampFor(rows: Row[]) {
   const { greens, yellows } = colorsOf(rows)
   if (greens === 4) return 'SO CLOSE'
   if (greens + yellows === 0) return 'ZERO'
-  return ['NOPE', 'LOL NO', 'BRUH', 'NAH', 'TRASH'][rows.length - 1]
+  return ['NOPE', 'MISS', 'OOPS', 'NAH', 'LAST TRY'][rows.length - 1]
 }
 
 function colorsOf(rows: Row[]) {
@@ -118,13 +116,23 @@ function deadLetter(rows: Row[]) {
 const pick = (lines: string[], seed: string) =>
   lines[[...seed].reduce((sum, letter) => sum + letter.charCodeAt(0), 0) % lines.length]
 
-// Pranks
+// Pranks that begin as soon as the first letter lands.
+export const FIRST_LETTER = {
+  keyboard: { says: 'oops i dropped your keyboard', means: 'The keys on screen are in ABC order until you guess.', look: 'laughing' },
+  flip: { says: 'lemme fix this screen for you', means: 'Norm flipped the board. It goes back after this guess.', look: 'laughing' },
+  timer: { says: 'you got 10 seconds hurry up', means: 'Norm started a timer.' },
+  mirror: { says: 'looks fine from my side.', means: 'This row reads right to left. Your word still submits normally.', look: 'smug' },
+  ink: { says: 'my pen leaked. keep typing.', means: 'The ink clears when you fill all five boxes.', look: 'smug' },
+  blackout: { says: 'argue with the paint department.', means: 'Keyboard colors are off for one guess. Check the board.', look: 'laughing' },
+  echo: { says: 'stuck key. key. key. key.', means: 'Only the dark letters count. Keep typing.', look: 'laughing' },
+  detour: { says: 'you’ve been demoted.', means: 'Your typing row moved to the bottom for this guess.', look: 'smug' },
+} satisfies Record<string, Line>
 
 export const AUTOCORRECT = 'relax'
 export const AUTOCORRECTING: Line = { says: 'hold up you spelled that wrong', look: 'smug' }
 export const AUTOCORRECTED: Line = {
-  says: 'there, you meant RELAX',
-  means: 'Norm changed your word. Delete it and type yours again.',
+  says: 'fine. have it your way.',
+  means: 'Your word is back. Press Enter to submit it.',
   look: 'smug',
 }
 export const yoink = (letter: string): Line => ({
@@ -132,34 +140,32 @@ export const yoink = (letter: string): Line => ({
   means: 'Norm took your last letter. Type it again.',
   look: 'smug',
 })
-export const DROPPED_KEYBOARD: Line = {
-  says: 'oops i dropped your keyboard',
-  means: 'The keys on screen are in ABC order until you guess.',
-  look: 'laughing',
-}
-export const FLIPPED_BOARD: Line = {
-  says: 'lemme fix this screen for you',
-  means: 'Norm flipped the board. It goes back after this guess.',
-  look: 'laughing',
-}
-export const TIMER: Line = { says: 'you got 10 seconds hurry up', means: 'Norm started a timer.' }
 export const TIMES_UP: Line = {
-  says: "lol why you rushing, it's not even real",
+  says: "you should’ve seen how fast you typed.",
   means: 'The timer was fake. Take all the time you want.',
   look: 'laughing',
 }
 
-/** Asked before the last guess. */
-export const DOUBTS: Line[] = [
+/** Rotate the last-guess routine independently of the mid-game tricks. */
+const DOUBTS: Line[] = [
   { says: "that's your last guess, you sure?", means: 'Press Enter again to lock it in.', look: 'smug' },
   { says: 'like sure sure?', means: 'Press Enter one more time.', look: 'smug' },
 ]
-export const CHECKING: Line[] = [
+const CHECKING: Line[] = [
   { says: 'checking your word... 64%' },
   { says: 'checking your word... 98%' },
   { says: 'checking your word... 99%' },
   { says: 'oops back to 3%', means: "He's just stalling.", look: 'laughing' },
 ]
+
+const FINALS: { questions: Line[]; stall: Line[] }[] = [
+  { questions: DOUBTS, stall: [] },
+  { questions: [], stall: CHECKING },
+  { questions: [{ says: 'want me to shred that one?', means: 'Press Enter to submit, or edit your word.', look: 'smug' }], stall: [] },
+  { questions: [], stall: [] },
+]
+
+export const lastGuess = (index: number) => FINALS[((index % FINALS.length) + FINALS.length) % FINALS.length]
 
 /** What happens when you mash the Rage Quit button. It never quits. */
 export const rageQuit = (times: number): Line => ({
@@ -168,24 +174,41 @@ export const rageQuit = (times: number): Line => ({
   look: 'laughing',
 })
 const RAGE_QUITS = [
-  'nah you not leaving',
-  "lol that don't do nothing",
-  "bro it's not even plugged in",
+  'i glued that button down.',
+  'go ahead. press it harder.',
+  "it’s not even plugged in.",
   "keep going maybe it'll work",
   'you good?',
   'you STILL clicking it',
-  'ok now you just embarrassing yourself',
+  'i can do this all day.',
 ]
 
 // Everything else
 
-export const TOO_SHORT: Line = { says: "bro that's not even five letters", means: 'Type five letters, then press Enter.' }
-export const NO_WIFI: Line = { says: 'your wifi buggin', means: "Can't reach the game. Check your internet and try again." }
-export const FAKE_HINT: Line = { says: 'it has 5 letters lol', means: 'Tap it again for a real hint.', look: 'laughing' }
-export const REAL_HINT: Line = { says: "fine but that's weak", means: 'Your hint is right below. It costs 50 points if you win.' }
+export const TOO_SHORT: Line = { says: "count the boxes.", means: 'Type five letters, then press Enter.' }
+export const NO_WIFI: Line = { says: 'hello? you still there?', means: "Can't reach the game. Check your internet and try again." }
+const FAKE_HINTS = [
+  'it has five letters.',
+  'starts with a letter.',
+  'it rhymes with itself.',
+  'no numbers. you’re welcome.',
+  'the third letter is in the middle.',
+  'i used the english alphabet.',
+  'it ends right after the fifth letter.',
+  'it’s definitely a word.',
+]
+export const fakeHint = (index: number): Line => ({
+  says: FAKE_HINTS[Math.abs(index) % FAKE_HINTS.length],
+  means: 'Tap it again for a real hint.',
+  look: 'laughing',
+})
+export const realHint = (day: string): Line => ({
+  says: "fine. one hint.",
+  means: `You'll give up ${wordBonus(day)} points if you win.`,
+})
 export const NO_APOLOGY: Line = { says: 'nah say sorry first', means: 'Tap "Sorry, Norm" to play again.', look: 'smug' }
 export const lostStreak = (days: number, answer: string): Line => ({
-  says: `there goes your ${days} day streak LMAOOO`,
+  says: `there goes your ${days}-day streak.`,
   means: `You lost. The word was ${answer.toUpperCase()}, and your streak is back to 0.`,
   look: 'laughing',
 })
@@ -208,11 +231,15 @@ export function welcomeBack(tally: Tally, day: string): string | null {
 /** For players who stop typing. */
 export const NAGS = [
   'helloooo',
-  'bro what are you thinking about',
+  'waiting for the letters to move?',
   'my grandma guesses faster than this',
   'stop staring at me and guess',
   "take your time i'm only on fire",
   'BRO GUESS SOMETHING',
+  'i’ve aged three years.',
+  'you’re making my tie go gray.',
+  'did your keyboard leave?',
+  'i can hear you thinking. barely.',
 ]
 
 export const guesses = (n: number) => (n === 1 ? '1 guess' : `${n} guesses`)
@@ -221,3 +248,73 @@ export const totalOf = (view: View) => view.score.reduce((sum, line) => sum + li
 
 /** 1204 becomes "1,204" and -50 becomes "−50", with a real minus sign. */
 export const points = (n: number) => n.toLocaleString('en-US').replace('-', '−')
+
+// Hot Head
+
+/** The server sends an index, never free-form chat. */
+export const HECKLES = [
+  { item: 'Tomato', shout: 'Boooo!' },
+  { item: 'Cream pie', shout: 'Catch!' },
+  { item: 'Rubber duck', shout: 'DUCK!' },
+] as const
+
+/** Norm in Hot Head, from where one player is sitting. */
+export function partyLine(view: PartyView, me: string): Line {
+  const name = (id: string | null) => view.players.find((player) => player.id === id)?.name ?? 'someone'
+  const holder = name(view.holder)
+
+  if (view.status === 'lobby') {
+    if (view.host === me) {
+      return {
+        says: view.players.length === 1 ? 'just you and me? call for backup.' : 'everyone here? good. i’m ready.',
+        means: view.players.length === 1 ? 'Send the room link or code to a friend.' : 'Any five-letter word passes me. Angry words mess with the next player’s keys.',
+        look: 'smug',
+      }
+    }
+    return { says: 'take a seat. mind the fuse.', means: 'Pass with any five-letter word. An angry one scrambles the next player’s keys.', look: 'smug' }
+  }
+
+  if (view.status === 'over') {
+    const last = view.ended ? ` The last word was ${view.ended.answer.toUpperCase()}.` : ''
+    if (view.winner === me) return { says: 'ok you survived me. this time', means: `You're the last one left. You win.${last}`, look: 'smug' }
+    return { says: 'i demand a rematch.', means: `${name(view.winner)} is the last one standing.${last}`, look: 'laughing' }
+  }
+
+  if (view.ended) {
+    const { how, who, answer } = view.ended
+    const word = answer.toUpperCase()
+    if (how === 'solved' && who === me) {
+      return { says: `ugh fine you got it. ${word}`, means: "You guessed the word, so nobody's out this round. A new word is coming.", look: 'happy' }
+    }
+    if (how === 'solved') {
+      return { says: `${name(who)} got it. it was ${word}`, means: `${name(who)} guessed the word, so nobody's out this round. A new word is coming.`, look: 'happy' }
+    }
+    if (who === me) return { says: 'BOOM. you are DONE', means: `Norm blew up while you had him, so you're out. The word was ${word}.` }
+    return { says: `BOOM. bye ${name(who)}`, means: `${name(who)} had Norm when he blew up, so they're out. The word was ${word}.` }
+  }
+
+  if (view.faking) return { says: 'BOOM. made you flinch.', means: "False alarm. Keep playing!", look: 'laughing' }
+
+  const mine = view.holder === me
+  const last = view.rows.at(-1)
+  if (last?.angry && view.dropped) {
+    const pass = view.reversed ? 'Reversed!' : 'Hot pass!'
+    return {
+      says: `${pass} ${last.word.toUpperCase()} set me off.`,
+      means: mine ? 'Your keys are in ABC order. Enter any new five-letter word.' : `${holder}’s keys are in ABC order this turn.`,
+    }
+  }
+  if (mine) {
+    if (view.dropped) return { says: 'oops. i dropped your keyboard.', means: 'Your keys are in ABC order. Type a five-letter word.' }
+    const says = view.rage >= 5 ? "I’M ABOUT TO BLOW!" : view.rage >= 3 ? "smell something burning?" : 'your turn. tick tock.'
+    return { says, means: 'Enter any five-letter word. Angry words mess with the next player’s keys.' }
+  }
+  if (view.reversed) return { says: 'changed my mind.', means: `Direction reversed. ${holder} has Norm.` }
+  if (view.players.find((player) => player.id === me)?.out) {
+    return { says: 'still here?', means: 'You’re out, but you can still heckle.' }
+  }
+  return {
+    says: view.rage >= 5 ? `${holder}, my ears are smoking!` : `your move, ${holder}.`,
+    means: last ? `${name(last.by ?? null)} passed with ${last.word.toUpperCase()}.` : 'Watch the letters. Solve the word to save everyone.',
+  }
+}

@@ -11,7 +11,11 @@ export async function POST(request: Request) {
   if (!move) return refuse(400, 'something broke. reload the page')
 
   try {
-    const game = applyMove(await loadGame(), move)
+    const current = await loadGame()
+    // An old tab must never spend the first try or hint on a new puzzle.
+    const expected = request.headers.get('x-angry-game')
+    if (expected !== null && expected !== current.id) return refuse(409, 'The puzzle changed. Loading your new board.')
+    const game = applyMove(current, move)
     await saveGame(game)
     const view = toView(game)
 

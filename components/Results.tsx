@@ -5,6 +5,7 @@ import { eventOn } from '@/lib/events'
 import { streakOn, type Tally } from '@/lib/tally'
 import type { View } from '@/lib/types'
 import { Leaderboard } from './Leaderboard'
+import { AnswerTiles, Mark } from './Menu'
 
 const SQUARES = { hit: '🟩', near: '🟨', miss: '⬜', lie: '🟥' }
 
@@ -19,6 +20,7 @@ type Props = {
 
 export function Results({ view, tally, rageQuits, onAgain, onNoApology, busy }: Props) {
   const [copied, setCopied] = useState(false)
+  const [manual, setManual] = useState('')
   const [owesApology, setOwesApology] = useState(false)
   const actions = useRef<HTMLDivElement>(null)
 
@@ -28,15 +30,22 @@ export function Results({ view, tally, rageQuits, onAgain, onNoApology, busy }: 
     actions.current?.scrollIntoView({ block: 'nearest', behavior: smooth ? 'smooth' : 'auto' })
   }, [])
 
+  useEffect(() => {
+    if (!copied) return
+    const timer = setTimeout(() => setCopied(false), 2400)
+    return () => clearTimeout(timer)
+  }, [copied])
+
   /** Phones get the share sheet, so the result goes straight into a group chat. Computers copy it. */
   async function share() {
+    setManual('')
     const text = resultText(view, rageQuits)
     try {
       if (navigator.share && matchMedia('(pointer: coarse)').matches) return await navigator.share({ text })
       await navigator.clipboard.writeText(text)
       setCopied(true)
-    } catch {
-      // Closing the share sheet without sharing ends up here, which is fine.
+    } catch (error) {
+      if (!(error instanceof DOMException && error.name === 'AbortError')) setManual(text)
     }
   }
 
@@ -48,20 +57,27 @@ export function Results({ view, tally, rageQuits, onAgain, onNoApology, busy }: 
   }
 
   return (
-    <section className="results" aria-label="Results">
-      <p className="word-number">{view.daily ? `Daily word #${wordNumber(view.day)}` : 'Practice word'}</p>
-      <h2>{view.status === 'won' ? 'Huge W' : 'Norm crashed out'}</h2>
-      <p>
-        <strong>{view.answer}</strong> {view.clue}
-      </p>
+    <section className="results" aria-label="Results" data-outcome={view.status}>
+      <div className="receipt">
+        <span>{view.daily ? `Daily word #${wordNumber(view.day)}` : 'Practice word'}</span>
+        <b><Mark name="bolt" /> {points(totalOf(view))} points</b>
+      </div>
+      <h2>{view.status === 'won' ? `You got it in ${view.rows.length}!` : 'Norm wins this one'}</h2>
+      {view.answer && <AnswerTiles word={view.answer} />}
+      <p>{view.clue}</p>
       <div className="actions" ref={actions}>
         <button type="button" className="primary" onClick={again} disabled={busy}>
-          {owesApology ? 'Sorry, Norm' : 'Run it back'}
+          {owesApology ? 'Sorry, Norm' : view.daily ? 'Play practice' : 'Next word'}
         </button>
-        <button type="button" onClick={share}>
-          {copied ? 'Copied!' : 'Share'}
+        <button type="button" onClick={share} aria-live="polite">
+          <Mark name={copied ? 'check' : 'share'} />{copied ? 'Copied!' : 'Share'}
         </button>
       </div>
+      {manual && (
+        <label>Copy your result
+          <textarea autoFocus readOnly onFocus={(e) => e.target.select()} rows={view.rows.length + 2} value={manual} />
+        </label>
+      )}
       <NextWord day={view.day} />
       {tally && (
         <dl className="stats">
@@ -82,6 +98,14 @@ export function Results({ view, tally, rageQuits, onAgain, onNoApology, busy }: 
             <dd>{tally.best}</dd>
           </div>
         </dl>
+      )}
+      {!!view.definitions?.length && (
+        <details className="word-review">
+          <summary>What your guesses mean</summary>
+          <dl>
+            {view.definitions.map(({ word, clue }) => <div key={word}><dt>{word}</dt><dd>{clue}</dd></div>)}
+          </dl>
+        </details>
       )}
       {view.daily && <Leaderboard view={view} />}
       <dl>

@@ -24,7 +24,13 @@ export function readTally(): Tally {
   }
 }
 
-export const saveTally = (tally: Tally) => localStorage.setItem(KEY, JSON.stringify(tally))
+export function saveTally(tally: Tally) {
+  try {
+    localStorage.setItem(KEY, JSON.stringify(tally))
+  } catch {
+    // Keep results playable even if this browser cannot save a streak.
+  }
+}
 
 /** Counts a finished game. Practice words only add points, and a daily word only counts once. */
 export function addGame(tally: Tally, view: View, points: number): Tally {

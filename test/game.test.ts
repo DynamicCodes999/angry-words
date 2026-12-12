@@ -1,13 +1,15 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
-import { normSays } from '../lib/copy.ts'
+import { FIRST_DAY, addDays } from '../lib/days.ts'
+import { wordBonus } from '../lib/events.ts'
+import { fakeHint, lastGuess, normSays, realHint, totalOf } from '../lib/copy.ts'
 import { DICTIONARY } from '../lib/dictionary.ts'
 import { applyMove, dealDaily, mark, toView, type Game } from '../lib/game.ts'
 import { parseMove } from '../lib/guard.ts'
 import { countFinish, finishesOn } from '../lib/leaderboard.ts'
 import { seal, unseal } from '../lib/secret.ts'
 import { addGame, streakOn, type Tally } from '../lib/tally.ts'
-import { beatsAfter, dealTricks } from '../lib/tricks.ts'
+import { BLUFFS, PRANKS, beatsAfter, dealTricks } from '../lib/tricks.ts'
 import { ANGRY_WORDS, CLUES } from '../lib/words.ts'
 
 const game = (answer: string, guesses: string[] = []): Game => ({ id: 'test', day: '2026-12-10', daily: false, answer, guesses, hinted: false })
@@ -15,6 +17,31 @@ const tricked = (a: string[], b: string[]) => a.filter((m, i) => m !== b[i]).len
 
 test('every angry word is a five-letter word players can type', () => {
   for (const word of ANGRY_WORDS) assert.ok(DICTIONARY.has(word), word)
+})
+
+test('Daily admits every themed answer, rejects other words without spending a guess, and practice stays open', () => {
+  const start = { ...game('wrath'), daily: true }
+  assert.ok(ANGRY_WORDS.size >= 1000)
+  for (const word of ANGRY_WORDS) {
+    assert.match(word, /^[a-z]{5}$/)
+    assert.ok(CLUES[word]?.trim(), word)
+    const accepted = applyMove(start, { type: 'guess', word })
+    assert.deepEqual(accepted.guesses, [word])
+    assert.equal(toView(accepted).rows[0].angry, true)
+  }
+  for (const word of ['crane', 'apple', 'table', 'bread']) assert.equal(ANGRY_WORDS.has(word), false)
+  for (const word of DICTIONARY) {
+    if (ANGRY_WORDS.has(word)) continue
+    assert.throws(() => applyMove(start, { type: 'guess', word }), /too tame/)
+    assert.deepEqual(applyMove(game('wrath'), { type: 'guess', word }).guesses, [word])
+  }
+  assert.equal(start.guesses.length, 0)
+})
+
+test('one complete daily cycle uses the whole answer pool before repeating', () => {
+  const cycle = Array.from({ length: ANGRY_WORDS.size }, (_, i) => dealDaily(addDays('2026-12-11', i)).answer)
+  assert.deepEqual(new Set(cycle), ANGRY_WORDS)
+  assert.equal(dealDaily(addDays('2026-12-11', cycle.length)).answer, cycle[0])
 })
 
 test('no clue contains its own answer', () => {
@@ -56,27 +83,82 @@ test('Norm names the exact tile that lied', () => {
 
 test('every guess plays out and ends on what really happened', () => {
   for (const n of [1, 2, 3, 4, 5, 6]) {
-    for (const bluff of [undefined, 'win', 'loss', 'wipe'] as const) {
+    for (const bluff of [undefined, ...BLUFFS]) {
       const beats = beatsAfter(after(n), bluff)
       assert.deepEqual(beats.at(-1)!.marks, after(n).rows[n - 1].marks)
-      assert.ok(!beats.at(-1)!.wiped)
+      assert.equal(beats.at(-1)!.effect, undefined)
       for (const { says, means } of beats) assert.doesNotMatch(`${says} ${means ?? ''}`, /undefined|null/)
     }
   }
 })
 
-test('Norm explains every bluff once it is over', () => {
-  for (const bluff of ['win', 'loss', 'wipe'] as const) {
-    assert.match(beatsAfter(after(4), bluff).at(-1)!.means!, /^(You didn't|He hid)/)
+test('each bluff explains itself and leaves the real rows and score intact', () => {
+  for (const bluff of BLUFFS) {
+    const view = toView(game('wrath', ['anger', 'irate', 'brawl']))
+    const saved = structuredClone(view)
+    const beats = beatsAfter(view, bluff)
+    assert.equal(beats.length, 2)
+    assert.ok(beats[1].means)
+    assert.equal(beats[1].effect, undefined)
+    assert.deepEqual(beats[1].marks, saved.rows[2].marks)
+    assert.deepEqual(view, saved)
   }
 })
 
-test('every game gets its own tricks, with no repeats', () => {
-  for (let i = 0; i < 50; i++) {
-    const { pranks, bluffs } = dealTricks()
-    assert.equal(new Set(pranks).size, 5)
-    assert.equal(new Set(bluffs).size, 3)
+test('No Lies Sunday keeps the colors honest even during a fake win or a real win', () => {
+  for (const word of ['brawl', 'wrath']) {
+    const view = toView({ ...game('wrath', ['anger', 'irate', word]), day: '2026-12-13' })
+    for (const bluff of BLUFFS) {
+      for (const beat of beatsAfter(view, bluff)) assert.deepEqual(beat.marks, mark(word, 'wrath'))
+    }
   }
+})
+
+test('daily tricks survive reloads, never overlap yesterday, and cover each pool every three days', () => {
+  const on = (i: number) => dealTricks(toView(dealDaily(addDays(FIRST_DAY, i))))
+  let previous = on(-1)
+  const typing = new Set<string>()
+  const misses = new Set<string>()
+  for (let i = 0; i < 3654; i++) {
+    const current = on(i)
+    const { pranks, bluffs, index } = current
+    assert.deepEqual(current, on(i))
+    assert.equal(index, i)
+    assert.ok(pranks[2])
+    assert.ok(Object.keys(pranks).every((n) => +n >= 2 && +n <= 5))
+    assert.ok(Object.keys(bluffs).every((n) => +n >= 3 && +n <= 5))
+    assert.equal(Object.keys(pranks).length, i % 3 === 1 ? 4 : 3)
+    assert.equal(Object.keys(bluffs).length, 2)
+    for (const prank of Object.values(pranks)) {
+      assert.ok(prank && !Object.values(previous.pranks).includes(prank))
+      typing.add(prank)
+    }
+    for (const bluff of Object.values(bluffs)) {
+      assert.ok(bluff && !Object.values(previous.bluffs).includes(bluff))
+      misses.add(bluff)
+    }
+    if (i % 3 === 2) {
+      assert.deepEqual(typing, new Set(PRANKS))
+      assert.deepEqual(misses, new Set(BLUFFS))
+      typing.clear()
+      misses.clear()
+    }
+    assert.notEqual(fakeHint(index).says, fakeHint(previous.index).says)
+    assert.notDeepEqual(lastGuess(index), lastGuess(previous.index))
+    previous = current
+  }
+})
+
+test('practice draws tricks by round ID and keeps them as guesses arrive', () => {
+  const draws = new Set<string>()
+  for (let i = 0; i < 50; i++) {
+    const round = { ...game('wrath'), id: 'practice-' + i }
+    const first = dealTricks(toView(round))
+    const resumed = dealTricks(toView(applyMove(round, { type: 'guess', word: 'anger' })))
+    assert.deepEqual(first, resumed)
+    draws.add(JSON.stringify([first.pranks, first.bluffs]))
+  }
+  assert.ok(draws.size > 45)
 })
 
 test('lies do not contradict what the player already knows', () => {
@@ -108,6 +190,18 @@ test('six wrong guesses lose, and then everything on the board is true', () => {
   assert.equal(view.status, 'lost')
   assert.equal(view.answer, 'wrath')
   assert.deepEqual(view.rows.map((row) => row.marks), guesses.map((_, i) => truthOf(i)))
+})
+
+test('tile bonuses and quoted hint costs match the actual score on every weekday', () => {
+  for (let date = 7; date <= 13; date++) {
+    const day = `2026-12-${String(date).padStart(2, '0')}`
+    const bonus = wordBonus(day)
+    const won = { ...game('wrath', ['anger', 'wrath']), day }
+    assert.equal(bonus, date === 12 ? 100 : 50)
+    assert.equal(totalOf(toView({ ...won, guesses: ['anger'] })), bonus)
+    assert.equal(totalOf(toView(won)) - totalOf(toView({ ...won, hinted: true })), bonus)
+    assert.match(realHint(day).means!, new RegExp(`${bonus} points`))
+  }
 })
 
 test('score adds up', () => {
@@ -209,4 +303,12 @@ test('the leaderboard counts each player once a day', async () => {
   await countFinish(day, '2.2.2.2', 6)
   await countFinish('2030-01-02', '1.1.1.1', 0)
   assert.deepEqual(await finishesOn(day), [0, 0, 1, 0, 0, 0, 1])
+})
+
+test('word review appears only on the results screen and skips the answer and unthemed guesses', () => {
+  const attempts = ['feint', 'apple', 'duped']
+  assert.equal(toView(game('wrath', attempts)).definitions, undefined)
+  const finished = toView(game('wrath', [...attempts, 'wrath']))
+  assert.deepEqual(finished.definitions, ['feint', 'duped'].map(word => ({ word, clue: CLUES[word] })))
+  assert.ok(toView(game('wrath', guesses)).definitions)
 })

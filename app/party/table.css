@@ -1,0 +1,363 @@
+/* Hot Head keeps the paper menus and frames the rooftop like a comic panel. */
+.page:has(.arena) {
+  --room: min(94vw, 1180px);
+  grid-template-columns: 1fr minmax(0, 600px) 1fr;
+  column-gap: 0;
+  padding-inline: 10px;
+}
+
+.game.match, .game.lobby {
+  --space: clamp(8px, 1.5svh, 18px);
+  gap: var(--space);
+  padding: 4px 0 max(12px, env(safe-area-inset-bottom));
+}
+
+.arena, .room-actions, .play-area {
+  display: grid;
+  min-width: 0;
+  grid-template-columns: minmax(0, 1fr);
+  align-content: center;
+  gap: var(--space);
+}
+
+.room-actions { justify-items: center; gap: 20px; width: min(100%, 410px); justify-self: center; align-self: center }
+.room-actions .ticket { text-align: left }
+.game.party .stage:not([data-solo]) { height: min(67vw, 31svh, 400px) }
+.lobby.game.party .stage { height: min(70vw, 42svh, 420px) }
+.game.party .tag { border-width: 2px; font-size: clamp(13px, 2vw, 16px); box-shadow: 0 2px var(--ink) }
+.game.party .tag[data-holder] { border-color: var(--ink); background: var(--red) }
+.game.party .tag[data-out] { box-shadow: none }
+.typed { bottom: 10%; z-index: 1; font-size: clamp(12px, 3.35vw, 17px); pointer-events: none }
+
+.turn, .turn strong, .temper { display: flex; align-items: center }
+.turn { justify-content: space-between; gap: 6px; padding-inline: 4px; font-size: clamp(15px, 4.4vw, 21px) }
+.turn strong { font-weight: 800; line-height: 1.14; overflow-wrap: anywhere }
+.survivors { font-size: .85em; font-weight: 750; white-space: nowrap }
+.turn .mark { margin-right: 4px; color: var(--ink) }
+.turn[data-mine] strong { color: #c22117 }
+.temper { flex: none; gap: 3px; font-size: .85em; font-weight: 650 }
+.temper span { margin-right: 4px }
+.temper i {
+  width: clamp(9px, 2.6vw, 13px);
+  height: 1.22em;
+  border: 2px solid var(--ink);
+  border-radius: 3px;
+  background: var(--paper);
+  transform: skewX(-10deg);
+}
+.temper [data-lit] { background: #ffbf34 }
+.temper [data-lit]:nth-last-child(-n+4) { background: #ff7821 }
+.temper [data-lit]:nth-last-child(-n+2) { background: #eb3422 }
+.temper[aria-valuenow='5'] i:last-child { border-color: var(--red) }
+
+.arena .speech { width: min(100%, 550px); justify-self: center; min-height: 83px; overflow-wrap: anywhere }
+.arena .speech.below { padding-inline: 16px }
+.arena .hint { color: var(--ink); font-size: 14px }
+.arena .hint b { background: #ffde6b; padding-inline: 4px }
+.arena .heckle {
+  position: absolute;
+  right: 2%;
+  bottom: calc(100% + 9px);
+  z-index: 3;
+  max-width: 98%;
+  padding: 3px 10px;
+  border: 2px solid var(--ink);
+  border-radius: var(--wobble-small);
+  background: var(--near);
+  box-shadow: 1px 2px var(--ink);
+  rotate: -2deg;
+  color: var(--ink);
+  font-size: 14px;
+}
+
+/* Keep the board and keypad in place when a turn changes. */
+.play-area {
+  --tile: clamp(32px, min(11vw, 4.7svh), 52px);
+  --rows: 4;
+  --key-height: clamp(42px, 5.9svh, 56px);
+  --controls: calc(3 * var(--key-height) + 16px);
+  width: min(100%, 480px);
+  justify-self: center;
+  align-self: center;
+}
+
+.play-area .table {
+  --gap: 7px;
+  --row-height: calc(var(--tile) + var(--gap));
+  height: calc(var(--row-height) * var(--rows) + 5px);
+  overflow-x: hidden;
+  overflow-y: auto;
+  padding: 4px 0 8px;
+  scrollbar-width: thin;
+  scrollbar-color: #927358 transparent;
+}
+.play-area .row .by { padding: 0 3px; font-weight: 650; color: var(--ink); background: #fffaf0; border-radius: 4px }
+.play-area .key { height: var(--key-height) }
+.play-area .results { margin: 0 6px 10px 0 }
+.play-area .results strong { overflow-wrap: anywhere }
+.play-area:has(.results, .intermission) .table { height: auto; max-height: calc(min(3, var(--rows)) * var(--row-height) + 5px) }
+.play-area .table:has(.board:empty) { display: none }
+
+.heckles {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  grid-template-rows: auto 1fr;
+  gap: 10px;
+  height: var(--controls);
+  text-align: center;
+  padding: 0 3px 6px;
+}
+
+.heckles p {
+  justify-self: center;
+  grid-column: 1 / -1;
+  padding: 1px 12px;
+  background: #fffaf0;
+  border-radius: var(--wobble-small);
+  font-size: clamp(16px, 4.3vw, 19px);
+  font-weight: 750;
+}
+.heckles button {
+  display: grid;
+  align-content: center;
+  justify-items: center;
+  gap: 4px;
+  min-width: 0;
+  padding: 6px 2px;
+  background: #fff9e9;
+  font-size: clamp(12px, 3.4vw, 16px);
+  font-weight: 750;
+}
+.heckles button:disabled { opacity: 1; color: #746c61; background: #ece5db }
+.heckles button:disabled svg { filter: grayscale(.85) }
+.heckles svg { height: clamp(40px, 7svh, 68px); transition: transform 160ms ease-out }
+@media (hover: hover) {
+  .heckles button:hover:not(:disabled) { background: #ffe587 }
+  .heckles button:hover:not(:disabled) svg { transform: rotate(-8deg) translateY(-3px) }
+}
+.intermission {
+  display: grid; justify-items: center; gap: 4px; text-align: center;
+  border: 2px solid; border-radius: var(--wobble); padding: 16px;
+  background: #fff8d5; box-shadow: 1px 3px var(--ink);
+}
+.next-round { margin-top: 4px; font-size: 15px; font-weight: 750; font-variant-numeric: tabular-nums }
+.standings { border-collapse: collapse; font-size: clamp(13px, 3.6vw, 16px); font-variant-numeric: tabular-nums }
+.standings th, .standings td { padding: 5px; border-bottom: 1px dashed #dcd2be }
+.standings th:first-child { text-align: left; overflow-wrap: anywhere }
+.standings th:not(:first-child) { width: 22% }
+.standings [data-winner] { background: #fff1b8; font-weight: 800 }
+.standings .mark { margin-right: 3px }
+@media (prefers-reduced-motion: no-preference) {
+  .turn[data-mine] strong { animation: handoff .34s ease-out }
+  .temper[aria-valuenow='5'] i:last-child { animation: warning .8s ease-in-out infinite alternate }
+  @keyframes handoff { 0% { transform: translateY(-4px) rotate(-4deg) } 60% { transform: rotate(2deg) } }
+  @keyframes warning { to { background: #ffae79 } }
+}
+
+@media (min-width: 850px) {
+  .page:has(.arena) { grid-template-columns: 1fr var(--room) 1fr }
+  .game.party:has(.arena) {
+    display: grid;
+    grid-template-columns: minmax(0, 1.56fr) minmax(350px, 1fr);
+    grid-template-rows: auto auto;
+    column-gap: clamp(24px, 4vw, 62px);
+    row-gap: clamp(18px, 4svh, 48px);
+    align-content: safe center;
+    padding-block: 26px;
+  }
+  .party:has(.arena) header { grid-column: 1 / -1; font-size: 19px }
+  .party:has(.arena) header .game-title { font-size: clamp(38px, 4.3vw, 56px) }
+  .party:has(.arena) header > span, .party:has(.arena) header .link { font-size: 19px }
+  .room-actions .ticket { padding: 26px 16px; gap: 18px 8px }
+  .room-actions .ticket p:first-child { font-size: 21px }
+  .room-actions .ticket .code { font-size: clamp(22px, 2vw, 29px) }
+  .room-actions .ticket button { font-size: 15px; white-space: nowrap; padding-inline: 8px }
+  .game.party .arena .stage { height: auto; aspect-ratio: 1.45; max-height: 55svh; width: 100% }
+  .game.party .arena .speech { min-height: 102px; padding: 13px 22px; font-size: 20px }
+  .arena .means, .arena .hint { font-size: 16px }
+  .arena .turn { width: min(100%, 550px); justify-self: center }
+  .play-area { --rows: 5; --tile: clamp(41px, min(5vw, 6.5svh), 58px); gap: 22px }
+  .play-area .row .by { font-size: 15px }
+}
+
+@media (max-width: 849px) {
+  .match .arena { gap: 5px }
+  .play-area .row[data-empty]:nth-child(n+5) { display: none }
+  .match .arena .speech { margin-top: 8px; min-height: 76px; font-size: 16px }
+  .match .arena .means, .match .arena .hint { font-size: 13px }
+  .match .play-area { gap: 6px }
+  .game.match { gap: 6px }
+}
+
+@media (max-width: 849px) and (max-height: 770px) {
+  .play-area { --rows: 3; --tile: clamp(29px, 4.8svh, 36px) }
+  .play-area .row[data-empty]:nth-child(n+4) { display: none }
+  .match .arena .speech { padding-block: 6px; min-height: 66px }
+  .game.party.match .stage { height: min(66vw, 30svh) }
+}
+
+@media (max-width: 599px) and (max-height: 650px) {
+  .game.party.match { gap: 2px; padding-top: 0 }
+  .play-area { --tile: 28px; --key-height: 39px }
+  .game.party.match .stage { height: 27svh }
+  .game:has(.arena .hint) .play-area { --rows: 2 }
+  .game:has(.arena .hint) .row[data-empty]:nth-child(n+3) { display: none }
+  .turn { font-size: 14px }
+  .match .arena .speech { font-size: 14px; min-height: 58px }
+  .match .arena .means, .match .arena .hint { font-size: 12px }
+  .match .arena .heckle { font-size: 12px }
+  .temper span { position: absolute; clip-path: inset(50%) }
+}
+
+@media (max-height: 680px) {
+  .game.party .tag { font-size: 12px; padding-inline: 3px; line-height: 1.1 }
+}
+
+/* Landscape phones and short windows need the keyboard alongside the scene. */
+@media (min-width: 600px) and (max-height: 680px) {
+  .page:has(.match) { grid-template-columns: 1fr var(--room) 1fr; row-gap: 0 }
+  .game.party.match:has(.arena) {
+    display: grid;
+    grid-template-columns: minmax(0, 1.15fr) minmax(280px, 1fr);
+    grid-template-rows: auto auto;
+    gap: 4px 2vw;
+    align-content: safe center;
+    padding-block: 0 max(6px, env(safe-area-inset-bottom));
+  }
+  .match header { grid-column: 1 / -1 }
+  .match.party:has(.arena) header .game-title { font-size: 26px }
+  .match.party:has(.arena) header > span, .match.party:has(.arena) header .link { font-size: 15px }
+  .match .arena {
+    height: calc(100svh - 58px - env(safe-area-inset-bottom));
+    gap: 3px;
+    grid-template-rows: auto minmax(122px, 1fr) auto;
+    align-content: safe center;
+  }
+  .match .turn { font-size: 15px }
+  .game.party.match .arena .stage { height: 100%; aspect-ratio: auto; max-height: none }
+  .game.party.match .arena .speech { margin-top: 6px; padding: 6px 12px; font-size: 15px; min-height: 60px }
+  .match .arena .means, .match .arena .hint, .match .arena .heckle { font-size: 12px }
+  .game.match .play-area {
+    --tile: clamp(27px, min(5.4vw, 9svh), 48px);
+    --key-height: clamp(34px, 10svh, 46px);
+    --rows: 3;
+    gap: 9px;
+  }
+  .match .play-area .row[data-empty]:nth-child(n+4) { display: none }
+  .match .heckles { gap: 5px }
+  .match .heckles p { font-size: 15px }
+  .match .heckles button { font-size: 13px; padding-block: 2px }
+}
+
+.arena .stage {
+  isolation: isolate;
+  overflow: hidden;
+  border: 3px solid var(--ink);
+  border-radius: 20px 11px 17px 13px / 12px 19px 12px 19px;
+  background: #ffe79d;
+  box-shadow: 0 4px 0 var(--ink);
+}
+.arena .typed { left: 64%; bottom: 8%; rotate: 2deg; box-shadow: 0 2px var(--ink) }
+.game.party .tag { padding-inline: 4px; line-height: 1.12 }
+.game.party .tag[data-holder] { background: #c0241a; color: white }
+.game.party .tag[data-out] { background: #ffeac9; color: #573423 }
+.game.party .tag[data-won] { background: #ffdc47; color: var(--ink); text-decoration: none }
+.arena .heckle { max-width: 93%; right: 1%; bottom: calc(100% + 4px); rotate: -1.5deg }
+.arena .speech { margin-top: 6px }
+.match .arena .speech { margin-top: 10px }
+
+.room-form { position: relative }
+.room-form > .customize { position: absolute; top: -9px; right: 0 }
+button.link.customize, .lobby-links button.link {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 5px;
+  min-height: 40px;
+  color: var(--ink);
+  font-size: 15px;
+  font-weight: 700;
+  text-underline-offset: 3px;
+}
+.customize svg { width: 26px; rotate: 6deg }
+.lobby-links { display: flex; align-items: center; justify-content: center; flex-wrap: wrap; gap: 0 20px }
+.lobby-links button.link:hover { color: var(--red) }
+dialog.closet {
+  width: min(428px, 94vw);
+  padding: clamp(14px, 5vw, 24px);
+  max-height: calc(100dvh - 26px);
+  overscroll-behavior: contain;
+  background-color: #fffaf0;
+  background-image: radial-gradient(#dbbd8a57 1px, transparent 1.3px);
+  background-size: 14px 14px;
+}
+.closet::backdrop { background: #28180ec2 }
+.closet h2 { font-size: 28px }
+.fitting {
+  display: grid;
+  align-items: center;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  padding-inline: 9px;
+  background: #ffda66;
+  border: 2px solid var(--ink);
+  border-radius: var(--wobble);
+  position: relative;
+  isolation: isolate;
+}
+.fitting::before {
+  content: '';
+  position: absolute;
+  inset: 4% 10%;
+  background: #ffefa3;
+  clip-path: polygon(50% 12%,69% 0,67% 19%,91% 6%,77% 32%,99% 30%,83% 49%,99% 68%,74% 63%,86% 91%,62% 77%,63% 97%,50% 84%,36% 100%,36% 81%,12% 96%,21% 68%,0 73%,16% 52%,0 40%,21% 34%,7% 10%,32% 21%,29% 0);
+  z-index: -1;
+}
+.game.party .fitting .stage[data-preview] { width: 100%; height: clamp(130px, 28svh, 220px) }
+.fitting button { display: grid; place-items: center; width: 44px; height: 44px; padding: 0; font-size: 20px }
+.fitting .stand-in p { max-width: 100%; text-align: center }
+.style-name { display: flex; justify-content: space-between; align-items: center; margin-top: 3px }
+.style-name strong { font-size: 21px; font-weight: 800 }
+.closet .style-name button.link { min-height: 40px; color: var(--ink); font-weight: 600 }
+.palette { display: flex; flex-wrap: wrap; margin: 4px 0 10px; padding: 0; border: 0; min-width: 0 }
+.palette legend { font-size: 16px; font-weight: 750; padding: 0 }
+.palette label { position: relative; display: grid; place-items: center; width: 12.5%; height: 44px; cursor: pointer }
+.palette label span {
+  display: grid;
+  place-items: center;
+  width: min(90%, 37px);
+  aspect-ratio: 1;
+  border: 2px solid var(--ink);
+  border-radius: var(--wobble-small);
+  box-shadow: 0 2px var(--ink);
+}
+.palette label input {
+  appearance: none;
+  position: absolute;
+  margin: 0;
+  inset: 0;
+  padding: 0;
+  border: 0;
+  opacity: 0;
+  cursor: pointer;
+}
+.palette label input:focus-visible + span { outline: 3px solid #2f6fd0; outline-offset: 2px }
+.palette label input:checked + span { border-width: 3px; rotate: -5deg; translate: 0 -2px }
+.palette span svg { width: 19px; height: 19px; background: white; border-radius: 50%; stroke-width: 3px }
+.game.party .closet button.command { margin-top: 12px; padding-block: 10px; font-size: 19px }
+@media (max-width: 370px), (max-height: 640px) {
+  dialog.closet { padding: 13px }
+  .closet .fitting { margin-top: 5px }
+  .game.party .fitting .stage[data-preview] { height: 135px }
+  .palette { margin-block: 2px }
+  .palette label { height: 40px }
+  .room-form > button.link.customize, .lobby-links button.link { font-size: 14px }
+  .lobby-links { gap: 6px }
+  .game.party .tag { font-size: 12px; padding-inline: 2px }
+}
+
+
+@media (max-width: 599px) and (max-height: 590px) {
+  .game.match .play-area { --rows: 2 }
+  .intermission { padding: 7px 10px }
+  .match .play-area .row[data-empty]:nth-child(n+3) { display: none }
+}

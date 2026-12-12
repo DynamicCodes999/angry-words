@@ -20,8 +20,8 @@ export const EVENTS: Event[] = [
   {
     weekday: 5,
     name: 'Petty Friday',
-    rule: 'Two colors lie in every row instead of one. Win anyway for 200 extra points.',
-    hello: "it's petty friday. two lies a row, good luck lol",
+    rule: 'Two tiles lie after the first guess. Win for 200 extra points.',
+    hello: "i get to lie twice today. my favorite day.",
     lies: [0, 2, 2, 2, 2, 0],
     winBonus: 200,
   },
@@ -36,12 +36,16 @@ export const EVENTS: Event[] = [
     weekday: 0,
     name: 'No Lies Sunday',
     rule: 'Every color is real. Norm still pulls his other tricks.',
-    hello: "it's sunday so no lies today. i promise",
+    hello: "fine. i'll tell the truth about the colors.",
     lies: [0, 0, 0, 0, 0, 0],
   },
 ]
 
 export const eventOn = (day: string) => EVENTS.find((event) => event.weekday === new Date(day).getUTCDay())
+
+/** Both the hint deduction and angry word bonus are doubled on Saturday. */
+export const WORD_VALUE = 50
+export const wordBonus = (day: string) => WORD_VALUE * (eventOn(day)?.double ? 2 : 1)
 
 /** The next day with an event, and how many days away it is. */
 export function nextEvent(day: string) {

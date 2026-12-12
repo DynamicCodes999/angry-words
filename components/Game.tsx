@@ -1,26 +1,31 @@
 'use client'
 
-import { useEffect, useRef, useState } from 'react'
+import { useRouter } from 'next/navigation'
+import { useEffect, useMemo, useRef, useState } from 'react'
 import * as copy from '@/lib/copy'
 import { normSays, points, rageOf, totalOf, type Line } from '@/lib/copy'
+import { today, untilNextWord } from '@/lib/days'
 import { addGame, readTally, saveTally, streakOn, type Tally } from '@/lib/tally'
-import { beatsAfter, dealTricks, type Prank } from '@/lib/tricks'
+import { beatsAfter, dealTricks, type Beat, type Prank } from '@/lib/tricks'
 import type { Mark, Move, Row, View } from '@/lib/types'
 import { Board } from './Board'
 import { HowToPlay } from './HowToPlay'
-import { Keyboard } from './Keyboard'
+import { editDraft, Keyboard, useGameKeys } from './Keyboard'
+import { GameTitle, Mark as Icon } from './Menu'
+import { wordBonus } from '@/lib/events'
 import { Norm } from './Norm'
+import { levelsUpTo, slam } from './rage'
 import { Results } from './Results'
 import { Welcome } from './Welcome'
 
-const TURN_OVER = 1000
-const BEAT = 2300
-const SPOTLIGHT = 2500
+const TURN_OVER = 840
+const SPOTLIGHT = 1800
 
 /** What is on screen while a guess plays out. It is not always the truth. */
-type Scene = { rows: Row[]; rage: number }
+type Scene = { rows: Row[]; rage: number; effect?: Beat['effect'] }
 
 export function Game({ start }: { start: View }) {
+  const router = useRouter()
   const [view, setView] = useState(start)
   const [scene, setScene] = useState<Scene | null>(null)
   const [playing, setPlaying] = useState(start.rows.length > 0)
@@ -35,10 +40,14 @@ export function Game({ start }: { start: View }) {
   const [spotlight, setSpotlight] = useState('')
   const [complaints, setComplaints] = useState(0)
   const [doubts, setDoubts] = useState(0)
+  const [invalid, setInvalid] = useState(0)
+  const [trolled, setTrolled] = useState(false)
   const [rageQuits, setRageQuits] = useState(0)
 
   // Pranks
-  const [tricks, setTricks] = useState(dealTricks)
+  const { day, daily, id } = view
+  const tricks = useMemo(() => dealTricks({ day, daily, id }), [day, daily, id])
+  const final = copy.lastGuess(tricks.index)
   const [pulled, setPulled] = useState<{ prank: Prank; guess: number } | null>(null)
   const [seconds, setSeconds] = useState(0)
 
@@ -48,8 +57,7 @@ export function Game({ start }: { start: View }) {
   const over = !scene && view.status !== 'playing'
   const pranked = pulled?.guess === guesses
   const prank = !scene && pranked ? pulled.prank : undefined
-  // Guess 6 gets its own treatment in submit.
-  const upcoming = scene || pranked || guesses === 5 ? undefined : tricks.pranks[guesses - 1]
+  const upcoming = scene || pranked ? undefined : tricks.pranks[guesses + 1]
   const { rows, rage } = scene ?? {
     rows: view.rows,
     rage: view.status === 'playing' ? Math.min(5, rageOf(view) + complaints) : rageOf(view),
@@ -58,11 +66,24 @@ export function Game({ start }: { start: View }) {
   // Saved stats live in this browser, so they can only be read once the page is running.
   useEffect(() => setTally(readTally()), [])
 
-  // Added again after every render, so the handler always sees the current draft and game.
+  useGameKeys(press)
+
+  // Sleeping tabs can miss midnight. Keep completed results open for sharing.
   useEffect(() => {
-    window.addEventListener('keydown', onKeyDown)
-    return () => window.removeEventListener('keydown', onKeyDown)
-  })
+    if (busy || scene || (playing && over)) return
+    const refreshIfDue = () => {
+      if (!document.hidden && today() > day) router.refresh()
+    }
+    refreshIfDue()
+    const timer = setTimeout(refreshIfDue, untilNextWord() + 100)
+    document.addEventListener('visibilitychange', refreshIfDue)
+    window.addEventListener('pageshow', refreshIfDue)
+    return () => {
+      clearTimeout(timer)
+      document.removeEventListener('visibilitychange', refreshIfDue)
+      window.removeEventListener('pageshow', refreshIfDue)
+    }
+  }, [day, busy, scene, playing, over, router])
 
   // He never stays in a good mood for long.
   useEffect(() => {
@@ -74,45 +95,35 @@ export function Game({ start }: { start: View }) {
   // Norm gets impatient when nobody is typing.
   useEffect(() => {
     if (!playing || busy || over) return
-    const timer = setTimeout(() => setNag(copy.NAGS[guesses]), 20_000)
+    const timer = setTimeout(() => setNag(copy.NAGS[(Math.abs(tricks.index) + guesses) % copy.NAGS.length]), 20_000)
     return () => {
       clearTimeout(timer)
       setNag('')
     }
-  }, [playing, busy, over, guesses, draft, line])
+  }, [playing, busy, over, guesses, draft, line, tricks.index])
 
   // The fake timer.
   useEffect(() => {
-    if (prank !== 'timer' || seconds === 0) return
+    if (!playing || prank !== 'timer' || seconds === 0) return
     const tick = setTimeout(() => {
       setSeconds(seconds - 1)
       if (seconds === 1) setLine(copy.TIMES_UP)
     }, 1000)
     return () => clearTimeout(tick)
-  }, [prank, seconds])
-
-  function onKeyDown(event: KeyboardEvent) {
-    if (event.ctrlKey || event.metaKey || event.altKey || document.querySelector('dialog[open]')) return
-    const key = event.key.toLowerCase()
-    if (key === 'enter' && event.target instanceof HTMLButtonElement) return
-    // A held-down Enter should not waste a guess.
-    if (key === 'enter') return event.repeat ? undefined : press(key)
-    if (key !== 'backspace' && !/^[a-z]$/.test(key)) return
-    // Let go of any clicked button, or Enter would click it again instead of submitting the word.
-    if (document.activeElement instanceof HTMLButtonElement) document.activeElement.blur()
-    press(key === 'backspace' ? 'delete' : key)
-  }
+  }, [playing, prank, seconds])
 
   function press(key: string) {
     if (!playing) return key === 'enter' ? setPlaying(true) : undefined
-    if (busy || over) return
-    if (key === 'enter') return scene ? undefined : submit()
+    if (busy || over || scene) return
+    if (key === 'enter') return submit()
+    if (invalid) {
+      setInvalid(0)
+      setLine(normSays(view))
+    }
     setSpotlight('')
     setDoubts(0)
-    if (key === 'delete') return setDraft(draft.slice(0, -1))
-    if (draft.length === 5) return
-
-    const word = draft + key
+    const word = editDraft(draft, key, invalid)
+    if (word === draft || key === 'delete') return setDraft(word)
     if (word.length === 1) pullFirstLetterPrank()
     if (word.length === 5 && upcoming === 'yoink') return yoink(word)
     setDraft(word)
@@ -129,11 +140,16 @@ export function Game({ start }: { start: View }) {
     try {
       const response = await fetch('/api/play', {
         method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
+        headers: { 'Content-Type': 'application/json', 'x-angry-game': view.id },
         body: JSON.stringify(move),
       })
+      if (response.status === 409) {
+        window.location.reload()
+        return null
+      }
       const result = await response.json()
       if (response.ok) return result as View
+      if (move.type === 'guess') setInvalid((n) => n + 1)
       complain({ says: result.error, means: "That didn't use up a guess." })
     } catch {
       complain(copy.NO_WIFI)
@@ -144,13 +160,16 @@ export function Game({ start }: { start: View }) {
   }
 
   async function submit() {
-    if (draft.length < 5) return complain(copy.TOO_SHORT)
-    if (upcoming === 'autocorrect' && view.rows.every((row) => row.word !== copy.AUTOCORRECT)) return autocorrect()
-    if (guesses === 5 && doubts < copy.DOUBTS.length) {
-      setDoubts(doubts + 1)
-      return setLine(copy.DOUBTS[doubts])
+    if (draft.length < 5) {
+      setInvalid((n) => n + 1)
+      return complain(copy.TOO_SHORT)
     }
-    if (guesses === 5) await pretendToCheck()
+    if (upcoming === 'autocorrect' && draft !== copy.AUTOCORRECT) return autocorrect()
+    if (guesses === 5 && doubts < final.questions.length) {
+      setDoubts(doubts + 1)
+      return setLine(final.questions[doubts])
+    }
+    if (guesses === 5 && final.stall.length) await pretendToCheck()
 
     const next = await play({ type: 'guess', word: draft })
     if (next) await playOut(next)
@@ -158,26 +177,32 @@ export function Game({ start }: { start: View }) {
 
   /** Shows what a guess did one step at a time, so Norm is always talking about what just happened. */
   async function playOut(next: View) {
-    const beats = beatsAfter(next, tricks.bluffs[next.rows.length - 3])
+    const beats = beatsAfter(next, tricks.bluffs[next.rows.length])
     const guess = { ...next.rows.at(-1)!, hiddenLies: 0, angry: false }
-    const act = (marks: Mark[], rage: number) => setScene({ rows: [...view.rows, { ...guess, marks }], rage })
+    const act = (marks: Mark[], rage: number, effect?: Beat['effect']) => {
+      const row = { ...guess, marks }
+      const rows = effect === 'wipe' ? [] : [...view.rows, row]
+      if (effect === 'double') rows.push(row)
+      setScene({ rows, rage, effect })
+    }
 
     act(beats[0].marks, rage)
-    setLine({ says: '...' })
+    setInvalid(0)
+    setLine({ says: 'let me see that.' })
     setStamp('')
     setSpotlight('')
     setDraft('')
     setDoubts(0)
     setComplaints(0)
-    await wait(TURN_OVER)
+    const reduced = matchMedia('(prefers-reduced-motion: reduce)').matches
+    if (!reduced) await wait(TURN_OVER)
 
     for (const beat of beats) {
-      act(beat.marks, beat.rage)
-      if (beat.wiped) setScene({ rows: [], rage: beat.rage })
+      act(beat.marks, beat.rage, beat.effect)
       setLine(beat)
       setStamp(beat.stamp)
-      slam(beat.rage)
-      await wait(BEAT)
+      slam(screen.current, beat.rage)
+      await wait(beats.length > 1 || next.status !== 'playing' ? 1700 : reduced ? 600 : 1050)
     }
 
     setScene(null)
@@ -205,26 +230,13 @@ export function Game({ start }: { start: View }) {
     if (next.status === 'lost' && lost > 1) setLine(copy.lostStreak(lost, next.answer!))
   }
 
-  /** Norm hits the table. Harder every time. */
-  function slam(force: number) {
-    if (matchMedia('(prefers-reduced-motion: reduce)').matches) return
-    const jolts = [0, -1, 1, -0.8, 0.6, -0.3, 0]
-    const frames = jolts.map((jolt) => ({
-      transform: `translate(${jolt * force * 2}px, ${jolt * force}px) rotate(${jolt * force * 0.25}deg)`,
-    }))
-    screen.current?.animate(frames, { duration: 450 })
-    if (force) navigator.vibrate?.(force * 50)
-  }
-
   // Pranks. There is at most one per guess, and Norm always says what he did.
 
   function pullFirstLetterPrank() {
-    if (upcoming === 'keyboard') complain(copy.DROPPED_KEYBOARD)
-    else if (upcoming === 'flip') complain(copy.FLIPPED_BOARD)
-    else if (upcoming === 'timer') complain(copy.TIMER)
-    else return
+    if (!upcoming || upcoming === 'yoink' || upcoming === 'autocorrect') return
+    complain(copy.FIRST_LETTER[upcoming])
     setPulled({ prank: upcoming, guess: guesses })
-    setSeconds(10)
+    if (upcoming === 'timer') setSeconds(10)
   }
 
   async function yoink(word: string) {
@@ -243,35 +255,38 @@ export function Game({ start }: { start: View }) {
     setBusy(true)
     setLine(copy.AUTOCORRECTING)
     setSpotlight('typing')
-    await wait(1200)
+    await wait(800)
     for (let n = 1; n <= 5; n++) {
       setDraft(copy.AUTOCORRECT.slice(0, n) + draft.slice(n))
-      await wait(220)
+      await wait(140)
     }
+    setLine({ says: 'there, you meant RELAX', look: 'smug' })
+    await wait(800)
+    setDraft(draft)
     complain(copy.AUTOCORRECTED)
-    await wait(600)
     setBusy(false)
   }
 
   async function pretendToCheck() {
     setBusy(true)
-    for (const progress of copy.CHECKING) {
+    for (const progress of final.stall) {
       setLine(progress)
-      await wait(800)
+      await wait(470)
     }
   }
 
   function rageQuit() {
     setRageQuits(rageQuits + 1)
     complain(copy.rageQuit(rageQuits + 1))
-    slam(Math.min(6, rageQuits + 2))
+    slam(screen.current, Math.min(6, rageQuits + 2))
   }
 
   async function askForHint() {
     const next = await play({ type: 'hint' })
     if (!next) return
+    setInvalid(0)
     setView(next)
-    setLine(copy.REAL_HINT)
+    setLine(copy.realHint(view.day))
   }
 
   async function playAgain() {
@@ -279,20 +294,30 @@ export function Game({ start }: { start: View }) {
     if (!next) return
     setView(next)
     setLine(normSays(next))
-    setTricks(dealTricks())
     setPulled(null)
     setRageQuits(0)
+    setTrolled(false)
+    setComplaints(0)
+    window.scrollTo(0, 0)
   }
 
-  if (!playing) return <Welcome day={view.day} tally={tally} onPlay={() => setPlaying(true)} />
+  if (!playing) {
+    const resume = over ? 'View results' : !view.daily ? 'Resume practice' : guesses || draft || trolled || view.clue ? 'Resume daily' : null
+    return <Welcome day={view.day} resume={resume} tally={tally} onPlay={() => setPlaying(true)} />
+  }
 
   return (
     <>
-      <main className="game" ref={screen} data-rage={levelsUpTo(rage)} data-prank={prank} data-spotlight={spotlight || undefined}>
+      <main className="game" ref={screen} data-rage={levelsUpTo(rage)} data-prank={prank} data-bluff={scene?.effect} data-spotlight={spotlight || undefined}>
         <header>
-          <HowToPlay />
-          <h1>Angry Words</h1>
-          <span>{points(totalOf(view))} points</span>
+          <div className="game-tools">
+            <button className="link" type="button" aria-label="Main menu" disabled={busy || !!scene} onClick={() => { setPlaying(false); window.scrollTo(0, 0) }}>
+              <Icon name="back" />
+            </button>
+            <HowToPlay />
+          </div>
+          <GameTitle />
+          <span className="score">{points(scene?.effect === 'tax' ? 0 : totalOf(view))} <span>points</span></span>
         </header>
 
         <section className="norm" aria-label="Norm">
@@ -309,7 +334,9 @@ export function Game({ start }: { start: View }) {
                 <Hint
                   clue={view.clue}
                   onAsk={askForHint}
-                  onTroll={() => setLine(copy.FAKE_HINT)}
+                  cost={wordBonus(view.day)}
+                  trolled={trolled}
+                  onTroll={() => { setTrolled(true); setLine(copy.fakeHint(tricks.index)) }}
                   disabled={busy || scene !== null}
                 />
                 <button type="button" className="rage-quit" onClick={rageQuit} disabled={busy || scene !== null}>
@@ -321,7 +348,7 @@ export function Game({ start }: { start: View }) {
         </section>
 
         <div className="table">
-          <Board rows={rows} draft={draft} />
+          <Board rows={rows} draft={draft} bonus={wordBonus(view.day)} active={!scene && !over} invalid={invalid} echo={prank === 'echo'} />
           {prank === 'timer' && seconds > 0 && (
             <p className="timer" key={seconds} aria-hidden="true">
               {seconds}
@@ -344,7 +371,7 @@ export function Game({ start }: { start: View }) {
             busy={busy}
           />
         ) : (
-          <Keyboard rows={rows} dropped={prank === 'keyboard'} onPress={press} />
+          <Keyboard rows={prank === 'blackout' ? [] : rows} dropped={prank === 'keyboard'} onPress={press} ready={draft.length === 5} disabled={busy || !!scene} />
         )}
       </main>
       <div className="fire" data-rage={levelsUpTo(rage)} />
@@ -352,27 +379,17 @@ export function Game({ start }: { start: View }) {
   )
 }
 
-type HintProps = { clue: string | null; onAsk: () => void; onTroll: () => void; disabled: boolean }
+type HintProps = { trolled: boolean; cost: number; clue: string | null; onAsk: () => void; onTroll: () => void; disabled: boolean }
 
 /** The first hint is free because it is useless. */
-function Hint({ clue, onAsk, onTroll, disabled }: HintProps) {
-  const [trolled, setTrolled] = useState(false)
+function Hint({ clue, trolled, cost, onAsk, onTroll, disabled }: HintProps) {
   if (clue) return <p className="hint">Hint: {clue}</p>
 
-  function ask() {
-    if (trolled) return onAsk()
-    setTrolled(true)
-    onTroll()
-  }
-
   return (
-    <button type="button" className="link hint" onClick={ask} disabled={disabled}>
-      {trolled ? 'Real hint (−50 points)' : 'Ask for a hint'}
+    <button type="button" className="link hint" onClick={trolled ? onAsk : onTroll} disabled={disabled}>
+      {trolled ? `Real hint (−${cost})` : 'Ask for a hint'}
     </button>
   )
 }
-
-/** Rage 3 becomes "1 2 3", so in CSS [data-rage~='2'] means "rage 2 or more". */
-const levelsUpTo = (rage: number) => [1, 2, 3, 4, 5, 6].slice(0, rage).join(' ')
 
 const wait = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms))

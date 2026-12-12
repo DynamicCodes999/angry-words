@@ -1,16 +1,10 @@
 import { useEffect, useId, useRef } from 'react'
 import type { Look } from '@/lib/types'
 
-const INK = '#241b18'
-const HAIR = '#3b2a22'
-const SKIN = '#f2c29b'
-const FLUSH = '#d8382b'
+import { BROW_MIDDLE, expression, FLUSH, HAIR, hairPath, INK, mustachePath, SKIN } from './normArt'
 
-/** How far the jaw drops, how high the red has climbed, and how hard he frowns, for each mood. */
-const JAW = [0, 0, 5, 10, 16, 22, 28]
+const STRAND = '#6e5546'
 const RED_LINE = [210, 210, 210, 98, 76, 0, 0]
-const BROW_ENDS = [65, 63, 59, 54, 49, 45, 38]
-const BROW_MIDDLE = [68, 73, 77, 80, 82, 83, 84]
 
 type Props = { rage: number; look?: Look; says?: string }
 
@@ -18,12 +12,8 @@ type Props = { rage: number; look?: Look; says?: string }
 export function Norm({ rage, look = 'mad', says }: Props) {
   const id = useId()
   const face = useRef<SVGSVGElement>(null)
-  const mad = look === 'mad'
-  // He cools off while he is laughing at you.
-  const mood = mad ? rage : Math.min(rage, 2)
-  const jaw = mad ? JAW[mood] : { happy: 14, laughing: 24, smug: 8 }[look]
+  const { mad, mood, jaw, skin, up, brow } = expression(rage, look)
   const flushed = mood >= 4
-  const skin = flushed ? FLUSH : SKIN
   // The cheeks puff out as the jaw drops.
   const puff = jaw / 5
   const head = `M100 22C128 22 144 42 146 68 148 84 160 96 160 116 ${160 + puff} ${142 + jaw} 134 ${156 + jaw} 100 ${156 + jaw} 66 ${156 + jaw} ${40 - puff} ${142 + jaw} 40 116 40 96 52 84 54 68 56 42 72 22 100 22Z`
@@ -37,50 +27,109 @@ export function Norm({ rage, look = 'mad', says }: Props) {
   return (
     <svg className="face" ref={face} viewBox="16 8 168 194" aria-hidden="true" data-shaking={(mad && mood >= 5) || undefined}>
       <defs>
-        <clipPath id={id}>
+        <clipPath id={`${id}head`}>
           <path d={head} />
         </clipPath>
+        {/* The light comes from the top left, so whatever the head would cover if it moved that way stays lit. */}
+        <mask id={`${id}shade`}>
+          <path fill="#fff" d="M0 0H200V240H0Z" />
+          <path transform="translate(-11 -10)" d={head} />
+        </mask>
+        {/* Nudges every line a little so it looks inked by hand instead of plotted. */}
+        <filter id={`${id}ink`} x="-10%" y="-10%" width="120%" height="120%">
+          <feTurbulence type="fractalNoise" baseFrequency="0.045" numOctaves="2" seed="7" />
+          <feDisplacementMap in="SourceGraphic" scale="2.6" xChannelSelector="R" yChannelSelector="G" />
+        </filter>
       </defs>
-      <g fill="none" stroke={INK} strokeWidth="5" strokeLinecap="round" strokeLinejoin="round">
+      <g fill="none" stroke={INK} strokeWidth="5" strokeLinecap="round" strokeLinejoin="round" filter={`url(#${id}ink)`}>
         {mood >= 5 && <Fire />}
         {mood >= 4 && mad && <Steam />}
         <Shirt />
         <Both>
           <path fill={skin} d="M54 78C38 68 25 79 28 96 30 111 44 116 54 107" />
-          <path strokeWidth="3.5" d="M45 88c-7-2-10 4-7 12" />
+          <path fill="#000" opacity=".12" stroke="none" d="M47 85C39 82 33 89 35 97 37 104 43 106 48 103 43 99 42 91 47 85Z" />
+          <path strokeWidth="3" d="M45 88c-7-2-10 4-7 12" />
         </Both>
 
         <path fill={INK} transform="translate(2.5 3.5)" d={head} />
         <path fill={SKIN} stroke="none" d={head} />
-        <g clipPath={`url(#${id})`} stroke="none">
-          <path className="flush" fill={mood === 6 ? '#b81d14' : FLUSH} transform={`translate(0 ${RED_LINE[mood]})`} d="M30 0q12-9 24 0t24 0 24 0 24 0 24 0 24 0V210H30Z" />
+        <g clipPath={`url(#${id}head)`} stroke="none">
+          <path className="flush" fill={mood === 6 ? '#b81d14' : FLUSH} transform={`translate(0 ${RED_LINE[mood]})`} d={BOIL} />
+          {/* The red is darkest where it started, low on the face. */}
+          <path className="flush" fill="#8f140c" opacity=".35" transform={`translate(0 ${RED_LINE[mood] + 104})`} d={BOIL} />
           <Both>
             <ellipse cx="57" cy="122" rx="15" ry="12" fill={FLUSH} opacity={Math.min(mood, 3) * 0.13} />
           </Both>
-          <path fill="#4a1208" opacity=".15" d="M168 40C158 112 128 148 70 168L120 230 220 200 220 40Z" />
+          <path fill="#4a1208" opacity=".16" mask={`url(#${id}shade)`} d="M0 0H200V240H0Z" />
         </g>
         <path d={head} />
         {mood >= 3 && <path stroke="#fff" strokeWidth="6" opacity=".55" d="M73 46Q80 36 92 33" />}
 
         <Both>
-          <path fill={HAIR} strokeWidth="3.5" d="M55 58C45 62 43 74 47 86 52 87 56 81 57 74Z" />
+          <path fill={HAIR} strokeWidth="3.5" d={hairPath} />
+          <path stroke="#8d7a6e" strokeWidth="2" d="M52 61C47 67 46 75 48 83" />
         </Both>
-        {mood < 3 && <path stroke={HAIR} strokeWidth="3" d="M59 60C66 36 104 24 138 46M61 52C74 32 108 24 132 37M66 43C80 30 104 25 124 30" />}
+        {mood < 3 && (
+          <g stroke={HAIR}>
+            <path strokeWidth="3.2" d="M58 62C64 38 102 24 140 48" />
+            <path strokeWidth="2.8" d="M60 54C72 34 106 26 134 38" />
+            <path strokeWidth="2.4" d="M64 46C78 32 102 27 124 30" />
+            <path strokeWidth="2" d="M72 39C84 31 98 29 110 30" />
+            <path strokeWidth="2" d="M95 27C97 15 110 11 112 20" />
+          </g>
+        )}
         {(mood === 3 || mood === 4) && <path stroke={HAIR} strokeWidth="4" d="M84 25Q80 8 66 12M99 22Q97 2 110 2M114 25Q120 10 132 15" />}
 
+        {mad && mood >= 2 && (
+          <path strokeWidth="2.5" opacity=".5" d={`M95 ${BROW_MIDDLE[mood] - 9}q-2-5 0-10M105 ${BROW_MIDDLE[mood] - 9}q2-5 0-10`} />
+        )}
         <Eyes mood={mood} look={look} skin={skin} />
+        <Brow left={brow[0]} right={brow[1]} middle={brow[2]} />
         <Mouth id={`${id}mouth`} mood={mood} look={look} jaw={jaw} />
-        <Mustache up={look === 'happy' || look === 'laughing'} lifted={mad && mood >= 4} />
+        <Mustache up={up} lifted={mad && mood >= 4} />
         <path fill={flushed ? '#ea6250' : '#e79a78'} d="M91 92C80 101 76 118 88 123 95 126 105 126 112 123 124 118 120 101 109 92" />
+        <path fill="#000" opacity=".13" stroke="none" d="M114 101C119 111 117 120 108 123 101 125 95 125 91 124 104 121 113 114 114 101Z" />
         <ellipse cx="93" cy="107" rx="4.5" ry="3" fill="#fff" stroke="none" opacity=".75" />
 
         {mad && mood >= 3 && <Vein color={mood >= 5 ? '#5c0a06' : '#d42a1e'} />}
-        {mad && mood >= 5 && <Spit jaw={jaw} />}
         {look === 'laughing' && <Tears />}
       </g>
     </svg>
   )
 }
+
+/**
+ * Two frames for the 3D model, normal and blinking. Only paint features that
+ * sit on the skin. His nose, brows, ears, hair and mustache have real depth.
+ */
+export function FacePaint({ rage, look = 'mad' }: Props) {
+  const id = useId()
+  const { mad, mood, jaw, skin } = expression(rage, look)
+  return (
+    <svg xmlns="http://www.w3.org/2000/svg" width="1024" height="512" viewBox="0 0 400 200" aria-hidden="true" className="face-paint">
+      {[0, 1].map((frame) => (
+        <g key={frame} transform={`translate(${frame * 200} 0)`} fill="none" stroke={INK} strokeWidth="5" strokeLinecap="round" strokeLinejoin="round">
+          <g stroke="none">
+            <rect width="200" height="200" fill={SKIN} />
+            <path fill={mood === 6 ? '#b81d14' : FLUSH} transform={`translate(0 ${RED_LINE[mood]})`} d={BOIL} />
+            <path fill="#8f140c" opacity=".3" transform={`translate(0 ${RED_LINE[mood] + 104})`} d={BOIL} />
+            <Both><ellipse cx="57" cy="119" rx="15" ry="11" fill={FLUSH} opacity={0.13 + Math.min(mood, 3) * 0.09} /></Both>
+          </g>
+          {mood >= 3 && <path stroke="#fff" strokeWidth="5" opacity=".55" d="M73 46Q80 36 92 33" />}
+          {mad && mood >= 2 && <path strokeWidth="2.5" opacity=".5" d={`M95 ${BROW_MIDDLE[mood] - 9}q-2-5 0-10M105 ${BROW_MIDDLE[mood] - 9}q2-5 0-10`} />}
+          {!frame || look === 'happy' || look === 'laughing' ? <Eyes mood={mood} look={look} skin={skin} /> :
+            <path strokeWidth="6" d="M66 88Q82 94 96 88M104 88Q118 94 134 88" />}
+          <Mouth id={`${id}mouth${frame}`} mood={mood} look={look} jaw={jaw} />
+          {mad && mood >= 3 && <Vein color={mood >= 5 ? '#5c0a06' : '#d42a1e'} />}
+          {look === 'laughing' && <Tears />}
+        </g>
+      ))}
+    </svg>
+  )
+}
+
+/** The top edge of the red, bubbling unevenly as it climbs. */
+const BOIL = 'M30 4C40-6 48 2 56 0S70-8 80-2 94 4 104-4 120-6 128 2 146-6 154 0 166-2 172 4V240H30Z'
 
 /** Draws something on the left, and its mirror image on the right. */
 const Both = ({ children }: { children: React.ReactNode }) => (
@@ -95,7 +144,6 @@ function Eyes({ mood, look, skin }: { mood: number; look: Look; skin: string }) 
     return (
       <>
         <path strokeWidth="6" d="M67 88Q82 70 96 88M104 88Q118 70 133 88" />
-        <Brow left={52} right={52} middle={54} />
       </>
     )
   }
@@ -103,7 +151,6 @@ function Eyes({ mood, look, skin }: { mood: number; look: Look; skin: string }) 
     return (
       <>
         <path strokeWidth="6" d="M66 76L93 87 68 97M134 76L107 87 132 97" />
-        <Brow left={50} right={50} middle={70} />
       </>
     )
   }
@@ -111,10 +158,12 @@ function Eyes({ mood, look, skin }: { mood: number; look: Look; skin: string }) 
   const smug = look === 'smug'
   const left = mood < 4 ? 17 : 15 + mood
   const right = mood < 4 ? 17 : 12 + mood
-  const pupil = mood >= 5 && !smug ? 3 : 5
+  const pinned = mood >= 5 && !smug
+  const pupil = pinned ? 3 : 5
+  const pupils = smug ? [88, 122] : [86, 114]
   return (
     <>
-      <path strokeWidth="3.5" opacity=".45" d="M66 106Q80 115 93 108M134 106Q120 115 107 108" />
+      <path strokeWidth="3" opacity=".45" d="M66 106Q80 115 93 108M134 106Q120 115 107 108" />
       <g className="blink">
         <g fill="#fffdf6" strokeWidth="4.5">
           <circle cx="82" cy="85" r={left} />
@@ -122,41 +171,52 @@ function Eyes({ mood, look, skin }: { mood: number; look: Look; skin: string }) 
         </g>
         {mood >= 4 && !smug && (
           <Both>
-            <path stroke="#dc2f22" strokeWidth="2.5" d="M67 84q4 1 6 3M68 93l6-1M74 99l4-5" />
+            <path stroke="#dc2f22" strokeWidth="2" d="M67 84q4 1 6 3M68 93l6-1M74 99l4-5" />
           </Both>
         )}
-        <g fill={INK} stroke="none">
-          <circle cx={smug ? 88 : 86} cy="88" r={pupil} />
-          <circle cx={smug ? 122 : 114} cy="88" r={pupil} />
-        </g>
+        {pupils.map((x) => (
+          <g key={x} stroke="none">
+            <circle cx={x} cy="88" r={pupil} fill={INK} />
+            {!pinned && <circle cx={x + 1.8} cy="86.2" r="1.6" fill="#fff" />}
+          </g>
+        ))}
       </g>
       {(mood < 2 || smug) && (
         <path fill={skin} strokeWidth="4.5" d="M65 84A17 17 0 0 1 99 84ZM101 84A17 17 0 0 1 135 84Z" />
       )}
-      {smug ? <Brow left={66} right={46} middle={70} /> : <Brow left={BROW_ENDS[mood]} right={BROW_ENDS[mood]} middle={BROW_MIDDLE[mood]} />}
     </>
   )
 }
 
-const Brow = ({ left, right, middle }: { left: number; right: number; middle: number }) => (
-  <path
-    fill={HAIR}
-    strokeWidth="4"
-    d={`M60 ${left}C74 ${left - 4} 88 ${middle - 11} 100 ${middle - 5} 112 ${middle - 11} 126 ${right - 4} 140 ${right} 147 ${right + 4} 145 ${right + 12} 138 ${right + 13} 124 ${right + 13} 112 ${middle + 5} 100 ${middle + 9} 88 ${middle + 5} 76 ${left + 13} 62 ${left + 13} 55 ${left + 12} 53 ${left + 4} 60 ${left}Z`}
-  />
-)
+function Brow({ left, right, middle }: { left: number; right: number; middle: number }) {
+  // A few lighter hairs along each brow, following its slope toward the middle.
+  const hairs = [70, 81, 91].map((x) => {
+    const along = (end: number) => end + 6 + ((middle - 4 - end) * (x - 60)) / 40
+    return `M${x - 3} ${along(left) + 2}l6-4M${203 - x} ${along(right) + 2}l-6-4`
+  })
+  return (
+    <>
+      <path
+        fill={HAIR}
+        strokeWidth="4"
+        d={`M60 ${left}C74 ${left - 4} 88 ${middle - 11} 100 ${middle - 5} 112 ${middle - 11} 126 ${right - 4} 140 ${right} 147 ${right + 4} 145 ${right + 12} 138 ${right + 13} 124 ${right + 13} 112 ${middle + 5} 100 ${middle + 9} 88 ${middle + 5} 76 ${left + 13} 62 ${left + 13} 55 ${left + 12} 53 ${left + 4} 60 ${left}Z`}
+      />
+      <path stroke={STRAND} strokeWidth="1.8" d={hairs.join('')} />
+    </>
+  )
+}
 
 const Mustache = ({ up, lifted }: { up: boolean; lifted: boolean }) => (
-  <path
-    transform={lifted ? 'translate(0 -5)' : undefined}
-    fill={HAIR}
-    strokeWidth="4"
-    d={
-      up
-        ? 'M100 121C88 114 66 122 48 108 48 128 62 140 80 139 89 138 95 136 100 131 105 136 111 138 120 139 138 140 152 128 152 108 134 122 112 114 100 121Z'
-        : 'M100 119C88 112 60 114 49 138 60 144 66 136 73 141 82 146 93 142 100 133 107 142 118 146 127 141 134 136 140 144 151 138 140 114 112 112 100 119Z'
-    }
-  />
+  <g transform={lifted ? 'translate(0 -5)' : undefined}>
+    <path
+      fill={HAIR}
+      strokeWidth="4"
+      d={mustachePath(up)}
+    />
+    <Both>
+      <path stroke={STRAND} strokeWidth="2" d="M92 125C84 124 76 127 70 132M91 129C86 130 82 132 79 135" />
+    </Both>
+  </g>
 )
 
 function Mouth({ id, mood, look, jaw }: { id: string; mood: number; look: Look; jaw: number }) {
@@ -167,7 +227,7 @@ function Mouth({ id, mood, look, jaw }: { id: string; mood: number; look: Look; 
     return (
       <>
         <path fill="#fffdf6" d={`M72 136H128L${124 + jaw / 3} ${bottom}Q100 ${bottom - 5} ${76 - jaw / 3} ${bottom}Z`} />
-        <path strokeWidth="3.5" d={`M86 140V${bottom - 2}M100 138V${bottom - 3}M114 140V${bottom - 2}`} />
+        <path strokeWidth="3" d={`M86 140V${bottom - 2}M100 138V${bottom - 3}M114 140V${bottom - 2}`} />
       </>
     )
   }
@@ -198,24 +258,48 @@ function Mouth({ id, mood, look, jaw }: { id: string; mood: number; look: Look; 
   )
 }
 
+const SHIRT = 'M22 206C24 182 50 172 74 164H126C150 172 176 182 178 206Z'
+
+/** White shirt with the tie pulled loose, so a bit of neck shows. */
 const Shirt = () => (
   <>
-    <path fill="#fff" d="M22 206C24 182 50 172 74 164H126C150 172 176 182 178 206Z" />
-    <path fill="#3a8745" d="M91 182H109L106 193 113 208H87L94 193Z" />
+    <path fill="#fff" stroke="none" d={SHIRT} />
+    <path fill="#e6e2df" stroke="none" d="M128 168C150 176 172 186 174 206H146C146 190 140 178 128 168Z" />
+    <path stroke="#b9b2ae" strokeWidth="2.5" d="M58 184Q66 192 66 206M144 190Q136 196 136 206" />
+    <path d={SHIRT} />
+    <path fill="#d79d79" stroke="none" d="M74 160H126L100 186Z" />
+    <path fill="#3a8745" d="M94 193L87 208H113L106 193Z" />
+    <path fill="#2b6a35" stroke="none" d="M101 195H105L110 206H101Z" />
+    <path fill="#3a8745" d="M91 181H109L106 193H94Z" />
     <Both>
       <path fill="#fff" d="M70 160L100 184 84 200 60 172Z" />
     </Both>
   </>
 )
 
+/** One lick of flame standing on 0 0. The first hooks its tip to the left, the second is tall and thin. */
+const LICK = [
+  'M-18 0C-26-14-20-30-10-42-4-50-6-60-14-70 2-66 14-54 16-40 18-30 14-22 16-14 18-8 16-2 14 0Z',
+  'M-16 0C-22-16-16-34-2-48 6-56 8-66 4-78 18-66 24-48 20-32 18-20 22-10 16 0Z',
+]
+
+/** Where each lick stands: x, y, size, tilt, which lick, and -1 to flip it so it leans the other way. */
+const FLAMES = [
+  { fill: '#f4531c', licks: [[40, 78, 0.95, -14, 0, 1], [64, 68, 1.25, -8, 1, 1], [100, 72, 1.3, 0, 1, 1], [136, 68, 1.25, 8, 1, -1], [160, 78, 0.95, 14, 0, -1]] },
+  { fill: '#ff8420', licks: [[54, 76, 0.9, -10, 0, 1], [82, 66, 1.05, -4, 1, 1], [118, 66, 1.1, 5, 1, -1], [146, 76, 0.9, 10, 0, -1]] },
+  { fill: '#ffd23f', licks: [[90, 56, 0.85, -3, 0, -1], [112, 58, 0.75, 5, 1, 1]] },
+]
+
 /** His head is on fire. It sits behind the head, so only the tips show. */
 const Fire = () => (
-  <g className="flames">
-    <path
-      fill="#ff7a1a"
-      d="M46 100C34 84 30 60 40 44 44 36 40 28 34 20 48 24 56 36 56 50 56 30 60 12 70-2 74 8 80 14 84 20 86 0 94-16 102-28 106-14 116 2 122 16 126 8 134 6 138 0 144 12 148 30 148 48 152 40 162 32 168 24 172 44 170 76 156 100Z"
-    />
-    <path fill="#ffd23f" strokeWidth="4" d="M58 96C54 72 60 50 74 16 78 24 84 30 90 32 90 16 96 2 103-10 108 2 114 16 116 30 120 24 126 20 131 17 140 40 146 70 142 96Z" />
+  <g className="flames" strokeWidth="4">
+    {FLAMES.map(({ fill, licks }) => (
+      <g key={fill} fill={fill}>
+        {licks.map(([x, y, size, tilt, lick, flip]) => (
+          <path key={x} transform={`translate(${x} ${y}) rotate(${tilt}) scale(${size * flip} ${size})`} d={LICK[lick]} />
+        ))}
+      </g>
+    ))}
   </g>
 )
 
@@ -225,7 +309,8 @@ const Steam = () => (
   <g className="steam">
     <Both>
       {PUFFS.map(([x, y, r]) => <circle key={y} cx={x} cy={y} r={r} strokeWidth="9" />)}
-      {PUFFS.map(([x, y, r]) => <circle key={y} cx={x} cy={y} r={r} fill="#f4f1ef" stroke="none" />)}
+      {PUFFS.map(([x, y, r]) => <circle key={y} cx={x} cy={y} r={r} fill="#d9d3cf" stroke="none" />)}
+      {PUFFS.map(([x, y, r]) => <circle key={y} cx={x - r * 0.22} cy={y - r * 0.22} r={r * 0.78} fill="#f7f5f3" stroke="none" />)}
     </Both>
   </g>
 )
@@ -233,19 +318,6 @@ const Steam = () => (
 /** The cartoon sign for a popping vein. */
 const Vein = ({ color }: { color: string }) => (
   <path stroke={color} strokeWidth="4.5" d="M114 38Q121 38 121 31M127 31Q127 38 134 38M134 44Q127 44 127 51M121 51Q121 44 114 44" />
-)
-
-/** Spit flying out of the corners of his mouth. */
-const DROP = 'M0 0C-4-4-9-5-14-5A5 5 0 0 0-14 5C-9 5-4 4 0 0Z'
-const Spit = ({ jaw }: { jaw: number }) => (
-  <g fill="#bfe6fb" strokeWidth="3" transform={`translate(0 ${jaw - 22})`}>
-    <Both>
-      <path transform="translate(46 143) rotate(-14) scale(1.15)" d={DROP} />
-      <path transform="translate(44 159) rotate(18) scale(.9)" d={DROP} />
-      <circle cx="21" cy="136" r="3" />
-      <circle cx="24" cy="168" r="2.5" />
-    </Both>
-  </g>
 )
 
 const Tears = () => (

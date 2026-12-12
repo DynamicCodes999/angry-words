@@ -1,53 +1,110 @@
 import { guesses, normSays, rageOf, roast, stampFor, type Line } from './copy.ts'
+import { wordNumber } from './days.ts'
+import { eventOn } from './events.ts'
 import type { Mark, View } from './types.ts'
 
-/** Pranks happen while a guess is being typed, and only last until it is guessed. */
-const PRANKS = ['autocorrect', 'yoink', 'keyboard', 'flip', 'timer'] as const
-/** Bluffs happen right after a wrong guess, and Norm comes clean two seconds later. */
-const BLUFFS = ['win', 'loss', 'wipe'] as const
-
+export const PRANKS = ['autocorrect', 'yoink', 'keyboard', 'flip', 'timer', 'mirror', 'ink', 'blackout', 'echo', 'detour'] as const
+export const BLUFFS = ['win', 'loss', 'wipe', 'tax', 'double', 'quit'] as const
 export type Prank = (typeof PRANKS)[number]
 export type Bluff = (typeof BLUFFS)[number]
 
-/** Shuffled for every game: a prank on guesses 2 to 5, and a bluff after misses 3 to 5. */
-export const dealTricks = () => ({ pranks: shuffle(PRANKS), bluffs: shuffle(BLUFFS) })
+/** A repeatable shuffle for comic timing only. Never seed it with the answer. */
+function hash(text: string) {
+  let n = 2166136261
+  for (const ch of text) n = Math.imul(n ^ ch.charCodeAt(0), 16777619)
+  return n >>> 0
+}
 
-const shuffle = <T>(list: readonly T[]) =>
-  list
-    .map((item) => ({ item, order: Math.random() }))
-    .sort((a, b) => a.order - b.order)
-    .map(({ item }) => item)
+function shuffle<T>(list: readonly T[], key: string) {
+  const shuffled = [...list]
+  let seed = hash(key)
+  for (let i = list.length - 1; i > 0; i--) {
+    seed = (Math.imul(seed, 1664525) + 1013904223) >>> 0
+    const j = Math.floor((seed / 4294967296) * (i + 1))
+    const item = shuffled[i]
+    shuffled[i] = shuffled[j]
+    shuffled[j] = item
+  }
+  return shuffled
+}
 
-/** One moment after a guess: what the newest row shows and what Norm does about it. */
-export type Beat = Line & { marks: Mark[]; stamp: string; rage: number; wiped?: boolean }
+/** Use the whole pool over three days. Reserve the last day first so the
+ * following pack can avoid it without reconstructing every past puzzle. */
+function rotation<T>(pool: readonly T[], day: number, key: string) {
+  const block = Math.floor(day / 3)
+  const slot = day - block * 3
+  const size = Math.floor(pool.length / 3)
+  const pack = (index: number) => shuffle(pool, key + index)
+  const current = pack(block)
+  if (slot === 2) return current.slice(0, size)
+  const yesterday = new Set(pack(block - 1).slice(0, size))
+  const rest = current.slice(size)
+  const first = rest.filter((item) => !yesterday.has(item)).slice(0, size)
+  return slot === 0 ? first : rest.filter((item) => !first.includes(item))
+}
 
-/** Everything that happens after a guess, in order. The last word always goes to `normSays`. */
+type Puzzle = Pick<View, 'day' | 'daily' | 'id'>
+const trickIndex = ({ day, daily, id }: Puzzle) => daily ? wordNumber(day) - 1 : hash(id)
+
+/** Keys are one-based guess numbers. The first guess is always safe.
+ * A practice game has a fresh ID, so reloading keeps its draw too. */
+export function dealTricks(puzzle: Puzzle) {
+  const index = trickIndex(puzzle)
+  const key = puzzle.daily ? 'daily' : puzzle.id
+  const pranks: Partial<Record<number, Prank>> = {}
+  const bluffs: Partial<Record<number, Bluff>> = {}
+  const turns = [2, ...shuffle([3, 4, 5], key + ':typing:' + index)]
+  const misses = shuffle([3, 4, 5], key + ':miss:' + index)
+  rotation(PRANKS, index, key + ':pranks:').forEach((prank, i) => { pranks[turns[i]] = prank })
+  rotation(BLUFFS, index, key + ':bluffs:').forEach((bluff, i) => { bluffs[misses[i]] = bluff })
+  return { pranks, bluffs, index }
+}
+
+/** A bluff lasts only while its beat is on screen. It cannot change a saved row or score. */
+export type Beat = Line & {
+  marks: Mark[]
+  stamp: string
+  rage: number
+  effect?: 'wipe' | 'tax' | 'double' | 'quit'
+}
+type Opening = Line & { stamp: string; effect?: Beat['effect']; marks?: Mark[]; rage?: number }
+
 export function beatsAfter(view: View, bluff?: Bluff): Beat[] {
   const { marks } = view.rows.at(-1)!
   const rage = rageOf(view)
   const left = 6 - view.rows.length
+  const honest = eventOn(view.day)?.lies?.every((count) => count === 0)
+  if (view.status === 'won') {
+    const ending = Math.abs(trickIndex(view)) % 3
+    if (ending === 1) return [{ marks, says: 'fine. you win. don’t tell anyone.', stamp: 'GOT IT', rage: 0, look: 'happy' }]
+    if (ending === 2 || honest) return [{ marks, says: 'i demand a recount.', stamp: 'RECOUNT', rage: 5 }]
+    return [{ marks: Array(5).fill('miss'), says: 'nope. definitely wrong.', stamp: 'WRONG', rage: 6 }]
+  }
+  if (view.status === 'lost') return [{ ...normSays(view), marks, stamp: 'OUT', rage }]
 
-  if (view.status === 'won') return [{ marks: all('miss'), says: "nah that's wrong you buggin", stamp: 'WRONG', rage: 6 }]
-  if (view.status === 'lost') return [{ ...normSays(view), marks, stamp: 'HUGE L', rage }]
+  function fake(first: Opening, stamp: string, says: string, means: string): Beat[] {
+    return [{ marks, rage, ...first }, { marks, rage, stamp, says, means, look: 'laughing' }]
+  }
 
   switch (bluff) {
     case 'win':
-      return [
-        { marks: all('hit'), says: 'YOOO YOU GOT IT', stamp: 'YOU WIN', rage: 0, look: 'happy' },
-        { marks, says: 'nah jk LMAOOO you really thought', means: "You didn't win. He was messing with you.", stamp: 'SIKE', rage, look: 'laughing' },
-      ]
+      return fake({ marks: honest ? marks : Array(5).fill('hit'), says: 'you got it!', stamp: 'YOU WIN', rage: 0, look: 'happy' },
+        'FAKE', honest ? 'i said it. the tiles didn’t.' : 'those greens were on loan.', "You didn't win. He was messing with you.")
     case 'loss':
-      return [
-        { marks, says: 'game over you lost. go home', stamp: 'YOU LOSE', rage: 6 },
-        { marks, says: 'nah jk you should see your face', means: `You didn't lose. You still have ${guesses(left)} left.`, stamp: 'JK', rage, look: 'laughing' },
-      ]
+      return fake({ says: 'game over you lost. go home', stamp: 'YOU LOSE', rage: 6 },
+        'KIDDING', 'you should see your face.', `You didn't lose. You still have ${guesses(left)} left.`)
     case 'wipe':
-      return [
-        { marks, says: 'oh no i deleted your whole game', stamp: 'DELETED', rage, wiped: true, look: 'smug' },
-        { marks, says: 'jk i got it right here', means: "He hid your guesses for a second. They're all back.", stamp: 'JK', rage, look: 'laughing' },
-      ]
+      return fake({ says: 'oh no i deleted your whole game', stamp: 'DELETED', effect: 'wipe', look: 'smug' },
+        'FOUND', 'found them under my tie.', "He hid your guesses for a second. They're all back.")
+    case 'tax':
+      return fake({ says: 'i’m keeping your points. rent’s due.', stamp: 'TAXED', effect: 'tax', look: 'smug' },
+        'REFUND', 'fine. keep the change.', 'Your points are safe. Norm only hid the score.')
+    case 'double':
+      return fake({ says: 'i heard you press enter twice.', stamp: '×2', effect: 'double' },
+        'JUST ONE', 'must’ve been an echo.', `That counted once. You have ${guesses(left)} left.`)
+    case 'quit':
+      return fake({ says: 'that’s it. find another guy.', stamp: 'I QUIT', effect: 'quit', rage: 6 },
+        'I’M BACK', 'forgot my tie.', 'Norm quit for a second. Your game kept going.')
   }
-  return [{ marks, says: roast(view.rows), means: "That's not the word.", stamp: stampFor(view.rows), rage }]
+  return [{ marks, says: roast(view.rows, view.id), means: "That's not the word.", stamp: stampFor(view.rows), rage }]
 }
-
-const all = (mark: Mark): Mark[] => Array(5).fill(mark)

@@ -3,41 +3,47 @@ import { wordNumber } from '@/lib/days'
 import { eventOn, nextEvent } from '@/lib/events'
 import type { Tally } from '@/lib/tally'
 import { HowToPlay } from './HowToPlay'
-import { Norm } from './Norm'
+import { Cover, GameTitle, Mark } from './Menu'
 
-type Props = { day: string; tally: Tally | null; onPlay: () => void }
+type Props = { resume: string | null; day: string; tally: Tally | null; onPlay: () => void }
 
-export function Welcome({ day, tally, onPlay }: Props) {
-  const greeting = tally && welcomeBack(tally, day)
+export function Welcome({ day, tally, onPlay, resume }: Props) {
+  const greeting = !resume && tally ? welcomeBack(tally, day) : null
+  const intro = eventOn(day)?.weekday === 0
+    ? 'Six tries. Only angry words count. Today you can trust the colors.'
+    : 'Six tries. Only angry words count. Watch out for Norm’s fake colors.'
   return (
-    <main className="game welcome">
-      <Norm rage={4} />
-      <h1>Angry Words</h1>
-      <p className="word-number">Daily word #{wordNumber(day)}</p>
-      <p>{greeting ?? 'You get six tries to guess the angry word. Norm is going to lie to you the whole time.'}</p>
-      <ThisWeek day={day} />
-      <button type="button" className="primary" onClick={onPlay}>
-        Play
-      </button>
-      <HowToPlay />
+    <main className="game welcome cover-menu">
+      <Cover />
+      <div className="choices">
+        <GameTitle />
+        <p className="intro">{greeting ?? intro}</p>
+        <div className="menu">
+          <button type="button" className="primary command" onClick={onPlay}>
+            <Mark name="play" />
+            {resume ?? `Play daily #${wordNumber(day)}`}
+            <Mark name="arrow" />
+          </button>
+          <a href="/party" className="friends command">
+            <Mark name="people" />
+            Play with friends
+            <Mark name="arrow" />
+          </a>
+        </div>
+        <ThisWeek day={day} />
+        <HowToPlay menu />
+      </div>
     </main>
   )
 }
 
-/** Today's event, or when the next one is, so there is a reason to come back. */
 function ThisWeek({ day }: { day: string }) {
   const event = eventOn(day)
-  if (event) {
-    return (
-      <p className="event">
-        <strong>Today is {event.name}.</strong> {event.rule}
-      </p>
-    )
-  }
   const next = nextEvent(day)!
   return (
     <p className="event">
-      <strong>{next.event.name}</strong> is {next.ahead === 1 ? 'tomorrow' : `in ${next.ahead} days`}.
+      <strong><Mark name="bolt" />{event?.name ?? next.event.name}</strong>
+      {event ? event.rule : next.ahead === 1 ? 'Starts tomorrow.' : `Starts in ${next.ahead} days.`}
     </p>
   )
 }

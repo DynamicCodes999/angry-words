@@ -1,12 +1,13 @@
+import { adSettings } from '@/lib/ads'
 import { NextResponse, type NextRequest } from 'next/server'
 
 const DEV = process.env.NODE_ENV === 'development'
-const ADS = Boolean(process.env.NEXT_PUBLIC_ADSENSE_CLIENT)
+const ADS = adSettings(process.env).enabled
 
 /** Gives every page view its own Content Security Policy, so injected scripts cannot run. */
 export function proxy(request: NextRequest) {
   const nonce = btoa(crypto.randomUUID())
-  const policy = contentSecurityPolicy(nonce)
+  const policy = contentSecurityPolicy(nonce, ADS && request.nextUrl.pathname === '/')
 
   const headers = new Headers(request.headers)
   headers.set('x-nonce', nonce)
@@ -17,16 +18,16 @@ export function proxy(request: NextRequest) {
   return response
 }
 
-function contentSecurityPolicy(nonce: string) {
+function contentSecurityPolicy(nonce: string, ads: boolean) {
   // Ads need more room: AdSense uses eval, inline styles, and frames and images from many domains.
-  const elsewhere = ADS ? ' https:' : ''
+  const elsewhere = ads ? ' https:' : ''
   return [
     `default-src 'self'`,
-    `script-src 'self' 'nonce-${nonce}' 'strict-dynamic'${DEV || ADS ? ` 'unsafe-eval'` : ''}`,
-    `style-src 'self' ${DEV || ADS ? `'unsafe-inline'` : `'nonce-${nonce}'`}`,
+    `script-src 'self' 'nonce-${nonce}' 'strict-dynamic'${DEV || ads ? ` 'unsafe-eval'` : ''}`,
+    `style-src 'self' ${DEV || ads ? `'unsafe-inline'` : `'nonce-${nonce}'`}`,
     `img-src 'self' data:${elsewhere}`,
     `connect-src 'self'${elsewhere}`,
-    `frame-src ${ADS ? 'https:' : `'none'`}`,
+    `frame-src ${ads ? 'https:' : `'none'`}`,
     `object-src 'none'`,
     `base-uri 'none'`,
     `form-action 'self'`,

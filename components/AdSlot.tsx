@@ -1,6 +1,8 @@
 'use client'
 
+import Script from 'next/script'
 import { useEffect, useRef, useState } from 'react'
+import { chooseRail, type Units } from '@/lib/ads'
 
 declare global {
   interface Window {
@@ -8,34 +10,68 @@ declare global {
   }
 }
 
-const CLIENT = process.env.NEXT_PUBLIC_ADSENSE_CLIENT
+type Props = { client: string; units: Units; nonce?: string }
 
-// Next only inlines public variables that are written out in full.
-const UNITS = {
-  top: process.env.NEXT_PUBLIC_ADSENSE_TOP,
-  left: process.env.NEXT_PUBLIC_ADSENSE_LEFT,
-  right: process.env.NEXT_PUBLIC_ADSENSE_RIGHT,
-  bottom: process.env.NEXT_PUBLIC_ADSENSE_BOTTOM,
+/** Keep the assignment through turns, practice games and rematches. */
+export function AdSlots({ client, units, nonce }: Props) {
+  const [failed, setFailed] = useState(false)
+  const [draw, setDraw] = useState<number>()
+  useEffect(() => setDraw(Math.random()), [])
+  const rail = draw === undefined ? undefined : chooseRail(units, draw)
+  if (failed) return null
+  const common = { client, nonce, onFailure: () => setFailed(true) }
+  return <>
+    {units.top && <AdSlot {...common} place="top" unit={units.top} />}
+    {rail && <AdSlot {...common} place={rail} unit={units[rail]!} />}
+    {units.bottom && <AdSlot {...common} place="bottom" unit={units.bottom} />}
+  </>
 }
 
-/** A fixed-size ad. Until AdSense is set up it is a marked space in development and nothing in production. */
-export function AdSlot({ place }: { place: keyof typeof UNITS }) {
-  const unit = UNITS[place]
+type SlotProps = Omit<Props, 'units'> & { unit: string; place: keyof Units; onFailure: () => void }
+
+function AdSlot({ client, unit, place, nonce, onFailure }: SlotProps) {
   const box = useRef<HTMLElement>(null)
   const [visible, setVisible] = useState(false)
+  const sent = useRef(false)
+  const [blocked, setBlocked] = useState(false)
 
-  // The side ads are hidden on small screens, and AdSense throws if asked to fill a hidden slot.
-  useEffect(() => setVisible((box.current?.offsetWidth ?? 0) > 0), [])
   useEffect(() => {
-    if (visible && CLIENT && unit) (window.adsbygoogle ??= []).push({})
-  }, [visible, unit])
+    const el = box.current
+    if (!el || sent.current) return
+    // CSS reserves each unit's size. This also notices a results panel opening
+    // or a resized window making a previously hidden placement eligible.
+    const observer = new IntersectionObserver(([entry]) => {
+      if (!entry.isIntersecting || !el.offsetWidth || !el.offsetHeight || sent.current) return
+      setVisible(true)
+      observer.disconnect()
+    })
+    observer.observe(el)
+    return () => observer.disconnect()
+  }, [])
 
-  const live = CLIENT && unit
-  if (!live && process.env.NODE_ENV === 'production') return null
+  useEffect(() => {
+    if (!visible || sent.current || !box.current?.offsetWidth) return
+    sent.current = true
+    try {
+      (window.adsbygoogle ??= []).push({})
+    } catch {
+      setBlocked(true)
+    }
+  }, [visible])
 
+  if (blocked) return null
   return (
     <aside ref={box} className="ad" data-place={place} aria-label="Advertisement">
-      {live ? visible && <ins className="adsbygoogle" data-ad-client={CLIENT} data-ad-slot={unit} /> : 'Ad space'}
+      <span>Advertisements</span>
+      {visible && <>
+        <Script
+          src={`https://pagead2.googlesyndication.com/pagead/js/adsbygoogle.js?client=${client}`}
+          crossOrigin="anonymous"
+          nonce={nonce}
+          onError={onFailure}
+        />
+        <ins className="adsbygoogle" style={{ display: 'block', width: '100%', height: '100%' }} data-ad-client={client} data-ad-slot={unit} />
+      </>}
     </aside>
   )
 }

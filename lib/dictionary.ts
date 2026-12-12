@@ -1,6 +1,7 @@
 import 'server-only'
 
-// Every five-letter word a player may guess, taken from the word-list package v4.1.0.
+// Five-letter words for practice and Hot Head, taken from the word-list package v4.1.0.
+// Daily uses the themed subset in words.ts.
 // Copyright (c) Sindre Sorhus, MIT license: https://github.com/sindresorhus/word-list/blob/main/license
 export const DICTIONARY = new Set(`
 aahed aalii aargh aarti abaca abaci aback abacs abaft abaka abamp aband abase abash abask abate abaya abbas abbed abbes

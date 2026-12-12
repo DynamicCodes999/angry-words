@@ -1,7 +1,8 @@
 import { useRef } from 'react'
+import { Mark } from './Menu'
 import { EVENTS } from '@/lib/events'
 
-export function HowToPlay() {
+export function HowToPlay({ menu = false, party = false }: { menu?: boolean; party?: boolean }) {
   const dialog = useRef<HTMLDialogElement>(null)
 
   function open() {
@@ -13,50 +14,50 @@ export function HowToPlay() {
 
   return (
     <>
-      <button type="button" className="link" onClick={open}>
-        Rules
+      <button type="button" className="link" onClick={open} aria-label={menu ? undefined : 'Rules'}>
+        <Mark name="help" />{menu && ' How to play'}
       </button>
       <dialog ref={dialog} tabIndex={-1} aria-labelledby="how-to-play">
-        <h2 id="how-to-play">How to play</h2>
-        <p>Guess the angry word in six tries.</p>
+        <button type="button" className="link close" aria-label="Close rules" onClick={() => dialog.current?.close()}><Mark name="close" /></button>
+        <h2 id="how-to-play">{party ? 'How Hot Head works' : 'How to play'}</h2>
+        {party ? (
+          <ol className="rules">
+            <li>Everyone shares one secret word. When Norm lands on you, enter a new five-letter word to pass him on.</li>
+            <li>Play an angry word like WRATH to put the next player’s keys in ABC order. With three or more players left, it also reverses direction.</li>
+            <li>Each pass gives you at least eight seconds. Norm stays hot, and his fuse is hidden. If he blows up on you, you’re out.</li>
+            <li>Waiting or out? Toss something at Norm. Everyone gets one shared throw every three seconds.</li>
+            <li>Solve the word to save everyone this round. The last player standing wins.</li>
+          </ol>
+        ) : <p>In Daily, every guess must be a five-letter word about anger, violence or conflict. Try IRATE, BRAWL or TAUNT. Off-theme guesses cost no tries. Practice accepts any five-letter word.</p>}
         <ul>
-          <li>
-            <span className="tile" data-mark="hit">R</span> Right letter, right spot
-          </li>
-          <li>
-            <span className="tile" data-mark="near">A</span> Right letter, wrong spot
-          </li>
-          <li>
-            <span className="tile" data-mark="miss">G</span> Not in the word
-          </li>
+          <li><span className="tile" data-mark="hit">R</span> Right letter, right spot</li>
+          <li><span className="tile" data-mark="near">A</span> Right letter, wrong spot</li>
+          <li><span className="tile" data-mark="miss">G</span> Not in the word</li>
         </ul>
-        <h3>The annoying part</h3>
-        <p>
-          After your first guess, your newest row always has one wrong color in it. When you guess again, Norm circles the
-          fake one and fixes it.
-        </p>
+        <h3>Catch Norm lying</h3>
+        <p>The first row is honest. After that, Norm fakes one color in the newest row. The next guess makes him fix it.</p>
         <ul>
-          <li>
-            <span className="tile" data-mark="miss" data-lied="">E</span> This was fake, it's really gray
-          </li>
+          <li><span className="tile" data-mark="miss" data-lied="">E</span> Circled tiles show the corrected color.</li>
         </ul>
-        <p>If something weird happens, read the small print under what Norm says.</p>
-        <h3>Fridays and weekends</h3>
-        <ul className="events">
-          {EVENTS.map(({ name, rule }) => (
-            <li key={name}>
-              <strong>{name}.</strong> {rule}
-            </li>
-          ))}
-        </ul>
-        <h3>Points</h3>
-        <p>
-          You get 600 for a first-try win, 500 if it takes two, and so on. Every angry word you guess is worth 50, even the
-          wrong ones.
-        </p>
-        <form method="dialog">
-          <button className="primary">Bet</button>
-        </form>
+        {party ? <p>Keep an eye on Norm. When he gets angry enough, he’ll give you a clue.</p> : <>
+          <p>Norm changes his tricks with the daily word at midnight UTC. His fake-outs never cost you extra guesses or points.</p>
+          <h3>Points</h3>
+          <p>A first-try win earns 600 points. Each extra guess knocks off 100. Every angry word adds 50, even on a miss. A real hint costs 50 if you win.</p>
+          <h3>Friday through Sunday</h3>
+          <ul className="events">
+            {EVENTS.map(({ name, rule }) => (
+              <li key={name}><strong>{name}.</strong> {rule}</li>
+            ))}
+          </ul>
+        </>}
+        <form method="dialog"><button className="primary">Got it</button></form>
+        {!party && <details className="about">
+          <summary>Where this came from</summary>
+          <p>
+            My father came up with this idea when Wordle first came out. He turned it into a game that tries to make you
+            rage, where every answer is an angry word.
+          </p>
+        </details>}
       </dialog>
     </>
   )
