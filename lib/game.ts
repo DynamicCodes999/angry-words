@@ -121,7 +121,7 @@ function rowOf(game: Game, row: number, truths?: readonly Mark[][], wild?: strin
   const perRow = eventOn(game.day)?.lies ?? LIES_PER_ROW
   const lying = statusOf(game) === 'playing' && row === game.guesses.length - 1 && !game.exposed?.includes(row)
   const marked = markRow(game, row, perRow[row], lying, truths, wild)
-  if (game.daily) marked.rarity = rarityOf(marked.word)
+  marked.rarity = rarityOf(marked.word)
   return marked
 }
 

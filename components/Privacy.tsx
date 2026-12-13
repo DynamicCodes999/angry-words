@@ -121,11 +121,11 @@ export function PrivacyProvider({ children, availability, analyticsEnabled }: { 
           <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 5l14 14M19 5Q13 11 5 19" /></svg>
         </button>
         <h2 id="privacy-title"><Gear /> Settings</h2>
-        <p>Game cookies save your puzzle and Hot Head seat. The rest is optional.</p>
+        <p>Essential cookies keep your puzzle, sign-in session, and Hot Head seat working. Sign in to sync streaks and friends across devices.</p>
         <div className="privacy-options">
-          {(['stats', 'player', 'analytics', 'ads'] as const).map(kind => {
+          {(['stats', 'player', 'analytics'] as const).map(kind => {
             if (kind === 'analytics' && !analyticsEnabled) return null
-            const locked = kind === 'ads' && status !== 'available' || kind === 'analytics' && status === 'signal'
+            const locked = kind === 'analytics' && status === 'signal'
             const checked = storageAvailable && !locked && selected[kind]
             return (
               <label key={kind}>
@@ -144,11 +144,14 @@ export function PrivacyProvider({ children, availability, analyticsEnabled }: { 
           })}
         </div>
         <p className="privacy-note" role="status">
-          {!storageAvailable ? 'This browser can’t save your choices. Optional features are off here. Clear this site’s data to remove any earlier choices.'
-            : removing ? 'Saving now clears the saved data for the options you turned off.'
-            : 'Change these choices anytime. They last up to 180 days here.'}
+          {!storageAvailable ? 'This browser can’t save your choices. Optional local saves are off here.'
+            : removing ? 'Saving now clears the local data on this device for the options you turned off.'
+            : 'Change these local device choices anytime. Saved preferences last up to 180 days.'}
         </p>
-        <a href="/privacy" target="_blank" rel="noreferrer">Privacy &amp; cookie policy <span aria-hidden="true">↗</span><span className="sr-only"> (opens in a new tab)</span></a>
+        <div className="privacy-footer-links">
+          <a href="/account">Account &amp; sync <span aria-hidden="true">→</span></a>
+          <a href="/privacy" target="_blank" rel="noreferrer">Privacy &amp; cookie policy <span aria-hidden="true">↗</span><span className="sr-only"> (opens in a new tab)</span></a>
+        </div>
         <div className="privacy-actions">
           <button type="button" className="primary" onClick={() => save(draft)} disabled={!storageAvailable}>Save choices</button>
           <button type="button" onClick={() => dialog.current?.close()}>Cancel</button>
@@ -158,18 +161,18 @@ export function PrivacyProvider({ children, availability, analyticsEnabled }: { 
   )
 }
 
-const labels = { stats: 'Save my stats', player: 'Remember my player', analytics: 'Share play statistics', ads: 'Allow Google ads' }
+const labels = { stats: 'Save local stats & shop', player: 'Remember my player', analytics: 'Share play statistics', ads: 'Allow Google ads' }
 const descriptions = {
-  stats: 'Keep my points, wins and streak on this device. Daily streaks unlock Hot Head gear.',
-  player: 'Save my Hot Head nickname and look for next time.',
+  stats: "Keep your Heat, wins, streaks, and Conrad's Legit Shop items on this device. Daily streaks unlock Hot Head gear.",
+  player: 'Save your Hot Head nickname, outfit, and equipped 3D gear on this device.',
   analytics: 'Allow Google Analytics to measure solo games started and finished using cookies and a device identifier. We leave out words and nicknames.',
-  ads: 'Google can use cookies, your IP address and browser details to limit repeats, measure ads and prevent fraud. We request non-personalized ads only.',
+  ads: 'Non-personalized Google display ads.',
 }
 const explanations = {
-  signal: 'Your browser sent Global Privacy Control. We keep ads and analytics off.',
-  off: 'There are no ads running on Angry Words.',
-  region: 'We don’t request ads in your location or when we can’t determine your country.',
-  available: descriptions.ads,
+  signal: 'Your browser sent Global Privacy Control, so optional analytics stay off.',
+  off: 'Optional analytics are off.',
+  region: 'Not available in your region.',
+  available: descriptions.analytics,
 }
 
 function Gear() {
@@ -226,13 +229,7 @@ export function RememberChoice({ kind }: { kind: 'stats' | 'player' }) {
   )
 }
 
-/** One quiet invitation on the Daily menu, never in a game or room. */
+/** No longer needed now that ads are controlled automatically by region, GPC, and Remove Ads. */
 export function AdInvitation() {
-  const { availability, asked, open, storageAvailable } = usePrivacy()
-  if (availability !== 'available' || asked || !storageAvailable) return null
-  return (
-    <button type="button" className="link ad-invitation" aria-haspopup="dialog" onClick={() => open('ads')}>
-      <Gear />Optional ad settings
-    </button>
-  )
+  return null
 }

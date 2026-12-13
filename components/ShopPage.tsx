@@ -9,6 +9,7 @@ import {
   buyPowerup,
   buyTrap,
   equipTrap,
+  POWERUP_CAP,
   SHOP_GEAR,
   SHOP_POWERUPS,
   SHOP_TRAPS,
@@ -518,7 +519,8 @@ export function ShopPage({ from, initialTab = 'gear' }: { from?: string; initial
             <ul className="shop-list">
               {SHOP_POWERUPS.map((item) => {
                 const count = shop.powerups[item.id] ?? 0
-                const canAfford = shop.rage >= item.cost
+                const maxed = count >= POWERUP_CAP
+                const canAfford = !maxed && shop.rage >= item.cost
                 return (
                   <li className="shop-card has-thumb" key={item.id} data-selected={previewPowerup === item.id}>
                     <button
@@ -543,26 +545,41 @@ export function ShopPage({ from, initialTab = 'gear' }: { from?: string; initial
                     >
                       <span className="shop-card-title">
                         {item.name}
-                        <span className="shop-tag" data-mode="stock">Owned: {count}</span>
+                        <span className="shop-tag" data-mode="stock">Owned: {count}/{POWERUP_CAP}</span>
                       </span>
                       <p>{item.blurb}</p>
                     </div>
-                    <button
-                      type="button"
-                      className="shop-action"
-                      data-buy="true"
-                      data-short={!canAfford || undefined}
-                      aria-disabled={!canAfford}
-                      onClick={() => {
-                        setPreviewPowerup(item.id)
-                        if (!canAfford) return onBroke()
-                        const res = buyPowerup(item.id, persistShop)
-                        if (res.ok) onSale()
-                        else onBroke()
-                      }}
-                    >
-                      🔥 {points(item.cost)}
-                    </button>
+                    {maxed ? (
+                      <button
+                        type="button"
+                        className="shop-action"
+                        data-equipped="true"
+                        onClick={() => {
+                          sound.tap(1)
+                          setPreviewPowerup(item.id)
+                          setQuip(`Easy pal, max ${POWERUP_CAP} at a time! Go use 'em first.`)
+                        }}
+                      >
+                        Max {POWERUP_CAP} ✓
+                      </button>
+                    ) : (
+                      <button
+                        type="button"
+                        className="shop-action"
+                        data-buy="true"
+                        data-short={!canAfford || undefined}
+                        aria-disabled={!canAfford}
+                        onClick={() => {
+                          setPreviewPowerup(item.id)
+                          if (!canAfford) return onBroke()
+                          const res = buyPowerup(item.id, persistShop)
+                          if (res.ok) onSale()
+                          else onBroke()
+                        }}
+                      >
+                        🔥 {points(item.cost)}
+                      </button>
+                    )}
                   </li>
                 )
               })}

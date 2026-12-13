@@ -25,7 +25,7 @@ test('rarity follows subtitle counts, including spellings absent from the corpus
   assert.equal(rarityOf('aboil'), 'Legendary') // unobserved
 })
 
-test('only submitted Daily rows get rarity, without changing tiles, lies or points', () => {
+test('submitted solo rows get rarity in both Daily and Practice, without changing tiles, lies or points', () => {
   let game: Game = { id: 'test', day: '2026-12-10', daily: true, answer: 'wrath', guesses: [], hinted: false }
   assert.deepEqual(toView(game).rows, [])
   for (const word of ['brawl', 'feint', 'wrath']) {
@@ -33,8 +33,8 @@ test('only submitted Daily rows get rarity, without changing tiles, lies or poin
     const daily = toView(game)
     const practice = toView({ ...game, daily: false })
     assert.deepEqual(daily.score, practice.score)
-    assert.deepEqual(daily.rows, practice.rows.map(row => ({ ...row, rarity: rarityOf(row.word) })))
-    assert.ok(practice.rows.every(row => !('rarity' in row)))
+    assert.deepEqual(daily.rows, practice.rows)
+    assert.ok(daily.rows.every(row => row.rarity === rarityOf(row.word)))
     assert.ok(!('rarity' in markRow(game, game.guesses.length - 1, 1, true)), 'Hot Head uses markRow directly')
   }
 })

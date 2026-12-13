@@ -207,3 +207,11 @@
   .game.party.room-door .menu-links { gap: 14px }
   .room-door .menu-links a.daily-return, .game.room-door .menu-links > button.link { font-size: 16px; white-space: nowrap }
 }
+
+.turnstile-box {
+  grid-column: 1 / -1;
+  width: 100%;
+  display: flex;
+  justify-content: center;
+  min-height: 65px;
+}

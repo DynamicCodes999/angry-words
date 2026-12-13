@@ -148,3 +148,20 @@ test('Hot Head and Ranked Heat scales with the result and how well you played', 
     assert.equal(amount % 5, 0)
   }
 })
+
+test('power-ups cap at 3 owned and can be bought again once used', () => {
+  writeShop({ ...EMPTY_SHOP, rage: 1000, powerups: { truth: 0, shield: 0 } }, false)
+  assert.equal(buyPowerup('shield', false).ok, true)
+  assert.equal(buyPowerup('shield', false).ok, true)
+  assert.equal(buyPowerup('shield', false).ok, true)
+  // 4th purchase refused at cap of 3!
+  const capped = buyPowerup('shield', false)
+  assert.equal(capped.ok, false)
+  assert.equal(capped.state.powerups.shield, 3)
+  assert.equal(capped.state.rage, 700)
+  // After consuming one, player can buy back up to 3.
+  assert.equal(consumePowerup('shield', false), true)
+  const refill = buyPowerup('shield', false)
+  assert.equal(refill.ok, true)
+  assert.equal(refill.state.powerups.shield, 3)
+})

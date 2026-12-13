@@ -1,10 +1,11 @@
 import { cookies } from 'next/headers'
 import { after } from 'next/server'
 import { endPresence, recordParty, touchSeat } from '@/lib/activity'
-import { isFlooding, isRoomCode, isSameOrigin, parsePartyMove } from '@/lib/guard'
+import { ipOf, isFlooding, isRoomCode, isSameOrigin, parsePartyMove } from '@/lib/guard'
 import { Nope } from '@/lib/game'
 import { roomMove, roomWatcher } from '@/lib/roomSeat'
 import { isChange, listen, lookAt, NicknameError, partyOn } from '@/lib/party'
+import { createHumanPass, hasHumanPass, HUMAN_COOKIE, turnstileRequired, verifyTurnstile } from '@/lib/turnstile'
 
 /** Platforms cut long requests off, so the stream ends itself first and the browser opens a new one. */
 const STREAM_LASTS = 240_000
@@ -124,7 +125,22 @@ export async function POST(request: Request) {
   // Every letter the holder types is a request, and friends on one wifi share an address.
   if (isFlooding(request, 'party', 600)) return refuse(429, 'yo chill. too many tries, wait a minute')
 
-  const move = parsePartyMove(await request.text())
+  const rawText = await request.text()
+  if (rawText.length > 3072) return refuse(400, 'something broke. reload the page')
+  let turnstileToken: unknown
+  let moveText = rawText
+  if (rawText.includes('turnstileToken')) {
+    try {
+      const parsed = JSON.parse(rawText) as Record<string, unknown>
+      turnstileToken = parsed.turnstileToken
+      delete parsed.turnstileToken
+      moveText = JSON.stringify(parsed)
+    } catch {
+      return refuse(400, 'something broke. reload the page')
+    }
+  }
+
+  const move = parsePartyMove(moveText)
   if (!move) return refuse(400, 'something broke. reload the page')
 
   if (move.type === 'create' && isFlooding(request, 'host', 10)) return refuse(429, 'Wait a minute before creating another room.')
@@ -132,9 +148,23 @@ export async function POST(request: Request) {
     return refuse(429, 'Too many attempts. Try joining again in a minute.')
   }
 
+  const jar = await cookies()
+  const isEntry = move.type === 'create' || move.type === 'join' || move.type === 'quickplay' || move.type === 'ratedQuickplay' || move.type === 'publicJoin'
+  let passedHuman = false
+  if (isEntry && turnstileRequired() && !hasHumanPass(jar.get(HUMAN_COOKIE)?.value)) {
+    const clientIp = request.headers.get('cf-connecting-ip') ?? ipOf(request)
+    const ok = await verifyTurnstile(turnstileToken, clientIp)
+    if (!ok) return refuse(403, 'Complete the quick human check first.')
+    passedHuman = true
+  }
+
   try {
-    const result = await roomMove(move, await cookies())
+    const result = await roomMove(move, jar)
     if (!result) return refuse(401, 'Your seat expired. Allow game cookies and rejoin the room.')
+    if (passedHuman) {
+      const pass = createHumanPass()
+      jar.set(pass.name, pass.value, pass.options)
+    }
     const { activity, ...body } = result
     if (activity) {
       const acceptedAt = Date.now()

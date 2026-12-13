@@ -40,9 +40,11 @@ export const SHOP_TRAPS: readonly ShopTrapItem[] = [
   { id: 'steal', name: 'Time thief', cost: 750, ranked: false, blurb: 'Steals 4 seconds off the active player’s clock (5s floor).' },
 ]
 
+export const POWERUP_CAP = 3
+
 export const SHOP_POWERUPS: readonly ShopPowerupItem[] = [
-  { id: 'truth', name: 'Truth lens', cost: 150, blurb: 'Forces Norm to expose his hidden lie on your newest Daily row.' },
-  { id: 'shield', name: 'Prank shield', cost: 100, blurb: 'Cancels Norm’s active typing prank in Daily immediately.' },
+  { id: 'truth', name: 'Truth lens', cost: 150, blurb: 'Exposes Norm’s hidden lie on your newest dashed row (max 3).' },
+  { id: 'shield', name: 'Prank shield', cost: 100, blurb: 'Cancels Norm’s active typing prank in Daily or Casual Hot Head (max 3).' },
 ]
 
 export const RANKED_TRAPS = new Set<TrapId>(SHOP_TRAPS.filter(t => t.ranked).map(t => t.id))
@@ -136,8 +138,8 @@ function sanitize(raw: unknown): ShopState {
     }
   }
   const equippedTrap = isTrapId(data.equippedTrap) && traps.includes(data.equippedTrap) ? data.equippedTrap : 'duck'
-  const truth = typeof data.powerups?.truth === 'number' && data.powerups.truth > 0 ? Math.floor(data.powerups.truth) : 0
-  const shield = typeof data.powerups?.shield === 'number' && data.powerups.shield > 0 ? Math.floor(data.powerups.shield) : 0
+  const truth = typeof data.powerups?.truth === 'number' && data.powerups.truth > 0 ? Math.min(POWERUP_CAP, Math.floor(data.powerups.truth)) : 0
+  const shield = typeof data.powerups?.shield === 'number' && data.powerups.shield > 0 ? Math.min(POWERUP_CAP, Math.floor(data.powerups.shield)) : 0
   const credited = Array.isArray(data.credited)
     ? data.credited.filter((id): id is string => typeof id === 'string').slice(-CREDIT_LIMIT)
     : []
@@ -233,11 +235,12 @@ export function equipTrap(id: TrapId, persist: boolean): ShopState {
 export function buyPowerup(id: PowerupId, persist: boolean): { ok: boolean; state: ShopState } {
   const item = SHOP_POWERUPS.find(p => p.id === id)
   const current = readShop(persist)
-  if (!item || current.rage < item.cost) return { ok: false, state: current }
+  const owned = current.powerups[id] ?? 0
+  if (!item || owned >= POWERUP_CAP || current.rage < item.cost) return { ok: false, state: current }
   const next = writeShop({
     ...current,
     rage: current.rage - item.cost,
-    powerups: { ...current.powerups, [id]: (current.powerups[id] ?? 0) + 1 },
+    powerups: { ...current.powerups, [id]: Math.min(POWERUP_CAP, owned + 1) },
   }, persist)
   return { ok: true, state: next }
 }

@@ -460,14 +460,28 @@ export function Game({ start, initialMenu }: { start: View; initialMenu?: boolea
                 <button type="button" className="rage-quit" onClick={rageQuit} disabled={busy || scene !== null}>
                   Rage quit
                 </button>
-                {shop.powerups.truth > 0 && (lastGuess?.hiddenLies ?? 0) > 0 && (
-                  <button type="button" className="powerup-btn" onClick={useTruthLens} disabled={busy || scene !== null}>
-                    Truth lens (×{shop.powerups.truth})
+                {shop.powerups.truth > 0 && (
+                  <button
+                    type="button"
+                    className="powerup-btn"
+                    data-ready={(lastGuess?.hiddenLies ?? 0) > 0 || undefined}
+                    title={(lastGuess?.hiddenLies ?? 0) > 0 ? 'Expose Norm’s hidden lie now' : 'Available once a dashed lying row appears'}
+                    onClick={useTruthLens}
+                    disabled={busy || scene !== null || (lastGuess?.hiddenLies ?? 0) === 0}
+                  >
+                    🔍 Truth lens ({shop.powerups.truth}/3)
                   </button>
                 )}
-                {shop.powerups.shield > 0 && prank && (
-                  <button type="button" className="powerup-btn" onClick={usePrankShield} disabled={busy || scene !== null}>
-                    Prank shield (×{shop.powerups.shield})
+                {shop.powerups.shield > 0 && (
+                  <button
+                    type="button"
+                    className="powerup-btn"
+                    data-ready={Boolean(prank) || undefined}
+                    title={prank ? 'Cancel Norm’s active typing prank now' : 'Available when Norm pulls a typing prank'}
+                    onClick={usePrankShield}
+                    disabled={busy || scene !== null || !prank}
+                  >
+                    🛡️ Prank shield ({shop.powerups.shield}/3)
                   </button>
                 )}
               </div>
@@ -475,7 +489,7 @@ export function Game({ start, initialMenu }: { start: View; initialMenu?: boolea
           </div>
         </section>
 
-        <div className="table" data-daily={view.daily || undefined}>
+        <div className="table" data-daily="">
           <span role="status" className="sr-only">{lastGuess?.rarity && `${lastGuess.word}, ${lastGuess.rarity}`}</span>
           <Board rows={rows} draft={draft} bonus={wordBonus(view.day)} active={!scene && !over} invalid={invalid}
             echo={prank === 'echo'} cipher={prank === 'wingdings' ? tricks.index : undefined}

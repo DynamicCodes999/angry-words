@@ -15,8 +15,8 @@ type Props = { client: string; units: Units; nonce?: string }
 
 /** Keep the assignment through turns, practice games and rematches. */
 export function AdSlots(props: Props) {
-  const { choices, availability } = usePrivacy()
-  return choices.ads && availability === 'available' ? <ApprovedSlots {...props} /> : null
+  const { availability } = usePrivacy()
+  return availability === 'available' ? <ApprovedSlots {...props} /> : null
 }
 
 function ApprovedSlots({ client, units, nonce }: Props) {

@@ -4,6 +4,7 @@ import { useEffect } from 'react'
 import type { Analytics } from 'firebase/analytics'
 import type { View } from '@/lib/types'
 import { firebaseWebApp } from './firebaseClient'
+import { sendGaEvent } from './GoogleAnalytics'
 import { usePrivacy } from './Privacy'
 
 type EventName = 'puzzle_started' | 'puzzle_finished'
@@ -13,10 +14,16 @@ let analyticsInstance: Analytics | undefined
 
 // Only game milestones. Never pass a View, account, typed text or party code to Google.
 export function reportGuess(view: View) {
-  if (!report) return
   const mode = view.daily ? 'daily' : 'practice'
-  if (view.rows.length === 1) report('puzzle_started', { mode })
-  if (view.status !== 'playing') report('puzzle_finished', { mode, tries: view.rows.length, outcome: view.status })
+  const emit = (name: EventName, params: { mode: string; tries?: number; outcome?: string }) => {
+    if (report) {
+      report(name, params)
+    } else {
+      sendGaEvent(name, params as Record<string, string | number | boolean>)
+    }
+  }
+  if (view.rows.length === 1) emit('puzzle_started', { mode })
+  if (view.status !== 'playing') emit('puzzle_finished', { mode, tries: view.rows.length, outcome: view.status })
 }
 
 /** This component is mounted only in the solo game. The SDK never loads on

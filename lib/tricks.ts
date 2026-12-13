@@ -79,12 +79,20 @@ export function dealTricks(puzzle: Puzzle) {
   const rareBlock = Math.floor(index / 10)
   const rareSlot = 1 + (hash(key + ':rare:' + rareBlock) % 9)
   const rareHit = ((index % 10) + 10) % 10 === rareSlot
-  const pranks: Partial<Record<number, Prank>> = {
+  const core: Partial<Record<number, Prank>> = {
     2: rotation(BOARD, index, key + ':board:')[0],
     [layoutTurn]: rotation(LAYOUT, index, key + ':layout:')[0],
     [typingTurn]: rareHit ? 'wingdings' : typing,
     5: fifth,
   }
+  // On the final guess (guess 6), Norm is fuming and unleashes one last nasty trick
+  // (favoring ink spills whenever ink was not already used earlier in this puzzle).
+  const used = new Set(Object.values(core))
+  const finalePool: Prank[] = ['ink', 'blackout', 'flip', 'mirror', 'spinner', 'echo']
+  const finale = !used.has('ink')
+    ? 'ink'
+    : shuffle(finalePool.filter(p => !used.has(p)), key + ':finale:' + index)[0] ?? 'blackout'
+  const pranks: Partial<Record<number, Prank>> = { ...core, 6: finale }
   const bluffs: Partial<Record<number, Bluff>> = {}
   const misses = shuffle([3, 4, 5], key + ':miss:' + index)
   rotation(BLUFFS, index, key + ':bluffs:').forEach((bluff, i) => { bluffs[misses[i]] = bluff })

@@ -176,6 +176,19 @@ header :is(.settings-button, .sound-button)::after {
   .switch-track { display: none }
 }
 .privacy-note { font-size: 14px; color: #5e4f44 }
+.privacy-footer-links {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 8px 18px;
+  margin-top: 6px;
+}
+.privacy-dialog .privacy-footer-links a {
+  display: inline-block;
+  margin: 0;
+  color: var(--ink);
+  font-weight: 700;
+}
 .privacy-actions {
   display: flex;
   gap: 10px;
@@ -221,5 +234,18 @@ header :is(.settings-button, .sound-button)::after {
   .privacy-options label { padding-block: 7px; column-gap: 10px }
   .privacy-dialog { padding-block: 16px 9px }
   .privacy-options b { font-size: 16px }
-  .privacy-actions { margin-top: 0; bottom: -6px }
+  .privacy-footer-links {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 8px 18px;
+  margin-top: 6px;
+}
+.privacy-dialog .privacy-footer-links a {
+  display: inline-block;
+  margin: 0;
+  color: var(--ink);
+  font-weight: 700;
+}
+.privacy-actions { margin-top: 0; bottom: -6px }
 }

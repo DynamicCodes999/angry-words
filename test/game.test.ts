@@ -157,14 +157,16 @@ test('Wild Wednesday keeps a per-player secret letter gray on every non-winning 
 })
 
 function checkPranks({ pranks }: ReturnType<typeof dealTricks>) {
-  assert.deepEqual(Object.keys(pranks), ['2', '3', '4', '5'])
-  assert.equal(new Set(Object.values(pranks)).size, 4)
+  assert.deepEqual(Object.keys(pranks), ['2', '3', '4', '5', '6'])
+  assert.equal(new Set(Object.values(pranks)).size, 5)
   assert.ok(['flip', 'gravity', 'spinner'].includes(pranks[2]!))
   const layouts = ['mirror', 'detour', 'keyboard']
   assert.equal([3, 4].filter(turn => layouts.includes(pranks[turn]!)).length, 1)
-  assert.equal(Object.values(pranks).filter(prank =>
+  const core = [pranks[2], pranks[3], pranks[4], pranks[5]]
+  assert.equal(core.filter(prank =>
     ['yoink', 'timer', 'ink', 'blackout', 'echo', 'autocorrect', 'wingdings'].includes(prank!)
   ).length, 2)
+  assert.ok(['ink', 'blackout', 'flip', 'mirror', 'spinner', 'echo'].includes(pranks[6]!))
 }
 
 test('daily tricks survive reloads, never overlap yesterday, cover regular pools, and keep wingdings rare', () => {
@@ -181,10 +183,11 @@ test('daily tricks survive reloads, never overlap yesterday, cover regular pools
     checkPranks(current)
     assert.ok(Object.keys(bluffs).every((n) => +n >= 3 && +n <= 5))
     assert.equal(Object.keys(bluffs).length, 2)
-    const values = Object.values(pranks)
-    if (values.includes('wingdings')) wingdingsDays++
-    for (const prank of values) {
-      assert.ok(prank && !Object.values(previous.pranks).includes(prank))
+    const coreValues = [pranks[2]!, pranks[3]!, pranks[4]!, pranks[5]!]
+    const prevCore = [previous.pranks[2]!, previous.pranks[3]!, previous.pranks[4]!, previous.pranks[5]!]
+    if (coreValues.includes('wingdings')) wingdingsDays++
+    for (const prank of coreValues) {
+      assert.ok(prank && !prevCore.includes(prank))
       typing.add(prank)
     }
     for (const bluff of Object.values(bluffs)) {
@@ -243,7 +246,7 @@ test('the view gives nothing away while the game is on', () => {
 test('a win is never lied about', () => {
   const view = toView(game('wrath', ['crane', 'moldy', 'wrath']))
   assert.equal(view.status, 'won')
-  assert.deepEqual(view.rows[2], { word: 'wrath', marks: Array(5).fill('hit'), hiddenLies: 0, lies: [], angry: true })
+  assert.deepEqual(view.rows[2], { word: 'wrath', marks: Array(5).fill('hit'), hiddenLies: 0, lies: [], angry: true, rarity: 'Common' })
 })
 
 test('six wrong guesses lose, and then everything on the board is true', () => {

@@ -6,7 +6,7 @@ import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, typ
 import { SettingsButton, usePrivacy } from '@/components/Privacy'
 import { HECKLES, NO_WIFI, partyLine, points, TOO_SHORT, type Line } from '@/lib/copy'
 import { matchRating, ratedTableLabel, STARTING_RATING, tierFor, trickTierFor, type RankProfile } from '@/lib/rankTiers'
-import { creditRage, partyHeatReward, type TrapId } from '@/lib/shop'
+import { consumePowerup, creditRage, partyHeatReward, type TrapId } from '@/lib/shop'
 import { DUCK, type Draft, type PartyMove, type PartyView, type Seat } from '@/lib/types'
 import { AnswerTiles, Cover, GameTitle, Mark } from './Menu'
 import { preset, readOutfit, STYLES, unlockedOutfit, type Outfit } from '@/lib/outfit'
@@ -24,6 +24,7 @@ import { ShopButton, useShop, useShopPersistence } from './Shop'
 import * as sound from './sound'
 import { SoundButton } from './SoundButton'
 import { Stage, type Stamp } from './Stage'
+import { TURNSTILE_ENABLED, TurnstileCheck } from './TurnstileCheck'
 
 const SEAT = 'hot-head-seat'
 const NAME = 'hot-head-name'
@@ -119,7 +120,7 @@ export function Party({ code }: { code: string | null }) {
   }
 
   /** Sends a move. Complains and returns false if it didn't work. */
-  async function send(move: PartyMove) {
+  async function send(move: PartyMove, turnstileToken?: string) {
     if (!('token' in move) && !canKeepSeat()) {
       setOops({ says: 'Allow cookies for this site so Hot Head can hold your seat.' })
       return false
@@ -127,10 +128,11 @@ export function Party({ code }: { code: string | null }) {
     const sentFrom = shown.current
     setBusy(true)
     try {
+      const payload = turnstileToken ? { ...move, turnstileToken } : move
       const response = await fetch('/api/party', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify(move),
+        body: JSON.stringify(payload),
       })
       const result = await response.json()
       if (response.status === 401) {
@@ -324,7 +326,7 @@ type DoorProps = {
   code: string | null
   oops: RoomError | null
   busy: boolean
-  send: (move: PartyMove) => Promise<boolean>
+  send: (move: PartyMove, turnstileToken?: string) => Promise<boolean>
 }
 
 /** Pick a name, then start a room or join one. */
@@ -338,6 +340,8 @@ function Door({ player, clearError, code, oops, busy, send }: DoorProps) {
   const usingCode = action === 'join' && !code
   const [refresh, setRefresh] = useState(0)
   const [myRank, setMyRank] = useState<RankProfile | null>(null)
+  const [humanToken, setHumanToken] = useState('')
+  const [turnstileReset, setTurnstileReset] = useState(0)
   const field = useRef<HTMLInputElement>(null)
   const nameProblem = missing || oops?.field === 'nickname'
   useEffect(() => {
@@ -356,10 +360,14 @@ function Door({ player, clearError, code, oops, busy, send }: DoorProps) {
       field.current?.focus()
       return
     }
-    const ok = await send(move.type === 'create'
-      ? { ...move, outfit: player.outfit }
-      : { ...move, outfit: player.outfit, auto: player.auto })
-    if (!ok && (move.type === 'quickplay' || move.type === 'ratedQuickplay' || move.type === 'publicJoin')) setRefresh(n => n + 1)
+    try {
+      const ok = await send(move.type === 'create'
+        ? { ...move, outfit: player.outfit }
+        : { ...move, outfit: player.outfit, auto: player.auto }, humanToken || undefined)
+      if (!ok && (move.type === 'quickplay' || move.type === 'ratedQuickplay' || move.type === 'publicJoin')) setRefresh(n => n + 1)
+    } finally {
+      if (TURNSTILE_ENABLED) setTurnstileReset(n => n + 1)
+    }
   }
 
   const error = missing ? 'Enter your name first.' : oops?.says
@@ -412,6 +420,7 @@ function Door({ player, clearError, code, oops, busy, send }: DoorProps) {
               </span>
             </label>
             {(nameProblem || !usingCode) && message}
+            <TurnstileCheck onToken={setHumanToken} resetSignal={turnstileReset} />
             <button type={code ? 'submit' : 'button'} className="primary command" disabled={busy}
               onClick={code ? undefined : e => go(e, { type: 'quickplay', name })}>
               <Mark name={code ? 'people' : 'bolt'} />
@@ -596,6 +605,7 @@ function Table({ view, me, onStart, onSettings, onCustomize, oops, setOops, busy
   const seconds = useCountdown(view.nextRound?.inMs, view.round)
   const [draft, setDraft] = useState('')
   const [invalid, setInvalid] = useState(0)
+  const [shieldedTurn, setShieldedTurn] = useState<string>()
   const [stamp, setStamp] = useState<Stamp | null>(null)
   const screen = useRef<HTMLElement>(null)
   const seen = useRef(view)
@@ -767,8 +777,15 @@ function Table({ view, me, onStart, onSettings, onCustomize, oops, setOops, busy
   const first = view.nextRound?.first === me ? 'You’re up' : `${nameOf(view.nextRound?.first ?? null)} starts`
   const thrower = view.heckle && nameOf(view.heckle.from)
   const heckle = view.heckle && HECKLES[view.heckle.line]
-  const activeTrick = mine ? view.trick : undefined
+  const turnKey = `${view.round}:${view.rows.length}:${view.holder}`
+  const activeTrick = mine && shieldedTurn !== turnKey ? view.trick : undefined
   const cipherStyle = activeTrick === 'wingdings' ? view.round + view.rows.length : undefined
+  function usePartyShield() {
+    if (!mine || view.settings.rated || !activeTrick) return
+    if (!consumePowerup('shield', persistShop)) return
+    sound.caught()
+    setShieldedTurn(turnKey)
+  }
   return (
     <main className={lobby ? "game party lobby" : "game party match"} data-over={over || undefined} ref={screen}
       data-rage={lobby ? undefined : levelsUpTo(view.rage)}
@@ -847,8 +864,15 @@ function Table({ view, me, onStart, onSettings, onCustomize, oops, setOops, busy
               </p>}
             </div>
           ) : mine ? (
-            <Keyboard rows={activeTrick === 'blackout' ? [] : view.rows} disabled={busy} ready={draft.length === 5}
-              dropped={view.dropped} cipher={cipherStyle} onPress={onKeyPress} />
+            <div className="party-keys">
+              {!view.settings.rated && shop.powerups.shield > 0 && activeTrick && (
+                <button type="button" className="powerup-btn party-shield" onClick={usePartyShield} disabled={busy}>
+                  🛡️ Use Prank shield ({shop.powerups.shield}/3)
+                </button>
+              )}
+              <Keyboard rows={activeTrick === 'blackout' ? [] : view.rows} disabled={busy} ready={draft.length === 5}
+                dropped={view.dropped} cipher={cipherStyle} onPress={onKeyPress} />
+            </div>
           ) : (
             <Heckles view={view} out={!!out} busy={busy} equippedTrap={shop.equippedTrap} onThrow={onHeckle} />
           )}

@@ -9,8 +9,22 @@ import './room-settings.css'
 import './best-guess.css'
 
 export const metadata: Metadata = {
-  title: 'Hot Head | Angry Words',
-  description: 'Pass Norm around with your friends before he blows up.',
+  title: 'Hot Head 3D Multiplayer & Ranked Word Mode',
+  description: 'Pass a furious Norm around the rooftop in 2 to 8 player Hot Head multiplayer or climb the Ranked Elo ladder before he blows up. Throw tomatoes, pies, and custom traps in your browser.',
+  alternates: {
+    canonical: '/party',
+  },
+  openGraph: {
+    title: 'Hot Head 3D Multiplayer & Ranked | Angry Words',
+    description: 'Pass Norm around the rooftop with 2 to 8 players or climb the Ranked Elo ladder before he explodes.',
+    url: '/party',
+    type: 'website',
+  },
+  twitter: {
+    card: 'summary_large_image',
+    title: 'Hot Head 3D Multiplayer & Ranked | Angry Words',
+    description: 'Pass Norm around the rooftop with 2 to 8 players or climb the Ranked Elo ladder before he explodes.',
+  },
 }
 
 type Props = { searchParams: Promise<{ code?: string | string[] }> }

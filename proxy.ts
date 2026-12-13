@@ -17,6 +17,10 @@ export function proxy(request: NextRequest) {
 
   const response = NextResponse.next({ request: { headers } })
   response.headers.set('Content-Security-Policy', policy)
+  response.headers.set('X-Content-Type-Options', 'nosniff')
+  response.headers.set('X-Frame-Options', 'DENY')
+  response.headers.set('Referrer-Policy', 'strict-origin-when-cross-origin')
+  response.headers.set('Permissions-Policy', 'camera=(), microphone=(), geolocation=()')
   return response
 }
 
@@ -24,22 +28,30 @@ function contentSecurityPolicy(nonce: string, ads: boolean, path: string) {
   // Ads need more room: AdSense uses eval, inline styles, and frames and images from many domains.
   const elsewhere = ads ? ' https:' : ''
   const account = ['/account', '/friends', '/admin'].includes(path)
-  const analytics = path === '/' && !!process.env.FIREBASE_MEASUREMENT_ID
+  const party = path === '/party' && !!process.env.NEXT_PUBLIC_TURNSTILE_SITE_KEY
+  const gaId = process.env.NEXT_PUBLIC_GA_MEASUREMENT_ID?.trim() || process.env.FIREBASE_MEASUREMENT_ID?.trim() || ''
+  const analytics = !account && /^G-[A-Z0-9]{6,20}$/.test(gaId)
   const project = process.env.FIREBASE_PROJECT_ID
   const authFrame = account && project && /^angry-?words(-[a-z0-9]+)*$/.test(project)
     ? `https://${project}.firebaseapp.com` : "'none'"
+  const frameSrc = ads ? 'https:' : party ? 'https://challenges.cloudflare.com' : authFrame
   const connect = [
     account && 'https://identitytoolkit.googleapis.com https://securetoken.googleapis.com https://fcmregistrations.googleapis.com',
     (account || analytics) && 'https://firebaseinstallations.googleapis.com',
     analytics && 'https://firebase.googleapis.com https://*.google-analytics.com https://*.analytics.google.com https://*.googletagmanager.com',
+    party && 'https://challenges.cloudflare.com',
+  ].filter(Boolean).join(' ')
+  const imgExtra = [
+    elsewhere.trim(),
+    !ads && analytics ? 'https://*.google-analytics.com https://*.googletagmanager.com' : '',
   ].filter(Boolean).join(' ')
   return [
     `default-src 'self'`,
-    `script-src 'self' 'nonce-${nonce}' 'strict-dynamic'${DEV || ads ? ` 'unsafe-eval'` : ''}`,
+    `script-src 'self' 'nonce-${nonce}' 'strict-dynamic'${party ? ' https://challenges.cloudflare.com' : ''}${analytics ? ' https://www.googletagmanager.com' : ''}${DEV || ads ? ` 'unsafe-eval'` : ''}`,
     `style-src 'self' ${DEV || ads ? `'unsafe-inline'` : `'nonce-${nonce}'`}`,
-    `img-src 'self' data:${elsewhere}`,
+    `img-src 'self' data:${imgExtra ? ' ' + imgExtra : ''}`,
     `connect-src 'self' ${ads ? 'https:' : connect}`,
-    `frame-src ${ads ? 'https:' : authFrame}`,
+    `frame-src ${frameSrc}`,
     `worker-src 'self'`,
     `object-src 'none'`,
     `base-uri 'none'`,
@@ -48,4 +60,4 @@ function contentSecurityPolicy(nonce: string, ads: boolean, path: string) {
   ].join('; ')
 }
 
-export const config = { matcher: '/((?!api|_next/static|_vercel|icon.svg|ads.txt).*)' }
+export const config = { matcher: '/((?!api|_next/static|_vercel|icon.svg|ads.txt|robots.txt|sitemap.xml).*)' }
