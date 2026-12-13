@@ -123,13 +123,13 @@ function backWallTexture(scale: number) {
     c.fillStyle = glowB
     c.fillRect(0, 0, 1200, 460)
 
-    // Crimson & gold scalloped awning strip across the very top of the wall.
+    // Crimson & gold scalloped pawn-shop awning framing the upper back wall.
     const stripeW = 60
     for (let i = 0; i < 20; i++) {
       c.fillStyle = i % 2 === 0 ? '#b82520' : '#ffcf56'
-      c.fillRect(i * stripeW, 0, stripeW, 56)
+      c.fillRect(i * stripeW, 0, stripeW, 108)
       c.beginPath()
-      c.arc(i * stripeW + stripeW / 2, 56, stripeW / 2, 0, Math.PI)
+      c.arc(i * stripeW + stripeW / 2, 108, stripeW / 2, 0, Math.PI)
       c.fill()
       c.strokeStyle = INK
       c.lineWidth = 3.5
@@ -253,7 +253,7 @@ function neonSignTexture(scale: number) {
 /** Build a large, detailed 3D showcase prop for Traps and Daily Power-Ups on the velvet podium! */
 function buildShowcaseProp(item: PreviewItem, compact: boolean) {
   const root = new THREE.Group()
-  const seg = compact ? 12 : 22
+  const seg = compact ? 10 : 18
   const brass = paint('#ffc441')
   const red = paint('#d93424')
   const dark = paint('#2a2233')
@@ -406,16 +406,17 @@ function buildInterior(scene: THREE.Scene, compact: boolean) {
   part(room, new THREE.PlaneGeometry(920, 760), sideMat, [-550, 350, 110], [0, Math.PI / 2 - 0.12, 0])
   part(room, new THREE.PlaneGeometry(920, 760), sideMat, [550, 350, 110], [0, -Math.PI / 2 + 0.12, 0])
 
-  // Hanging marquee sign positioned high and slightly right so Conrad's speech bubble has clear air above his fedora!
+  // Hanging marquee sign positioned cleanly left of the podium lamp so the text is never obstructed!
   const signMat = new THREE.MeshBasicMaterial({ map: track(marqueeTexture(scale)) })
-  const signFrame = group(room, [44, 314, -238])
+  const signFrame = group(room, [8, 314, -238])
   part(signFrame, new THREE.BoxGeometry(398, 102, 14), paint('#3d2214'), [0, 0, -4])
   part(signFrame, new THREE.PlaneGeometry(382, 92), signMat, [0, 0, 4])
   for (const x of [-164, 164]) {
     part(signFrame, new THREE.CylinderGeometry(2.8, 2.8, 130, 6), paint('#2c2426'), [x, 112, -4])
   }
 
-  // Draped warm carnival bulb string lights across the upper room!
+  // Draped warm carnival bulb string lights across the upper room (batched into one bulb draw call).
+  const bulbs = group(room)
   const cordMat = paint('#2a2024', false)
   const bulbMat = paint('#fff4a3', false)
   const cordPts: [number, number, number][] = []
@@ -426,17 +427,18 @@ function buildInterior(scene: THREE.Scene, compact: boolean) {
     const y = 398 - sag
     cordPts.push([x, y, -210])
     if (i > 0 && i < 10) {
-      oval(room, bulbMat, [5.5, 7, 5.5], [x, y - 9, -208], undefined, compact)
+      oval(bulbs, bulbMat, [5.5, 7, 5.5], [x, y - 9, -208], undefined, compact)
     }
   }
-  stroke(room, cordMat, 1.8, ...cordPts)
+  stroke(bulbs, cordMat, 1.8, ...cordPts)
+  batchStatic(bulbs)
 
-  // Wall posters & glowing neon sign.
+  // Wall posters & glowing neon sign tucked neatly inside the showroom frame.
   const refundMat = new THREE.MeshBasicMaterial({ map: track(posterTexture('NO REFUNDS', 'ALL SALES FINAL', '#fff2c4', '#c92c22', '0%', scale)) })
   const leftPoster = part(room, new THREE.PlaneGeometry(86, 106), refundMat, [-264, 258, -242])
   leftPoster.rotation.z = 0.06
   const neonMat = new THREE.MeshBasicMaterial({ map: track(neonSignTexture(scale)) })
-  const neonSign = part(room, new THREE.PlaneGeometry(118, 50), neonMat, [302, 272, -240])
+  const neonSign = part(room, new THREE.PlaneGeometry(114, 48), neonMat, [252, 264, -240])
   neonSign.rotation.z = -0.05
 
   const wood = paint('#8a4e26')
@@ -520,15 +522,18 @@ function buildInterior(scene: THREE.Scene, compact: boolean) {
   reg.rotation.y = 0.26
   part(reg, new THREE.BoxGeometry(44, 14, 36), paint('#b88224'), [0, 7, 0])
   part(reg, new THREE.BoxGeometry(40, 28, 28), brass, [0, 24, -4])
-  part(reg, new THREE.BoxGeometry(34, 14, 6), paint('#221b20'), [0, 44, -8])
-  part(reg, new THREE.BoxGeometry(26, 9, 4), paint('#fff6c7'), [0, 44, -4.6])
   for (let i = -1; i <= 1; i++) {
     oval(reg, paint('#fffdf2'), [3.2, 2.2, 3.2], [i * 9, 17, 13], undefined, compact)
   }
   batchStatic(reg)
+  // Animated register marquee flag that springs up on every sale!
+  const regFlag = group(reg, [0, 44, -8])
+  part(regFlag, new THREE.BoxGeometry(34, 14, 6), paint('#221b20'))
+  part(regFlag, new THREE.BoxGeometry(26, 9, 4), paint('#fff6c7'), [0, 0, 3.4])
+  batchStatic(regFlag)
 
   // Gleaming stacks of gold Heat coins on Conrad's counter.
-  const coinGeom = new THREE.CylinderGeometry(8.5, 8.5, 3.2, compact ? 10 : 16)
+  const coinGeom = new THREE.CylinderGeometry(8.5, 8.5, 3.2, compact ? 8 : 14)
   for (let i = 0; i < 4; i++) {
     part(counter, coinGeom, brass, [76 + (i % 2) * 2, 74 + i * 3.5, 10])
   }
@@ -539,32 +544,46 @@ function buildInterior(scene: THREE.Scene, compact: boolean) {
   // Spotlighted circular velvet-and-brass fitting podium on the right.
   const podium = group(room, [122, 0, 36])
   shadow(podium, 90, 44)
-  const seg = compact ? 18 : 32
+  const seg = compact ? 14 : 24
   part(podium, new THREE.CylinderGeometry(76, 82, 14, seg), wood, [0, 7, 0])
   part(podium, new THREE.CylinderGeometry(70, 72, 12, seg), paint('#b82424'), [0, 20, 0])
-  part(podium, new THREE.TorusGeometry(71, 4, 6, seg), brass, [0, 25, 0], [Math.PI / 2, 0, 0])
-  part(podium, new THREE.TorusGeometry(77, 3.4, 6, seg), brass, [0, 13, 0], [Math.PI / 2, 0, 0])
+  part(podium, new THREE.TorusGeometry(71, 4, 5, seg), brass, [0, 25, 0], [Math.PI / 2, 0, 0])
+  part(podium, new THREE.TorusGeometry(77, 3.4, 5, seg), brass, [0, 13, 0], [Math.PI / 2, 0, 0])
+  // Warm golden spotlight glow ring on the floor around the podium.
+  const spotMat = new THREE.MeshBasicMaterial({ color: '#ffdf6b', transparent: true, opacity: 0.22, depthWrite: false })
+  part(podium, new THREE.RingGeometry(74, 106, seg), spotMat, [0, 1.2, 0], [-Math.PI / 2, 0, 0])
   batchStatic(podium)
 
-  // Hanging overhead brass lamp gently swaying above the podium.
-  const lamp = group(room, [122, 420, 36])
-  part(lamp, new THREE.CylinderGeometry(2.5, 2.5, 128, 6), paint('#282022'), [0, -64, 0])
-  part(lamp, new THREE.ConeGeometry(34, 24, compact ? 12 : 20), brass, [0, -135, 0])
-  oval(lamp, paint('#fff7bd', false), [14, 10, 14], [0, -145, 0], undefined, compact)
+  // Mark static shop interior meshes so software Canvas3d caches them into one offscreen backdrop!
+  room.traverse((obj) => {
+    if (obj instanceof THREE.Mesh && obj.parent !== regFlag) {
+      obj.userData.staticBackdrop = true
+    }
+  })
+
+  // Hanging overhead brass lamp positioned clear of the marquee sign, swaying gently above the podium.
+  const lamp = group(room, [148, 430, 36])
+  part(lamp, new THREE.CylinderGeometry(2.5, 2.5, 132, 6), paint('#282022'), [0, -66, 0])
+  part(lamp, new THREE.ConeGeometry(34, 24, compact ? 10 : 18), brass, [0, -138, 0])
+  oval(lamp, paint('#fff7bd', false), [14, 10, 14], [0, -148, 0], undefined, compact)
   batchStatic(lamp)
 
   // Floating warm golden dust motes drifting in the shop spotlight.
   const moteGeom = new THREE.OctahedronGeometry(2.6)
   const moteMat = new THREE.MeshBasicMaterial({ color: '#ffea94' })
-  const motes = Array.from({ length: compact ? 6 : 12 }, (_, i) => {
+  const motes = Array.from({ length: compact ? 5 : 10 }, (_, i) => {
     const bit = part(room, moteGeom, moteMat)
     return { bit, seed: i * 1.73, x: -160 + (i * 63) % 390, z: -40 + (i * 41) % 130 }
   })
 
+  let ringAt = -10
   return {
     lamp,
+    ring(t: number) { ringAt = t },
     animate(t: number, still: boolean) {
       lamp.rotation.z = still ? 0 : Math.sin(t * 1.15) * 0.04
+      const pop = !still && t - ringAt < 0.75 ? Math.sin(Math.max(0, (t - ringAt) / 0.75) * Math.PI) : 0
+      regFlag.position.y = 44 + pop * 16
       for (const m of motes) {
         if (still) { m.bit.visible = false; continue }
         m.bit.visible = true
@@ -622,7 +641,7 @@ export function createShopWorld(box: HTMLElement, ready: () => void, fail: () =>
   let visible = true, dirty = true, disposed = false, shown = false
   let lastReact = -1, lastSale = -1
   let camX = 0, camTargetX = 0, camFocusY = 142
-  let anchor: { left: number; top: number; width: number; height: number } | null = null
+  let anchor: { left: number; top: number; width: number; height: number; bw: number; bh: number } | null = null
   let lastBX = '', lastBY = '', lastTail = ''
   const crown = new THREE.Vector3()
   const now = () => performance.now() / 1000
@@ -635,6 +654,7 @@ export function createShopWorld(box: HTMLElement, ready: () => void, fail: () =>
   function celebrate() {
     if (reduce.matches) return
     const born = now()
+    interior.ring(born)
     for (let i = 0; i < sparks.length; i++) {
       const spark = sparks[i]
       const originX = i % 2 === 0 ? -110 : 122
@@ -667,6 +687,8 @@ export function createShopWorld(box: HTMLElement, ready: () => void, fail: () =>
       top: safeRect.top - stageRect.top,
       width: safeW,
       height: safeH,
+      bw: bubble?.offsetWidth || 260,
+      bh: bubble?.offsetHeight || 48,
     }
 
     const distance = 940
@@ -803,14 +825,14 @@ export function createShopWorld(box: HTMLElement, ready: () => void, fail: () =>
 
     renderer.render(scene, camera)
 
-    // Project Conrad's 3D head right above his fedora to anchor the speech balloon & pointer tail!
+    // Project Conrad's 3D head right above his fedora without reading DOM layout during a frame.
     if (bubble && anchor) {
       conrad.head.updateWorldMatrix(true, false)
       crown.set(0, 62, 10).applyMatrix4(conrad.head.matrixWorld).project(camera)
       const screenX = (1 + crown.x) * width / 2 - anchor.left
       const screenY = (1 - crown.y) * height / 2 - anchor.top
-      const bw = Math.min(bubble.offsetWidth || 260, anchor.width - 12)
-      const bh = bubble.offsetHeight || 48
+      const bw = Math.min(anchor.bw, anchor.width - 12)
+      const bh = anchor.bh
       const left = Math.round(THREE.MathUtils.clamp(screenX - bw * 0.32, 6, Math.max(6, anchor.width - bw - 6)))
       const top = Math.round(THREE.MathUtils.clamp(screenY - bh - 16, 4, Math.max(4, anchor.height - bh - 48)))
       const tail = Math.round(THREE.MathUtils.clamp(screenX - left, 22, Math.max(22, bw - 22)))

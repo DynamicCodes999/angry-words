@@ -293,8 +293,14 @@ export function ShopPage({ from, initialTab = 'gear' }: { from?: string; initial
 
       <section className="shop-sightline" aria-label="Conrad's Legit Shop 3D showroom">
         <p className="con-bubble" aria-live="polite">
-          <strong>Conrad:</strong> &ldquo;{quip}&rdquo;
+          <span className="con-line" key={`${reactAt}:${quip}`}>
+            <strong>Conrad:</strong> &ldquo;{quip}&rdquo;
+          </span>
         </p>
+
+        {saleAt > 0 && (
+          <p className="sold-stamp" key={saleAt} aria-hidden="true">SOLD!</p>
+        )}
 
         <div
           className="podium-spin"
@@ -318,6 +324,20 @@ export function ShopPage({ from, initialTab = 'gear' }: { from?: string; initial
 
         <div className="podium-hud">
           <span className="podium-label">{activeLabel}</span>
+          {tab === 'gear' && savedOutfit.shopGear && (
+            <button
+              type="button"
+              className="podium-flip"
+              onClick={() => {
+                sound.tap(2)
+                setPreviewGear(0)
+                equipShopGear(undefined)
+                setQuip("Going plain? Suit yourself, pal.")
+              }}
+            >
+              Take off
+            </button>
+          )}
           {tab === 'gear' && (
             <button type="button" className="podium-flip" onClick={() => setAngle(back ? 0 : 180)}>
               {back ? 'See front' : 'See back'}
@@ -333,9 +353,15 @@ export function ShopPage({ from, initialTab = 'gear' }: { from?: string; initial
         </div>
 
         <div className="shop-tabs" role="tablist" aria-label="Shop categories">
-          <button type="button" role="tab" aria-selected={tab === 'gear'} onClick={() => switchTab('gear')}>3D Gear</button>
-          <button type="button" role="tab" aria-selected={tab === 'traps'} onClick={() => switchTab('traps')}>Hot Head Traps</button>
-          <button type="button" role="tab" aria-selected={tab === 'powerups'} onClick={() => switchTab('powerups')}>Daily Power-Ups</button>
+          <button type="button" role="tab" aria-selected={tab === 'gear'} onClick={() => switchTab('gear')}>
+            3D Gear <span className="tab-count">{shop.gear.length}/{SHOP_GEAR.length}</span>
+          </button>
+          <button type="button" role="tab" aria-selected={tab === 'traps'} onClick={() => switchTab('traps')}>
+            Traps <span className="tab-count">{shop.traps.length}/{SHOP_TRAPS.length}</span>
+          </button>
+          <button type="button" role="tab" aria-selected={tab === 'powerups'} onClick={() => switchTab('powerups')}>
+            Power-Ups
+          </button>
         </div>
 
         <div className="ledger-scroll">

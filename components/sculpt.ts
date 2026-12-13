@@ -37,8 +37,8 @@ export function keepShared<T extends THREE.BufferGeometry>(geometry: T): T {
 let sphereFull: THREE.SphereGeometry | undefined
 let sphereCompact: THREE.SphereGeometry | undefined
 function sphereGeometry(compact: boolean) {
-  if (compact) return (sphereCompact ??= keepShared(new THREE.SphereGeometry(1, 10, 7)))
-  return (sphereFull ??= keepShared(new THREE.SphereGeometry(1, 24, 16)))
+  if (compact) return (sphereCompact ??= keepShared(new THREE.SphereGeometry(1, 8, 6)))
+  return (sphereFull ??= keepShared(new THREE.SphereGeometry(1, 18, 12)))
 }
 
 export function oval(parent: THREE.Object3D, finish: Finish, size: XYZ, at: XYZ, turn?: XYZ, compact = false) {
@@ -101,14 +101,14 @@ export function clenchedHand(parent: THREE.Group, skin: THREE.MeshLambertMateria
 
 export function stroke(parent: THREE.Object3D, finish: Finish, radius: number, ...points: XYZ[]) {
   const curve = new THREE.CatmullRomCurve3(points.map((p) => new THREE.Vector3(...p)))
-  return part(parent, new THREE.TubeGeometry(curve, Math.max(4, points.length * 2), radius, 5, false), finish)
+  return part(parent, new THREE.TubeGeometry(curve, Math.max(4, points.length * 2), radius, 4, false), finish)
 }
 
 /** Horizontal cross sections, bottom to top. A fourth value bends the spine sideways.
  * An exponent below 1 flattens the front, giving painted features room on the cheeks. */
 type Section = [width: number, height: number, depth: number, offset?: number]
 export function sculpt(sections: Section[], exponent = 1, face = false, compact = false) {
-  const sides = compact ? (face ? 24 : 12) : (face ? 64 : 28)
+  const sides = compact ? (face ? 20 : 10) : (face ? 48 : 22)
   // The two halves of the face texture must meet at the back without
   // interpolating across the eyes or mouth. Give each half its own UV there.
   const columns = face ? sides + 1 : sides

@@ -117,6 +117,36 @@ body:has(.shop-page) {
   pointer-events: auto;
 }
 .con-bubble strong { color: #b92a22; font-weight: 900 }
+.con-line { display: inline-block }
+.sold-stamp {
+  position: absolute;
+  left: 50%;
+  top: 44%;
+  z-index: 4;
+  transform: translate(-50%, -50%) rotate(-9deg);
+  padding: 6px 18px;
+  background: #ffda56;
+  color: #b82520;
+  border: 3px solid var(--ink);
+  border-radius: var(--wobble-small);
+  box-shadow: 0 4px var(--ink);
+  font-size: clamp(24px, 3.6vw, 38px);
+  font-weight: 900;
+  letter-spacing: 0.04em;
+  pointer-events: none;
+  opacity: 0;
+}
+@media (prefers-reduced-motion: no-preference) {
+  .con-line { animation: con-say .2s cubic-bezier(.22, 1, .36, 1) }
+  .sold-stamp { animation: sold-pop 1.25s ease-out forwards }
+  @keyframes con-say { from { transform: scale(0.95) translateY(2px); opacity: 0.55 } }
+  @keyframes sold-pop {
+    0% { opacity: 0; transform: translate(-50%, -50%) scale(2.2) rotate(-18deg) }
+    16% { opacity: 1; transform: translate(-50%, -50%) scale(0.94) rotate(-8deg) }
+    26%, 72% { opacity: 1; transform: translate(-50%, -50%) scale(1) rotate(-9deg) }
+    100% { opacity: 0; transform: translate(-50%, -62%) scale(1.06) rotate(-6deg) }
+  }
+}
 .con-bubble::before,
 .con-bubble::after {
   content: '';
@@ -231,6 +261,19 @@ button.podium-flip:hover { background: #ffe478 }
   background: #f5dfb0;
   border: 2px solid var(--ink);
   color: var(--ink);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 5px;
+}
+.tab-count {
+  font-size: 0.8em;
+  font-weight: 850;
+  padding: 1px 5px;
+  background: #fff9e8;
+  border: 1.5px solid var(--ink);
+  border-radius: 6px;
+  font-variant-numeric: tabular-nums;
 }
 .shop-ledger .shop-tabs button[aria-selected='true'] {
   background: linear-gradient(180deg, #ffe26b, #ffbe3b);
@@ -258,6 +301,10 @@ button.podium-flip:hover { background: #ffe478 }
   gap: 8px;
   padding: 8px 9px;
   background: #fffdf7;
+  transition: transform .12s ease-out, background-color .14s;
+}
+@media (hover: hover) {
+  .shop-card.has-thumb:hover { transform: translateY(-1px); background: #fff9e6 }
 }
 .shop-card.has-thumb[data-selected='true'] {
   background: #fff2c4;
