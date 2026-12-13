@@ -1,6 +1,6 @@
 import * as THREE from 'three'
-import { mergeVertices } from 'three/addons/utils/BufferGeometryUtils.js'
-import { INK } from './normArt'
+import { mergeGeometries, mergeVertices } from 'three/addons/utils/BufferGeometryUtils.js'
+import { INK } from './normArt.ts'
 
 export type XYZ = [number, number, number]
 type Finish = THREE.Material | THREE.ColorRepresentation
@@ -37,7 +37,7 @@ export function keepShared<T extends THREE.BufferGeometry>(geometry: T): T {
 let sphereFull: THREE.SphereGeometry | undefined
 let sphereCompact: THREE.SphereGeometry | undefined
 function sphereGeometry(compact: boolean) {
-  if (compact) return (sphereCompact ??= keepShared(new THREE.SphereGeometry(1, 14, 10)))
+  if (compact) return (sphereCompact ??= keepShared(new THREE.SphereGeometry(1, 10, 7)))
   return (sphereFull ??= keepShared(new THREE.SphereGeometry(1, 24, 16)))
 }
 
@@ -50,7 +50,7 @@ export function oval(parent: THREE.Object3D, finish: Finish, size: XYZ, at: XYZ,
 /** Shape the fingers and folded thumb out of the same surface. The ink pass
  * then traces the whole fist once, even when seen from the wrist. */
 function fistGeometry(compact: boolean) {
-  const box = compact ? new THREE.BoxGeometry(2, 2, 2, 12, 10, 5) : new THREE.BoxGeometry(2, 2, 2, 20, 16, 6)
+  const box = compact ? new THREE.BoxGeometry(2, 2, 2, 7, 6, 3) : new THREE.BoxGeometry(2, 2, 2, 20, 16, 6)
   box.deleteAttribute('normal')
   box.deleteAttribute('uv')
   const hand = mergeVertices(box)
@@ -101,14 +101,14 @@ export function clenchedHand(parent: THREE.Group, skin: THREE.MeshLambertMateria
 
 export function stroke(parent: THREE.Object3D, finish: Finish, radius: number, ...points: XYZ[]) {
   const curve = new THREE.CatmullRomCurve3(points.map((p) => new THREE.Vector3(...p)))
-  return part(parent, new THREE.TubeGeometry(curve, points.length * 3, radius, 6, false), finish)
+  return part(parent, new THREE.TubeGeometry(curve, Math.max(4, points.length * 2), radius, 5, false), finish)
 }
 
 /** Horizontal cross sections, bottom to top. A fourth value bends the spine sideways.
  * An exponent below 1 flattens the front, giving painted features room on the cheeks. */
 type Section = [width: number, height: number, depth: number, offset?: number]
 export function sculpt(sections: Section[], exponent = 1, face = false, compact = false) {
-  const sides = compact ? (face ? 36 : 16) : (face ? 64 : 28)
+  const sides = compact ? (face ? 24 : 12) : (face ? 64 : 28)
   // The two halves of the face texture must meet at the back without
   // interpolating across the eyes or mouth. Give each half its own UV there.
   const columns = face ? sides + 1 : sides
@@ -171,7 +171,56 @@ export function relief(shape: THREE.Shape, depth: number, bevel: number, curve =
 
 export function patch(parent: THREE.Object3D, finish: Finish, at: XYZ, ...points: [number, number][]) {
   const shape = new THREE.Shape(points.map(([x, y]) => new THREE.Vector2(x, y)))
-  return part(parent, relief(shape, 2, 1), finish, at)
+  return part(parent, relief(shape, 2, 1, 0, true), finish, at)
+}
+
+/** Merge static sibling meshes sharing the same material and layers into one draw call. */
+export function batchStatic(parent: THREE.Object3D, exclude?: ReadonlySet<THREE.Object3D>) {
+  const buckets = new Map<string, THREE.Mesh[]>()
+  for (const child of parent.children) {
+    if (!(child instanceof THREE.Mesh) || child.children.length > 0 || !child.visible || exclude?.has(child)) continue
+    if (Array.isArray(child.material) || child.material.transparent) continue
+    child.updateMatrix()
+    if (child.matrix.determinant() <= 0) continue
+    const mat = child.material as THREE.MeshLambertMaterial | THREE.MeshBasicMaterial
+    const hasUv = !!(mat.map && child.geometry.attributes.uv)
+    const hasColor = !!child.geometry.attributes.color
+    const key = `${mat.id}:${child.layers.mask}:${hasUv ? 1 : 0}:${hasColor ? 1 : 0}:${child.userData.staticBackdrop ? 1 : 0}`
+    let list = buckets.get(key)
+    if (!list) buckets.set(key, (list = []))
+    list.push(child)
+  }
+  for (const meshes of buckets.values()) {
+    if (meshes.length < 2) continue
+    const mat = meshes[0].material as THREE.MeshLambertMaterial | THREE.MeshBasicMaterial
+    const keepUv = !!(mat.map && meshes[0].geometry.attributes.uv)
+    const anyIndexed = meshes.some(m => !!m.geometry.index)
+    const allIndexed = meshes.every(m => !!m.geometry.index)
+    const prepared: THREE.BufferGeometry[] = []
+    for (const m of meshes) {
+      let g = m.geometry.clone()
+      if (anyIndexed && !allIndexed && g.index) {
+        const nonIndexed = g.toNonIndexed()
+        g.dispose()
+        g = nonIndexed
+      }
+      if (!keepUv && g.attributes.uv) g.deleteAttribute('uv')
+      g.applyMatrix4(m.matrix)
+      prepared.push(g)
+    }
+    const merged = mergeGeometries(prepared, false)
+    for (const g of prepared) g.dispose()
+    if (!merged) continue
+    const combined = new THREE.Mesh(merged, mat)
+    combined.layers.mask = meshes[0].layers.mask
+    if (meshes[0].userData.staticBackdrop) combined.userData.staticBackdrop = true
+    if (meshes[0].userData.staticTint) combined.userData.staticTint = true
+    for (const m of meshes) {
+      parent.remove(m)
+      if (!sharedGeometries.has(m.geometry)) m.geometry.dispose()
+    }
+    parent.add(combined)
+  }
 }
 
 let shadowDisk: THREE.RingGeometry | undefined

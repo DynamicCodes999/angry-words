@@ -18,6 +18,8 @@ import { wordBonus } from '@/lib/events'
 import { Norm } from './Norm'
 import { levelsUpTo, scatterBoard, slam, tossNorm } from './rage'
 import { Results } from './Results'
+import * as sound from './sound'
+import { SoundButton } from './SoundButton'
 import { Welcome } from './Welcome'
 import { reportGuess } from './PlayAnalytics'
 
@@ -106,8 +108,14 @@ export function Game({ start, initialMenu }: { start: View; initialMenu?: boolea
 
   useEffect(() => {
     if (view.status !== 'playing') return
-    if (verdict === 'caught') tossNorm(screen.current)
-    if (verdict === 'missed') scatterBoard(screen.current, guesses)
+    if (verdict === 'caught') {
+      sound.caught()
+      tossNorm(screen.current)
+    }
+    if (verdict === 'missed') {
+      sound.missed()
+      scatterBoard(screen.current, guesses)
+    }
   }, [verdict, guesses, view.status])
 
   // Sleeping tabs can miss midnight. Keep completed results open for sharing.
@@ -147,6 +155,7 @@ export function Game({ start, initialMenu }: { start: View; initialMenu?: boolea
   // The fake timer.
   useEffect(() => {
     if (!playing || prank !== 'timer' || seconds === 0) return
+    sound.tick(seconds <= 3)
     const tick = setTimeout(() => {
       setSeconds(seconds - 1)
       if (seconds === 1) setLine(copy.TIMES_UP)
@@ -167,7 +176,12 @@ export function Game({ start, initialMenu }: { start: View; initialMenu?: boolea
     setSpotlight('')
     setDoubts(0)
     const word = editDraft(draft, key, invalid)
-    if (word === draft || key === 'delete') return setDraft(word)
+    if (word === draft) return
+    if (key === 'delete') {
+      sound.erase()
+      return setDraft(word)
+    }
+    sound.tap(word.length)
     if (word.length === 1) pullFirstLetterPrank()
     if (word.length === 5 && upcoming === 'yoink') return yoink(word)
     setDraft(word)
@@ -180,6 +194,7 @@ export function Game({ start, initialMenu }: { start: View; initialMenu?: boolea
 
   function callBluff(at: number) {
     if (!lastGuess?.hiddenLies || busy || scene || over) return
+    sound.tap(4)
     const row = guesses - 1
     setCalls(current => ({ ...current, [row]: current[row] === at ? undefined : at }))
   }
@@ -204,7 +219,10 @@ export function Game({ start, initialMenu }: { start: View; initialMenu?: boolea
         if (view.rows.some((row, i) => next.rows[i]?.word !== row.word)) setCalls({})
         return next
       }
-      if (move.type === 'guess') setInvalid((n) => n + 1)
+      if (move.type === 'guess') {
+        sound.nope()
+        setInvalid((n) => n + 1)
+      }
       complain({ says: result.error, means: "That didn't use up a guess." })
     } catch {
       complain(copy.NO_WIFI)
@@ -216,6 +234,7 @@ export function Game({ start, initialMenu }: { start: View; initialMenu?: boolea
 
   async function submit() {
     if (draft.length < 5) {
+      sound.nope()
       setInvalid((n) => n + 1)
       return complain(copy.TOO_SHORT)
     }
@@ -245,6 +264,7 @@ export function Game({ start, initialMenu }: { start: View; initialMenu?: boolea
     }
 
     act(beats[0].marks, rage)
+    sound.flip(beats[0].marks)
     setInvalid(0)
     setLine({ says: 'let me see that.' })
     setStamp('')
@@ -255,11 +275,17 @@ export function Game({ start, initialMenu }: { start: View; initialMenu?: boolea
     const reduced = matchMedia('(prefers-reduced-motion: reduce)').matches
     if (!reduced) await wait(TURN_OVER)
 
-    for (const beat of beats) {
+    for (let i = 0; i < beats.length; i++) {
+      const beat = beats[i]
       act(beat.marks, beat.rage, beat.effect)
       setLine(beat)
       setStamp(beat.stamp)
       slam(screen.current, beat.rage)
+      if (beats.length > 1) sound.bluff(i > 0)
+      if (i === beats.length - 1) {
+        if (next.status === 'won') sound.win()
+        else if (next.status === 'lost') sound.lose()
+      }
       await wait(beats.length > 1 || next.status !== 'playing' ? 1700 : reduced ? 600 : 1050)
     }
 
@@ -271,7 +297,9 @@ export function Game({ start, initialMenu }: { start: View; initialMenu?: boolea
     if (next.status !== 'playing') return
 
     // Point at the tiles that just got caught lying.
-    if (!next.rows.at(-2)?.lies.length) return
+    const revealed = next.rows.at(-2)
+    if (!revealed?.lies.length) return
+    if (!(sameRow && judgeCall(revealed, calls[guesses - 1]))) sound.lie()
     setSpotlight('lie')
     await wait(SPOTLIGHT)
     setSpotlight('')
@@ -284,6 +312,7 @@ export function Game({ start, initialMenu }: { start: View; initialMenu?: boolea
     complain(copy.FIRST_LETTER[upcoming])
     setPulled({ prank: upcoming, guess: guesses })
     if (upcoming === 'timer') setSeconds(10)
+    else sound.prank(upcoming)
   }
 
   async function yoink(word: string) {
@@ -292,6 +321,7 @@ export function Game({ start, initialMenu }: { start: View; initialMenu?: boolea
     setDraft(word)
     setSpotlight('typing')
     await wait(500)
+    sound.prank('yoink')
     setDraft(word.slice(0, 4))
     complain(copy.yoink(word[4]))
     setBusy(false)
@@ -302,8 +332,10 @@ export function Game({ start, initialMenu }: { start: View; initialMenu?: boolea
     setBusy(true)
     setLine(copy.AUTOCORRECTING)
     setSpotlight('typing')
+    sound.prank('autocorrect')
     await wait(800)
     for (let n = 1; n <= 5; n++) {
+      sound.tap(n)
       setDraft(copy.AUTOCORRECT.slice(0, n) + draft.slice(n))
       await wait(140)
     }
@@ -323,6 +355,7 @@ export function Game({ start, initialMenu }: { start: View; initialMenu?: boolea
   }
 
   function rageQuit() {
+    sound.rageQuit()
     setRageQuits(rageQuits + 1)
     complain(copy.rageQuit(rageQuits + 1))
     const force = Math.min(6, rageQuits + 2)
@@ -333,6 +366,7 @@ export function Game({ start, initialMenu }: { start: View; initialMenu?: boolea
   async function askForHint() {
     const next = await play({ type: 'hint' })
     if (!next) return
+    sound.tap(5)
     setInvalid(0)
     setView(next)
     setLine(copy.realHint(view.day))
@@ -363,6 +397,7 @@ export function Game({ start, initialMenu }: { start: View; initialMenu?: boolea
         <header>
           <div className="game-tools">
             <SettingsButton />
+            <SoundButton />
             <HowToPlay />
           </div>
           <GameTitle disabled={busy || !!scene} onMenu={() => setPlaying(false)} />
@@ -385,7 +420,7 @@ export function Game({ start, initialMenu }: { start: View; initialMenu?: boolea
                   onAsk={askForHint}
                   cost={wordBonus(view.day)}
                   trolled={trolled}
-                  onTroll={() => { setTrolled(true); setLine(copy.fakeHint(tricks.index)) }}
+                  onTroll={() => { sound.missed(); setTrolled(true); setLine(copy.fakeHint(tricks.index)) }}
                   disabled={busy || scene !== null}
                 />
                 <button type="button" className="rage-quit" onClick={rageQuit} disabled={busy || scene !== null}>
@@ -420,7 +455,7 @@ export function Game({ start, initialMenu }: { start: View; initialMenu?: boolea
             rageQuits={rageQuits}
             record={callRecord(view.rows, calls)}
             onAgain={playAgain}
-            onNoApology={() => setLine(copy.NO_APOLOGY)}
+            onNoApology={() => { sound.nope(); setLine(copy.NO_APOLOGY) }}
             busy={busy}
           />
         ) : (

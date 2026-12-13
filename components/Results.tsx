@@ -8,6 +8,7 @@ import type { View } from '@/lib/types'
 import { Leaderboard } from './Leaderboard'
 import { AnswerTiles, Mark } from './Menu'
 import { DailyReward } from './Rewards'
+import * as sound from './sound'
 
 const SQUARES = { hit: '🟩', near: '🟨', miss: '⬜', lie: '🟥' }
 
@@ -46,6 +47,7 @@ export function Results({ view, tally, rageQuits, record, onAgain, onNoApology, 
     try {
       if (navigator.share && matchMedia('(pointer: coarse)').matches) return await navigator.share({ text })
       await navigator.clipboard.writeText(text)
+      sound.tap(5)
       setCopied(true)
     } catch (error) {
       if (!(error instanceof DOMException && error.name === 'AbortError')) setManual(text)

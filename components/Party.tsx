@@ -18,6 +18,8 @@ import { Heckles } from './Heckles'
 import { HowToPlay } from './HowToPlay'
 import { editDraft, Keyboard, useGameKeys } from './Keyboard'
 import { levelsUpTo, slam } from './rage'
+import * as sound from './sound'
+import { SoundButton } from './SoundButton'
 import { Stage, type Stamp } from './Stage'
 
 const SEAT = 'hot-head-seat'
@@ -48,6 +50,7 @@ export function Party({ code }: { code: string | null }) {
   const [oops, setOops] = useState<RoomError | null>(null)
   const [busy, setBusy] = useState(false)
   const [reconnect, setReconnect] = useState(0)
+  const [reconnecting, setReconnecting] = useState(false)
 
   // A seat is kept per tab, so a reload keeps your place and two tabs can be two players.
   useEffect(() => {
@@ -71,7 +74,9 @@ export function Party({ code }: { code: string | null }) {
   useEffect(() => {
     if (!seat) return
     const room = new EventSource(`/api/party?code=${seat.code}&player=${encodeURIComponent(seat.id)}`)
+    room.onopen = () => setReconnecting(false)
     room.onmessage = (event) => {
+      setReconnecting(false)
       const next: PartyView = JSON.parse(event.data)
       // A copied tab can still have the seat handle after the original tab leaves.
       if (!next.players.some(p => p.id === seat.id && !p.left)) {
@@ -91,10 +96,12 @@ export function Party({ code }: { code: string | null }) {
     // The browser reconnects by itself after a dropped stream, but not after an error status like 429.
     let retry: ReturnType<typeof setTimeout> | undefined
     room.onerror = () => {
+      setReconnecting(true)
       if (room.readyState === EventSource.CLOSED) retry = setTimeout(() => setReconnect((n) => n + 1), 3000)
     }
     return () => {
       clearTimeout(retry)
+      setReconnecting(false)
       room.close()
     }
   }, [seat, reconnect])
@@ -238,6 +245,7 @@ export function Party({ code }: { code: string | null }) {
       onHeckle={onHeckle}
       onAgain={() => send({ type: 'again', ...signed })}
       onLeave={leave}
+      reconnecting={reconnecting}
     />
   )
 }
@@ -334,7 +342,10 @@ function Door({ player, clearError, code, oops, busy, send }: DoorProps) {
   const message = error && <p className="oops" id="room-error" role="alert">{error}</p>
   return (
     <main className={`game welcome party cover-menu${code ? '' : ' room-door'}`}>
-      <SettingsButton />
+      <div className="cover-tools">
+        <SoundButton />
+        <SettingsButton />
+      </div>
       <Cover party complaint={oops?.says} />
       <div className="choices">
         <GameTitle party onMenu={() => {
@@ -420,13 +431,13 @@ function Door({ player, clearError, code, oops, busy, send }: DoorProps) {
 type LobbyProps = Pick<TableProps, 'view' | 'me' | 'onCustomize' | 'onStart' | 'busy' | 'onSettings' | 'oops'>
 
 function LobbyControls({ onCustomize, view, me, busy, onStart, onSettings, oops }: LobbyProps) {
-  const [copied, setCopied] = useState(false)
+  const [copied, setCopied] = useState<'' | 'link' | 'code'>('')
   const [manual, setManual] = useState(false)
   const host = view.players.find((p) => p.id === view.host)
 
   useEffect(() => {
     if (!copied) return
-    const timer = setTimeout(() => setCopied(false), 2400)
+    const timer = setTimeout(() => setCopied(''), 2400)
     return () => clearTimeout(timer)
   }, [copied])
 
@@ -436,9 +447,21 @@ function LobbyControls({ onCustomize, view, me, busy, onStart, onSettings, oops 
     try {
       if (navigator.share) return await navigator.share({ title: 'Hot Head', text: 'Come play Hot Head with me', url })
       await navigator.clipboard.writeText(url)
-      setCopied(true)
+      sound.tap(5)
+      setCopied('link')
     } catch (error) {
       if (!(error instanceof DOMException && error.name === 'AbortError')) setManual(true)
+    }
+  }
+
+  async function copyCode() {
+    setManual(false)
+    try {
+      await navigator.clipboard.writeText(view.code)
+      sound.tap(5)
+      setCopied('code')
+    } catch {
+      setManual(true)
     }
   }
 
@@ -446,9 +469,11 @@ function LobbyControls({ onCustomize, view, me, busy, onStart, onSettings, oops 
     <div className="room-actions">
       <div className="ticket">
         <p>Room code</p>
-        <p className="code" aria-label={view.code}>{[...view.code].map((letter, i) => <span key={i}>{letter}</span>)}</p>
+        <button type="button" className="code-copy" onClick={copyCode} aria-label={`Copy room code ${view.code}`}>
+          <span className="code" aria-hidden="true">{[...view.code].map((letter, i) => <span key={i}>{letter}</span>)}</span>
+        </button>
         <button type="button" onClick={invite} aria-live="polite">
-          <Mark name={copied ? 'check' : 'share'} /> {copied ? 'Link copied!' : 'Send the link'}
+          <Mark name={copied ? 'check' : 'share'} /> {copied === 'code' ? 'Code copied!' : copied === 'link' ? 'Link copied!' : 'Send the link'}
         </button>
         {manual && <p role="status">Share the four letters above to invite your friends.</p>}
       </div>
@@ -490,10 +515,11 @@ type TableProps = {
   onHeckle: (line: number) => void
   onAgain: () => void
   onLeave: () => void
+  reconnecting: boolean
 }
 
 /** The game itself, from one player's seat. */
-function Table({ view, me, onStart, onSettings, onCustomize, oops, setOops, busy, typing, onType, onGuess, onHeckle, onAgain, onLeave }: TableProps) {
+function Table({ view, me, onStart, onSettings, onCustomize, oops, setOops, busy, typing, onType, onGuess, onHeckle, onAgain, onLeave, reconnecting }: TableProps) {
   const [menu, setMenu] = useState(false)
   const seconds = useCountdown(view.nextRound?.inMs, view.round)
   const [draft, setDraft] = useState('')
@@ -546,18 +572,36 @@ function Table({ view, me, onStart, onSettings, onCustomize, oops, setOops, busy
     // celebration or a fake-out to replay when the stage remounts.
     if (menu) return
     if (lobby && was.status !== 'lobby') setStamp(null)
-    if (view.ended && !(was.ended && was.round === view.round)) {
+    const endedNow = !!(view.ended && !(was.ended && was.round === view.round))
+    const bouncedNow = view.duck?.phase === 'bounced' && was.duck?.phase !== 'bounced'
+    const fakingNow = !!(view.faking && !was.faking)
+    const heckledNow = !!(view.heckle && view.heckle.at !== was.heckle?.at)
+    const passedNow = view.status === 'playing' && !view.ended &&
+      (was.status !== 'playing' || was.round !== view.round || was.holder !== view.holder || was.rows.length !== view.rows.length)
+
+    if (endedNow && view.ended) {
       const boom = view.ended.how === 'boom'
       setStamp({ text: boom ? 'BOOM' : 'GOT IT', happy: !boom, key: `${view.round}` })
-      if (boom) slam(screen.current, 6)
+      if (boom) {
+        sound.boom()
+        slam(screen.current, 6)
+      } else {
+        sound.win()
+      }
     }
-    if (view.duck?.phase === 'bounced' && was.duck?.phase !== 'bounced') {
+    if (bouncedNow && view.duck) {
+      sound.quackBounce()
       setStamp({ text: 'QUACK!', happy: view.duck.from === me, key: `duck${view.round}` })
       if (view.holder === me) slam(screen.current, 3)
-    } else if (view.faking && !was.faking) {
+    } else if (fakingNow) {
+      sound.boom()
       setStamp({ text: 'BOOM', happy: false, key: `fake${view.round}` })
       slam(screen.current, 4)
+    } else if (!endedNow && passedNow) {
+      if (view.holder === me) sound.yourTurn()
+      else if (view.rows.length > was.rows.length) sound.pass(!!view.rows.at(-1)?.angry)
     }
+    if (heckledNow && !endedNow && !bouncedNow && view.heckle) sound.throwItem(view.heckle.line)
   }, [view, lobby, me, menu, setOops])
 
   const pressRef = useRef<(key: string) => void>(() => {})
@@ -568,17 +612,23 @@ function Table({ view, me, onStart, onSettings, onCustomize, oops, setOops, busy
       setInvalid(0)
       const next = editDraft(draft, key, invalid)
       if (next !== draft) {
+        if (key === 'delete') sound.erase()
+        else sound.tap(next.length)
         setDraft(next)
         onType(next)
       }
       return
     }
     if (draft.length < 5) {
+      sound.nope()
       setInvalid((n) => n + 1)
       return setOops(TOO_SHORT)
     }
     if (await onGuess(draft)) setDraft('')
-    else setInvalid((n) => n + 1)
+    else {
+      sound.nope()
+      setInvalid((n) => n + 1)
+    }
   }
   const onKeyPress = useCallback((key: string) => pressRef.current(key), [])
   useGameKeys(onKeyPress)
@@ -586,7 +636,10 @@ function Table({ view, me, onStart, onSettings, onCustomize, oops, setOops, busy
   // Opening the title screen must never surrender a seat or pause the room clock.
   if (menu) return (
     <main className="game welcome party cover-menu">
-      <SettingsButton />
+      <div className="cover-tools">
+        <SoundButton />
+        <SettingsButton />
+      </div>
       <Cover party />
       <div className="choices">
         <GameTitle party />
@@ -619,6 +672,7 @@ function Table({ view, me, onStart, onSettings, onCustomize, oops, setOops, busy
         <GameTitle party onMenu={() => { setStamp(null); setMenu(true) }} />
         <div className="room-tools">
           <span>{lobby ? view.players.length + ' of ' + view.settings.seats : 'Round ' + view.round}</span>
+          <SoundButton />
           <SettingsButton />
         </div>
       </header>
@@ -631,7 +685,7 @@ function Table({ view, me, onStart, onSettings, onCustomize, oops, setOops, busy
           </strong>
           {view.ended || view.status === 'over' ? <span className="survivors">{alive} left</span> : (
             <>
-              <TurnClock view={view} />
+              <TurnClock view={view} mine={mine} />
               <div className="temper" role="meter" aria-label="Norm’s temper" aria-valuemin={0} aria-valuemax={6} aria-valuenow={view.rage}>
                 <span>Heat</span>
                 {[0, 1, 2, 3, 4, 5].map((n) => <i key={n} data-lit={view.rage > n || undefined} />)}
@@ -640,6 +694,7 @@ function Table({ view, me, onStart, onSettings, onCustomize, oops, setOops, busy
           )}
         </div>}
         <div className="sightline">
+          {reconnecting && <p className="reconnecting" role="status">Reconnecting…</p>}
           {view.status === 'playing' && view.settings.heartCap > 1 && self && !out &&
             <div className="my-hearts" role="status">
               <strong><span aria-hidden="true">♥</span> {self.lives}<span className="sr-only">{self.lives === 1 ? ' life' : ' lives'}</span></strong>
@@ -691,8 +746,11 @@ function Table({ view, me, onStart, onSettings, onCustomize, oops, setOops, busy
   )
 }
 
-function TurnClock({ view }: { view: PartyView }) {
+function TurnClock({ view, mine }: { view: PartyView; mine: boolean }) {
   const left = useCountdown(view.turnMs ?? undefined, view.round + '/' + view.holder + '/' + view.rows.length)
+  useEffect(() => {
+    if (mine && left > 0 && left <= 5) sound.tick(left <= 3)
+  }, [mine, left])
   return <span className="turn-clock" role="timer" data-low={left <= 5 || undefined}>{left}s</span>
 }
 

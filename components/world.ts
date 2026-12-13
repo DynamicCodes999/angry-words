@@ -103,7 +103,7 @@ export function createWorld(box: HTMLElement, ready: () => void, fail: () => voi
   box.append(renderer.canvas, labels.domElement)
   let cue: Cue = { rage: 0 }
   let tilt = 0, width = 0, height = 0
-  let last = 0, frame = 0, changed = 0, frameDelay = 0
+  let last = 0, frame = 0, changed = 0, frameDelay = 0, avgSpent = 0, yieldUntil = 0
   let visible = true, dirty = true, loaded = false, disposed = false, shown = false
   let resizing = false
   let lastVoiceX = '', lastVoiceY = '', lastVoiceOpacity = ''
@@ -112,6 +112,18 @@ export function createWorld(box: HTMLElement, ready: () => void, fail: () => voi
   const rebound = new THREE.Vector3()
   let takeoff = -9, jump = 0, shakeUntil = 0
   const now = () => performance.now() / 1000
+  const yieldInput = !solo && (compact || renderer.software)
+  const onInput = (event: Event) => {
+    if (event.type === 'pointerdown') {
+      const target = event.target instanceof Element ? event.target : null
+      if (!target?.closest('.keyboard, .heckles')) return
+    }
+    yieldUntil = now() + (renderer.software ? 0.32 : 0.14)
+  }
+  if (yieldInput) {
+    document.addEventListener('pointerdown', onInput, { passive: true })
+    document.addEventListener('keydown', onInput, { passive: true })
+  }
 
   function invalidate() {
     dirty = true
@@ -336,11 +348,16 @@ export function createWorld(box: HTMLElement, ready: () => void, fail: () => voi
     const t = now()
     const still = reduce.matches || (compact && thumbnail)
     const idle = t - takeoff > 1 && (solo || cue.view?.status === 'lobby')
+    const active = resizing || t - takeoff < 1.1 || t - changed < 1.1 || shakeUntil > t || sparksShown || !!effects?.active(t)
     // Leave time for input on software-rendered devices. Park idle previews
     // after the turn has settled, until a new look or camera position arrives.
-    const parked = renderer.software && idle && t - changed > 1
+    const parked = renderer.software && idle && t - changed > 1.2
     if (!still && !parked) frame = requestAnimationFrame(draw)
-    const fps = renderer.software ? (solo ? 18 : 10) : idle ? 18 : compact ? 30 : 45
+    // Let thumb taps and typing win the main thread before non-urgent idle repaints.
+    if (!active && !dirty && t < yieldUntil && frame) return
+    const fps = renderer.software
+      ? (solo ? 15 : active ? 9 : 3)
+      : compact ? (idle ? 12 : active ? 24 : 10) : idle ? 18 : active ? 45 : 24
     if (!resizing && (!dirty || renderer.software) && last && t - last < Math.max(1 / fps, frameDelay) && frame) return
     if (resizing) {
       renderer.resize(width, height)
@@ -409,8 +426,9 @@ export function createWorld(box: HTMLElement, ready: () => void, fail: () => voi
     renderer.render(scene, camera)
     // Leave the main thread free for the keyboard between expensive frames.
     const spent = now() - t
-    if (renderer.software) frameDelay = Math.min(.3, 2.5 * spent)
-    else if (compact) frameDelay = spent > 0.016 ? Math.min(0.065, spent * 1.8) : 0
+    avgSpent = avgSpent ? avgSpent * 0.75 + spent * 0.25 : spent
+    if (renderer.software) frameDelay = Math.min(0.45, Math.max(spent * 2.5, avgSpent * 2.2))
+    else if (compact) frameDelay = avgSpent > 0.014 ? Math.min(0.14, avgSpent * 2.4) : 0
     // Project the animated head after Three updates the matrices. Don't read
     // DOM layout during a frame. The observer handles text and size changes.
     if (norm && quip && voice) {
@@ -459,6 +477,10 @@ export function createWorld(box: HTMLElement, ready: () => void, fail: () => voi
       resize.disconnect()
       visibility.disconnect()
       document.removeEventListener('visibilitychange', onVisibility)
+      if (yieldInput) {
+        document.removeEventListener('pointerdown', onInput)
+        document.removeEventListener('keydown', onInput)
+      }
       reduce.removeEventListener('change', invalidate)
       roof?.dispose()
       norm?.dispose()

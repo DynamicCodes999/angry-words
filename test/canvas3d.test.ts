@@ -2,6 +2,7 @@ import assert from 'node:assert/strict'
 import { test, type TestContext } from 'node:test'
 import * as THREE from 'three'
 import { canvas3d } from '../components/canvas3d.ts'
+import { batchStatic, paint, part } from '../components/sculpt.ts'
 
 // Only stand in for the browser's pixel storage. Three projects real meshes.
 function surface(t: TestContext) {
@@ -93,4 +94,46 @@ test('software rasterizer blends translucent meshes over opaque ones accurately'
   assert.equal(g, 0)
   assert.ok(b >= 120 && b <= 135, `expected blended blue around 128, got ${b}`)
   assert.equal(a, 255)
+})
+
+test('software rasterizer caches static backdrop and invalidates on tint or camera changes', t => {
+  const output = surface(t)
+  const scene = new THREE.Scene()
+  const camera = new THREE.PerspectiveCamera(90, 1, 0.1, 20)
+  camera.position.z = 3
+  const mat = new THREE.MeshBasicMaterial({ color: '#0000ff' })
+  const deck = new THREE.Mesh(new THREE.PlaneGeometry(4, 4), mat)
+  deck.userData.staticBackdrop = true
+  deck.userData.staticTint = true
+  const actor = new THREE.Mesh(new THREE.PlaneGeometry(1, 1), new THREE.MeshBasicMaterial({ color: '#ff0000' }))
+  actor.position.set(0, 0, 1)
+  scene.add(deck, actor)
+  output.resize(16, 16)
+  output.render(scene, camera)
+  assert.deepEqual(output.pixel(8, 8), [255, 0, 0, 255])
+  assert.deepEqual(output.pixel(11, 8), [0, 0, 255, 255])
+  // Move actor out of center; cached static backdrop must still fill center.
+  actor.position.set(0, 0, -5)
+  output.render(scene, camera)
+  assert.deepEqual(output.pixel(8, 8), [0, 0, 255, 255])
+  // Tint change must invalidate the static cache.
+  mat.color.set('#00ff00')
+  output.render(scene, camera)
+  assert.deepEqual(output.pixel(8, 8), [0, 255, 0, 255])
+})
+
+test('batchStatic merges matching static sibling meshes and keeps mirrored meshes intact', () => {
+  const root = new THREE.Group()
+  const mat = paint('#ff8800')
+  const g = new THREE.BoxGeometry(2, 2, 2)
+  part(root, g, mat, [-5, 0, 0])
+  part(root, g, mat, [5, 0, 0])
+  const mirrored = part(root, g, mat, [0, 5, 0])
+  mirrored.scale.x = -1
+  batchStatic(root)
+  assert.equal(root.children.length, 2)
+  assert.ok(root.children.includes(mirrored))
+  const merged = root.children.find(c => c !== mirrored) as THREE.Mesh
+  assert.equal(merged.material, mat)
+  assert.equal(merged.layers.mask, mirrored.layers.mask)
 })

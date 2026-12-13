@@ -1,6 +1,6 @@
 import * as THREE from 'three'
 import { INK } from './normArt'
-import { group, part, type XYZ } from './sculpt'
+import { batchStatic, group, part, type XYZ } from './sculpt'
 
 /** Your seat is always at the camera. The order along the other three sides
  * is the same order the server uses to pass Norm. */
@@ -153,7 +153,9 @@ export function rooftop(scene: THREE.Scene, compact = false) {
   scene.background = sky
   const deck = new THREE.MeshBasicMaterial({ map: deckPaint(scale) })
   const platform = group(scene, [0, 0, -16])
-  part(platform, new THREE.PlaneGeometry(880, 1056), deck, [0, 0, 0], [-Math.PI/2, 0, 0])
+  const floor = part(platform, new THREE.PlaneGeometry(880, 1056), deck, [0, 0, 0], [-Math.PI/2, 0, 0])
+  floor.userData.staticBackdrop = true
+  floor.userData.staticTint = true
   const unitBox = new THREE.BoxGeometry(1, 1, 1)
   const basics = new Map<string, THREE.MeshBasicMaterial>()
   const basic = (color: string) => {
@@ -164,6 +166,7 @@ export function rooftop(scene: THREE.Scene, compact = false) {
   const box = (size: XYZ, color: string, pos: XYZ) => {
     const mesh = part(platform, unitBox, basic(color), pos)
     mesh.scale.set(...size)
+    mesh.userData.staticBackdrop = true
     return mesh
   }
   box([890, 38, 1066], '#532c31', [0, -20, 0])
@@ -175,6 +178,7 @@ export function rooftop(scene: THREE.Scene, compact = false) {
   bandMats[0].userData.outline = bandMats[1].userData.outline = true
   const rimMat = new THREE.MeshLambertMaterial({ color: chimneyRim })
   rimMat.userData.outline = true
+  const chimneys = group(scene)
   for (const side of [-1, 1]) {
     // Steel lip with an orange running light, and railings at the back.
     box([20, 23, 1066], INK, [side * 444, 5, 0])
@@ -189,19 +193,26 @@ export function rooftop(scene: THREE.Scene, compact = false) {
       const x = side * (574 + j * 130), z = -656 - j * 82
       const h = (j === 0 ? 172 : 92) + side * 16
       for (let band = 0; band < 5; band++) {
-        part(scene, bandGeom, bandMats[band % 2], [x, h - band * 58, z])
+        part(chimneys, bandGeom, bandMats[band % 2], [x, h - band * 58, z]).userData.staticBackdrop = true
       }
-      part(scene, baseGeom, rimMat, [x, h - 580, z])
-      part(scene, rimGeom, rimMat, [x, h + 33, z])
+      part(chimneys, baseGeom, rimMat, [x, h - 580, z]).userData.staticBackdrop = true
+      part(chimneys, rimGeom, rimMat, [x, h + 33, z]).userData.staticBackdrop = true
     }
   }
   for (const x of [-432, -215, 0, 215, 432]) box([13, 62, 14], INK, [x, 26, -521])
   box([880, 9, 11], INK, [0, 46, -521])
   box([880, 6, 10], '#fff0ac', [0, 51, -521])
+  batchStatic(platform)
+  batchStatic(chimneys)
+  unitBox.dispose()
+  bandGeom.dispose()
+  baseGeom.dispose()
+  rimGeom.dispose()
 
   // Pale steam from the nearest pair of stacks, drifting above the outer seats.
   const steamGeom = new THREE.SphereGeometry(1, compact ? 7 : 10, compact ? 6 : 8)
-  const steam = Array.from({ length: 8 }, (_, i) => {
+  const steamCount = compact ? 4 : 8
+  const steam = Array.from({ length: steamCount }, (_, i) => {
     const puff = part(scene, steamGeom, new THREE.MeshBasicMaterial({
       color: '#fff7dc', transparent: true, depthWrite: false,
     }))
@@ -210,19 +221,22 @@ export function rooftop(scene: THREE.Scene, compact = false) {
   // Embers lift on the updraft at the two edges as the fuse burns down.
   const emberGeom = new THREE.OctahedronGeometry(1)
   const emberHot = basic('#ff5219'), emberGold = basic('#ffdc54')
-  const embers = Array.from({ length: 20 }, (_, i) =>
+  const emberCount = compact ? 10 : 20
+  const embers = Array.from({ length: emberCount }, (_, i) =>
     part(scene, emberGeom, i % 3 ? emberGold : emberHot))
   function animate(t: number, heat: number) {
     deck.color.setRGB(1, 1 - heat * 0.085, 1 - heat * 0.109)
     for (const [i, { puff, side }] of steam.entries()) {
-      const p = (t * 0.29 + i * 0.125) % 1
+      const p = (t * 0.29 + i / steamCount) % 1
       puff.position.set(side * (574 - 65 * p * p) + Math.sin(p * 7) * 18, 210 + side * 16 + p * 127, -656)
       puff.scale.setScalar(16 + 34 * p)
       puff.material.opacity = 0.83 * (1 - p)
     }
+    const limit = compact ? heat * 2 : heat * 4
     for (const [i, bit] of embers.entries()) {
       const p = (t * (0.37 + i * 0.014) + i * 0.319) % 1
-      bit.visible = i < heat * 4
+      bit.visible = i < limit
+      if (!bit.visible) continue
       bit.position.set((i % 2 ? 1 : -1) * (424 + Math.sin(i * 18 + p * 6) * 48), p * 340, -510 + (i * 187) % 660)
       const width = 6 * Math.sin(p * Math.PI)
       bit.scale.set(width, width * 2, width)

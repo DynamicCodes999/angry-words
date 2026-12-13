@@ -1,7 +1,8 @@
 import * as THREE from 'three'
+import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js'
 import { SHIRTS, STYLES, TONES, type Outfit } from '@/lib/outfit'
 import { INK } from './normArt'
-import { clenchedHand, group, keepShared, oval, paint, part, patch, sculpt, shadow, stroke, type XYZ } from './sculpt'
+import { batchStatic, clenchedHand, group, keepShared, oval, paint, part, patch, sculpt, shadow, stroke, type XYZ } from './sculpt'
 import { dressReward } from './gearModel'
 
 type Style = typeof STYLES[number]['id']
@@ -14,10 +15,23 @@ type BodyGeoms = {
   torso: THREE.BufferGeometry
   head: THREE.BufferGeometry
   stripe: THREE.BufferGeometry
-  ringX: THREE.BufferGeometry
-  ringZ: THREE.BufferGeometry
+  ring: THREE.BufferGeometry
 }
 const bodyGeoms: { full?: BodyGeoms; compact?: BodyGeoms } = {}
+function buildRingGeometry() {
+  const parts: THREE.BufferGeometry[] = []
+  for (const x of [-1, 1]) for (const z of [-1, 1]) {
+    const gx = new THREE.BoxGeometry(30, 3, 7)
+    gx.translate(x * 36, 2, z * 37)
+    parts.push(gx)
+    const gz = new THREE.BoxGeometry(7, 3, 24)
+    gz.translate(x * 48, 2, z * 28)
+    parts.push(gz)
+  }
+  const merged = mergeGeometries(parts, false)!
+  for (const g of parts) g.dispose()
+  return keepShared(merged)
+}
 function playerGeometries(compact: boolean): BodyGeoms {
   const key = compact ? 'compact' : 'full'
   if (bodyGeoms[key]) return bodyGeoms[key]!
@@ -31,9 +45,8 @@ function playerGeometries(compact: boolean): BodyGeoms {
     cuff: keepShared(sculpt([[8, -18, 9], [10.7, -17, 11], [10.7, -13, 11.3], [10, -12, 10]], 1, false, compact)),
     torso: keepShared(sculpt([[0, 20, 0], [26, 24, 20], [26, 46, 21], [22, 59, 18], [0, 65, 0]], 1, false, compact)),
     head: keepShared(sculpt([[0, -40, 0], [27, -35, 28], [41, -20, 37], [42, 9, 37], [35, 31, 32], [0, 42, 0]], 0.76, true, compact)),
-    stripe: keepShared(new THREE.CylinderGeometry(29.1, 29, 3, compact ? 18 : 32, 1, true)),
-    ringX: keepShared(new THREE.BoxGeometry(30, 3, 7)),
-    ringZ: keepShared(new THREE.BoxGeometry(7, 3, 24)),
+    stripe: keepShared(new THREE.CylinderGeometry(29.1, 29, 3, compact ? 14 : 32, 1, true)),
+    ring: buildRingGeometry(),
   })
 }
 
@@ -349,6 +362,7 @@ export function buildPlayer(scene: THREE.Scene, index: number, outfit: Outfit, c
     oval(shoe, trim, [4, 1.2, 1], [0, 2, -17.4], undefined, compact)
     oval(shoe, fabric, [10.8, 3.7, 10.5], [0, 5.1, 7], [0.43, 0, 0], compact)
     for (const z of [8, 12]) oval(shoe, trim, [6.5, 1.2, 1.25], [0, 13.4 - z * 0.58, z], undefined, compact)
+    batchStatic(shoe)
     const arm = group(person, [side * 24, 54, 0])
     part(arm, sleeve, fabric)
     if (outfit.reward !== 1) part(arm, cuff, trim)
@@ -382,6 +396,7 @@ export function buildPlayer(scene: THREE.Scene, index: number, outfit: Outfit, c
     patch(emblem, paint(INK, false), [0, 0, 0], [-1, 15], [-12, -2], [-3, -2], [-7, -15], [12, 3], [3, 3], [8, 15])
     patch(emblem, trim, [0, 0, 4], [0, 12], [-8, 0], [0, 0], [-3, -10], [8, 1], [0, 1], [5, 12])
   }
+  batchStatic(person)
 
   const head = group(person, [0, 99, 0])
   const face = portrait(colors.skin, colors.style, compact)
@@ -394,6 +409,7 @@ export function buildPlayer(scene: THREE.Scene, index: number, outfit: Outfit, c
     oval(head, ear, [4, 6.5, 3.8], [s * 44, -5, 6], undefined, compact)
   }
   hairstyle(head, colors.style, hair, fabric, compact)
+  batchStatic(head)
 
   // Only the winner needs the crown geometry. Reuse it on rematches.
   let crown: THREE.Group | undefined
@@ -401,10 +417,7 @@ export function buildPlayer(scene: THREE.Scene, index: number, outfit: Outfit, c
   // Corner marks keep the active seat visible during a jump.
   const ring = group(root)
   const marker = new THREE.MeshBasicMaterial({ color: '#ff3017' })
-  for (const x of [-1, 1]) for (const z of [-1, 1]) {
-    part(ring, geoms.ringX, marker, [x * 36, 2, z * 37])
-    part(ring, geoms.ringZ, marker, [x * 48, 2, z * 28])
-  }
+  part(ring, geoms.ring, marker)
   let threw = -10, caught = -10, knocked = -10
   let state = ''
   function pose(next: 'out' | 'panic' | 'mad' | 'calm' | 'won', t: number) {

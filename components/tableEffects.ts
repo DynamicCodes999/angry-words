@@ -136,5 +136,10 @@ export function tableEffects(scene: THREE.Scene, compact = false) {
       piece.scale.set(r, r * (confetti ? 1.85 : 0.68), confetti ? 1 : r)
     }
   }
-  return { toss, celebrate: (at: THREE.Vector3, t: number) => scatter(at, t, true), animate }
+  return {
+    toss,
+    celebrate: (at: THREE.Vector3, t: number) => scatter(at, t, true),
+    animate,
+    active: (t: number) => props.visible || debrisShown || t - hit < 0.44,
+  }
 }

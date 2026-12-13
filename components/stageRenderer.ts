@@ -2,13 +2,20 @@ import * as THREE from 'three'
 import { INK } from './normArt'
 import { canvas3d } from './canvas3d'
 
-/** Prefer the phone's GPU, but don't require a multisampled framebuffer. */
+/** Prefer the phone's hardware GPU; skip software WebGL (SwiftShader) and MSAA on phones. */
 function webgl(compact: boolean, alpha: boolean) {
   for (const antialias of compact ? [false] : [true, false]) {
     const canvas = document.createElement('canvas')
     let context: WebGL2RenderingContext | null = null
     try {
-      context = canvas.getContext('webgl2', { alpha, antialias, stencil: false })
+      context = canvas.getContext('webgl2', {
+        alpha,
+        antialias,
+        stencil: false,
+        preserveDrawingBuffer: false,
+        failIfMajorPerformanceCaveat: true,
+        powerPreference: compact ? 'low-power' : 'default',
+      })
       if (!context) continue
       return new THREE.WebGLRenderer({ canvas, context, alpha, antialias })
     } catch {
@@ -57,8 +64,10 @@ export function stageRenderer(compact: boolean, solo: boolean, software: boolean
   function resize(width: number, height: number) {
     // Set both dimensions together to avoid allocating an intermediate
     // full-size back buffer on every orientation change.
-    const budget = cpu ? (solo ? 150_000 : 400_000) : compact ? 600_000 : 2_600_000
-    const cap = cpu && !solo ? 1.2 : compact && !solo ? 1.3 : 2
+    const budget = cpu
+      ? (solo ? 120_000 : compact ? 115_000 : 260_000)
+      : compact ? (solo ? 260_000 : 380_000) : 2_600_000
+    const cap = cpu && !solo ? (compact ? 0.72 : 1) : compact && !solo ? 1 : 2
     // Tiny un-antialiased previews need enough samples for the eyes and glasses.
     const density = solo && (cpu || compact) ? 2 : devicePixelRatio
     const ratio = Math.min(density, cap, Math.sqrt(budget / (width * height)))

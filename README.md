@@ -8,7 +8,7 @@ See the [Vercel and AdSense launch guide](LAUNCH.md) for setup, placement testin
 
 ## Privacy
 
-Open the **Settings** gear in either game to change what this browser saves. Only the current puzzle and room seat use essential game storage by default. Local stats and Hot Head profiles are opt-in. Signing in separately saves Daily results to your account. The [privacy page](app/privacy/page.tsx) explains how the game uses cookies, room data and the leaderboard. For the public contact fields and optional ad controls see [launch setup](LAUNCH.md#3-set-up-privacy).
+Open the **Settings** gear in either game to change what this browser saves. Only the current puzzle and room seat use essential game storage by default. Local stats and Hot Head profiles are opt-in. Signing in separately saves Daily results to your account. Use the speaker toggle in the header or menu to mute the built-in Web Audio cartoon sound effects (kept per tab in session storage). The [privacy page](app/privacy/page.tsx) explains how the game uses cookies, room data and the leaderboard. For the public contact fields and optional ad controls see [launch setup](LAUNCH.md#3-set-up-privacy).
 
 ## Accounts, friends and game stats
 

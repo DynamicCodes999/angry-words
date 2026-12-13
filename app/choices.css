@@ -31,7 +31,7 @@
   border: 2px solid;
   border-radius: var(--wobble-small);
 }
-button.settings-button {
+button.settings-button, button.sound-button {
   display: inline-grid;
   place-items: center;
   flex: none;
@@ -43,11 +43,13 @@ button.settings-button {
   border: 2.5px solid;
   border-radius: 15px 11px 13px 10px / 10px 14px 10px 16px;
 }
-button.settings-button:hover:not(:disabled) { background: #fff1b2 }
+button.settings-button:hover:not(:disabled), button.sound-button:hover:not(:disabled) { background: #fff1b2 }
+button.sound-button[aria-pressed="true"] { background: #f2e8d4 }
 .settings-button svg { width: 28px; height: 28px }
+.sound-button svg { width: 24px; height: 24px }
 /* Keep the full touch target even when a compact header shrinks the drawing. */
-header .settings-button { position: relative }
-header .settings-button::after {
+header :is(.settings-button, .sound-button) { position: relative }
+header :is(.settings-button, .sound-button)::after {
   content: '';
   position: absolute;
   top: 50%;

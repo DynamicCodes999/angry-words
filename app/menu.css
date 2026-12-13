@@ -535,14 +535,29 @@ dialog button.close {
   .title-link:hover:not(:disabled) { transform: rotate(2deg) scale(1.03) }
 }
 .page:has(.cover-menu) { position: relative }
+.cover-tools,
 .cover-menu > .settings-button {
   position: absolute;
   z-index: 2;
   top: max(14px, env(safe-area-inset-top));
   right: max(16px, 2.4vw, env(safe-area-inset-right));
 }
-.game-tools { align-items: center; gap: 3px; margin-left: 0 }
-.game-tools .settings-button { width: 38px; height: 38px }
+.cover-tools {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.game-tools { align-items: center; gap: 4px; margin-left: 0 }
+.game-tools :is(.settings-button, .sound-button) { width: 36px; height: 36px }
+.game-tools .settings-button svg { width: 24px; height: 24px }
+.game-tools .sound-button svg { width: 22px; height: 22px }
+@media (max-width: 440px) {
+  .game-tools { gap: 3px }
+  .game-tools :is(.settings-button, .sound-button) { width: 32px; height: 32px }
+  .game-tools :is(.settings-button, .sound-button) svg { width: 20px; height: 20px }
+  .game-tools button.link { min-width: 28px }
+  .game:not(.party) header .game-title { font-size: clamp(20px, 5.7vw, 32px) }
+}
 a.daily-return, .menu-links a.daily-return {
   display: inline-flex;
   justify-content: center;

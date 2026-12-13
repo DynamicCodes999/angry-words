@@ -1,7 +1,7 @@
 import * as THREE from 'three'
 import type { Look } from '@/lib/types'
 import { expression, HAIR, hairPath, INK, mustachePath, SKIN } from './normArt'
-import { clenchedHand, group, keepShared, oval, paint, part, patch, relief, sculpt, shadow, stroke } from './sculpt'
+import { batchStatic, clenchedHand, group, keepShared, oval, paint, part, patch, relief, sculpt, shadow, stroke } from './sculpt'
 
 const shirt = '#fffdf6'
 const slacks = '#394353'
@@ -64,6 +64,7 @@ function outfit(body: THREE.Group, compact: boolean) {
     part(foot, shoeGeom, shoe, [0, 0, 3])
     stroke(foot, stitch, 1.1, [-10, 15, 24], [-5, 15, 27], [2, 15, 28])
     stroke(foot, stitch, 0.9, [-6, 20, 13], [0, 20.5, 15], [6, 20, 13])
+    batchStatic(foot)
     legs.push({ leg, foot, side })
 
     const collar = patch(body, white, [0, 105, 39], [0, 1], [side * 21, 12], [side * 29, 5], [side * 15, -10])
@@ -79,6 +80,7 @@ function outfit(body: THREE.Group, compact: boolean) {
     stroke(cuff, fold, 1.1, [10, 3, -15], [16, 3, -6], [17, 3, 0], [16, 3, 6])
     oval(cuff, seam, [1.4, 2.6, 2.6], [16.6, -0.6, 3], undefined, compact)
     oval(cuff, white, [1, 1.8, 1.8], [17.3, -0.6, 3], undefined, compact)
+    batchStatic(cuff)
     const elbow = group(shoulder, [22, -24, 0])
     oval(elbow, skin, [12, 12, 13], [0, 0, 0], undefined, compact)
     part(elbow, forearmGeom, skin, [0, 0, 0], [Math.PI / 2, 0, 0])
@@ -95,7 +97,9 @@ function outfit(body: THREE.Group, compact: boolean) {
   patch(necktie, green, [0, -16, 0], [-5, 15], [-10, -10], [0, -18], [10, -10], [5, 15])
   patch(necktie, stripe, [0, -16, 2], [-7, -4], [5.7, 4], [5, 6], [-6.6, -1.6])
   patch(necktie, stripe, [0, -16, 2], [-8, -10], [7, -0.6], [6.4, 0.2], [-7.9, -9])
+  batchStatic(necktie)
   patch(body, green, [0, 101, 45], [-9, 6], [-6, -5], [6, -5], [9, 6])
+  batchStatic(body)
   return { arms, legs, necktie }
 }
 
@@ -121,6 +125,7 @@ function fireAndSteam(head: THREE.Group, compact: boolean) {
     oval(puff, cloud, [12, 11, 10], [side * 27, 25, 0], undefined, compact)
     oval(puff, cloud, [15, 14, 13], [side * 23, 37, 0], undefined, compact)
     oval(puff, cloud, [11, 11, 11], [side * 10, 31, 0], undefined, compact)
+    batchStatic(puff)
     return { side, puff }
   })
   return { fire, flames, steam }
@@ -190,6 +195,7 @@ export function buildNorm(parent: THREE.Scene, compact = false) {
       stroke(lip, strand, 1.3, [s * 10, -24, 9.5], [s * 20, -25, 7], [s * 31, -30, 2.5])
       stroke(lip, strand, 1, [s * 9, -29, 9.5], [s * 18, -31, 7.5], [s * 22, -34, 6])
     }
+    batchStatic(lip)
     return lip
   })
 
@@ -211,6 +217,7 @@ export function buildNorm(parent: THREE.Scene, compact = false) {
     ridge.rotation.z = -Math.PI / 2
     part(ridge, arch, hair)
     for (const y of [10, 20, 30]) stroke(ridge, strand, 1.2, [-2, y - 3, 7], [4, y + 2, 7])
+    batchStatic(ridge)
     brows.push({ side, brow })
     stroke(strays, hair, 2.4, [side * 14, 75, 0], [side * 23, 86, 1], [side * 34, 86, 2])
   }
@@ -221,6 +228,9 @@ export function buildNorm(parent: THREE.Scene, compact = false) {
   }
   const snout = part(head, sculpt([[0, -24, 0], [14, -22, 13], [19, -14, 17], [16, -2, 14], [9, 8, 8], [0, 10, 0]], 1, false, compact), nose, [0, 0, 60])
   oval(snout, shine, [4.8, 3, 2], [-6, -8, 15], undefined, compact)
+  batchStatic(strays)
+  batchStatic(comb)
+  batchStatic(head, new Set([cheeks]))
   const { fire, flames, steam } = fireAndSteam(head, compact)
 
   let mood = 0, jaw = 0, raise = 0

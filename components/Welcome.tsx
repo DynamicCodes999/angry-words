@@ -7,6 +7,7 @@ import { HowToPlay } from './HowToPlay'
 import { AdInvitation, SettingsButton } from './Privacy'
 import { Cover, GameTitle, Mark } from './Menu'
 import { RemoveAds } from './RemoveAds'
+import { SoundButton } from './SoundButton'
 
 type Props = { resume: string | null; day: string; tally: Tally | null; onPlay: () => void }
 
@@ -20,7 +21,10 @@ export function Welcome({ day, tally, onPlay, resume }: Props) {
       : 'Six tries. Only angry words count. Watch out for Norm’s fake colors.'
   return (
     <main className="game welcome cover-menu daily-menu">
-      <SettingsButton />
+      <div className="cover-tools">
+        <SoundButton />
+        <SettingsButton />
+      </div>
       <Cover />
       <div className="choices">
         <GameTitle />
