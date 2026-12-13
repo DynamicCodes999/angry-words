@@ -24,7 +24,7 @@ import { ShopButton, useShop, useShopPersistence } from './Shop'
 import * as sound from './sound'
 import { SoundButton } from './SoundButton'
 import { Stage, type Stamp } from './Stage'
-import { TURNSTILE_ENABLED, TurnstileCheck } from './TurnstileCheck'
+import { TURNSTILE_ENABLED, TurnstileModal } from './TurnstileCheck'
 
 const SEAT = 'hot-head-seat'
 const NAME = 'hot-head-name'
@@ -53,6 +53,7 @@ export function Party({ code }: { code: string | null }) {
   const [typing, setTyping] = useState<Draft | null>(null)
   const [oops, setOops] = useState<RoomError | null>(null)
   const [busy, setBusy] = useState(false)
+  const [pendingHuman, setPendingHuman] = useState<{ move: PartyMove; label: string } | null>(null)
   const [reconnect, setReconnect] = useState(0)
   const [reconnecting, setReconnecting] = useState(false)
 
@@ -140,6 +141,12 @@ export function Party({ code }: { code: string | null }) {
         return false
       }
       if (!response.ok) {
+        if (response.status === 403 && result.field === 'turnstile' && TURNSTILE_ENABLED) {
+          const label = move.type === 'ratedQuickplay' ? 'Ranked 1v1' : 'the room'
+          setOops(null)
+          setPendingHuman({ move, label })
+          return false
+        }
         setOops({ says: result.error, field: result.field })
         return false
       }
@@ -226,7 +233,27 @@ export function Party({ code }: { code: string | null }) {
     })
   }, [seat])
 
-  if (!seat) return <Door key={code} player={player} clearError={() => setOops(null)} code={code} oops={oops} busy={busy} send={send} />
+  const turnstileModal = (
+    <TurnstileModal
+      open={Boolean(pendingHuman)}
+      label={pendingHuman?.label ?? 'Hot Head'}
+      onClose={() => setPendingHuman(null)}
+      onVerified={(token) => {
+        const queued = pendingHuman
+        setPendingHuman(null)
+        if (queued) void send(queued.move, token)
+      }}
+    />
+  )
+
+  if (!seat) {
+    return (
+      <>
+        <Door key={code} player={player} clearError={() => setOops(null)} code={code} oops={oops} busy={busy} send={send} />
+        {turnstileModal}
+      </>
+    )
+  }
   if (!view) {
     return (
       <main className="game welcome party">
@@ -254,24 +281,27 @@ export function Party({ code }: { code: string | null }) {
   }
 
   return (
-    <Table
-      onCustomize={changeOutfit}
-      onSettings={(settings) => send({ type: 'settings', ...signed, settings })}
-      onStart={() => send({ type: 'start', ...signed })}
-      view={view}
-      me={seat.id}
-      oops={oops}
-      setOops={setOops}
-      busy={busy}
-      typing={typing?.by === view.holder && typing.round === view.round && typing.row === view.rows.length ? typing.letters : ''}
-      onType={onType}
-      onGuess={(word) => { cancelDraft(); return send({ type: 'guess', ...signed, ...turn, word }) }}
-      onHeckle={onHeckle}
-      onAgain={() => send({ type: 'again', ...signed })}
-      onNextRanked={nextRanked}
-      onLeave={leave}
-      reconnecting={reconnecting}
-    />
+    <>
+      <Table
+        onCustomize={changeOutfit}
+        onSettings={(settings) => send({ type: 'settings', ...signed, settings })}
+        onStart={() => send({ type: 'start', ...signed })}
+        view={view}
+        me={seat.id}
+        oops={oops}
+        setOops={setOops}
+        busy={busy}
+        typing={typing?.by === view.holder && typing.round === view.round && typing.row === view.rows.length ? typing.letters : ''}
+        onType={onType}
+        onGuess={(word) => { cancelDraft(); return send({ type: 'guess', ...signed, ...turn, word }) }}
+        onHeckle={onHeckle}
+        onAgain={() => send({ type: 'again', ...signed })}
+        onNextRanked={nextRanked}
+        onLeave={leave}
+        reconnecting={reconnecting}
+      />
+      {turnstileModal}
+    </>
   )
 }
 
@@ -340,8 +370,6 @@ function Door({ player, clearError, code, oops, busy, send }: DoorProps) {
   const usingCode = action === 'join' && !code
   const [refresh, setRefresh] = useState(0)
   const [myRank, setMyRank] = useState<RankProfile | null>(null)
-  const [humanToken, setHumanToken] = useState('')
-  const [turnstileReset, setTurnstileReset] = useState(0)
   const field = useRef<HTMLInputElement>(null)
   const nameProblem = missing || oops?.field === 'nickname'
   useEffect(() => {
@@ -360,14 +388,10 @@ function Door({ player, clearError, code, oops, busy, send }: DoorProps) {
       field.current?.focus()
       return
     }
-    try {
-      const ok = await send(move.type === 'create'
-        ? { ...move, outfit: player.outfit }
-        : { ...move, outfit: player.outfit, auto: player.auto }, humanToken || undefined)
-      if (!ok && (move.type === 'quickplay' || move.type === 'ratedQuickplay' || move.type === 'publicJoin')) setRefresh(n => n + 1)
-    } finally {
-      if (TURNSTILE_ENABLED) setTurnstileReset(n => n + 1)
-    }
+    const ok = await send(move.type === 'create'
+      ? { ...move, outfit: player.outfit }
+      : { ...move, outfit: player.outfit, auto: player.auto })
+    if (!ok && (move.type === 'quickplay' || move.type === 'ratedQuickplay' || move.type === 'publicJoin')) setRefresh(n => n + 1)
   }
 
   const error = missing ? 'Enter your name first.' : oops?.says
@@ -420,7 +444,6 @@ function Door({ player, clearError, code, oops, busy, send }: DoorProps) {
               </span>
             </label>
             {(nameProblem || !usingCode) && message}
-            <TurnstileCheck onToken={setHumanToken} resetSignal={turnstileReset} />
             <button type={code ? 'submit' : 'button'} className="primary command" disabled={busy}
               onClick={code ? undefined : e => go(e, { type: 'quickplay', name })}>
               <Mark name={code ? 'people' : 'bolt'} />

@@ -1,7 +1,7 @@
 'use client'
 
 import Script from 'next/script'
-import { useEffect, useRef } from 'react'
+import { useEffect, useRef, useState } from 'react'
 
 const SITEKEY = process.env.NEXT_PUBLIC_TURNSTILE_SITE_KEY?.trim() || ''
 
@@ -31,56 +31,114 @@ declare global {
 
 export const TURNSTILE_ENABLED = Boolean(SITEKEY)
 
-type Props = {
-  onToken: (token: string) => void
-  resetSignal: number
+type ModalProps = {
+  open: boolean
+  label: string
+  onVerified: (token: string) => void
+  onClose: () => void
 }
 
-/** Managed Cloudflare Turnstile widget shown on the Hot Head door before online/Ranked play. */
-export function TurnstileCheck({ onToken, resetSignal }: Props) {
+/** Popup Cloudflare Turnstile check shown only when entering Ranked 1v1 or joining a room. */
+export function TurnstileModal({ open, label, onVerified, onClose }: ModalProps) {
   const container = useRef<HTMLDivElement>(null)
   const widgetId = useRef<TurnstileWidgetId | null>(null)
-  const callback = useRef(onToken)
-  callback.current = onToken
+  const verifiedRef = useRef(false)
+  const onVerifiedRef = useRef(onVerified)
+  onVerifiedRef.current = onVerified
+  const onCloseRef = useRef(onClose)
+  onCloseRef.current = onClose
+  const [scriptReady, setScriptReady] = useState(false)
+  const [failed, setFailed] = useState(false)
 
-  function mountWidget() {
-    if (!SITEKEY || !container.current || widgetId.current !== null || !window.turnstile) return
-    widgetId.current = window.turnstile.render(container.current, {
+  useEffect(() => {
+    if (typeof window !== 'undefined' && window.turnstile) setScriptReady(true)
+  }, [])
+
+  useEffect(() => {
+    if (!open) return
+    const onKey = (event: KeyboardEvent) => {
+      if (event.key === 'Escape') onCloseRef.current()
+    }
+    window.addEventListener('keydown', onKey)
+    return () => window.removeEventListener('keydown', onKey)
+  }, [open])
+
+  useEffect(() => {
+    if (!open || !SITEKEY || !container.current || !window.turnstile) return
+    verifiedRef.current = false
+    setFailed(false)
+    const id = window.turnstile.render(container.current, {
       sitekey: SITEKEY,
       action: 'hothead',
       theme: 'light',
       size: 'flexible',
-      callback: (token: string) => callback.current(token),
-      'expired-callback': () => callback.current(''),
-      'error-callback': () => callback.current(''),
+      callback: (token: string) => {
+        if (!token || verifiedRef.current) return
+        verifiedRef.current = true
+        onVerifiedRef.current(token)
+      },
+      'expired-callback': () => setFailed(true),
+      'error-callback': () => setFailed(true),
     })
-  }
-
-  useEffect(() => {
-    mountWidget()
+    widgetId.current = id
     return () => {
       if (widgetId.current !== null) {
         try { window.turnstile?.remove?.(widgetId.current) } catch { /* Widget may already be gone. */ }
         widgetId.current = null
       }
     }
-  }, [])
-
-  useEffect(() => {
-    if (!resetSignal || widgetId.current === null) return
-    try { window.turnstile?.reset(widgetId.current) } catch { /* Widget may be mid-load. */ }
-    callback.current('')
-  }, [resetSignal])
+  }, [open, scriptReady])
 
   if (!SITEKEY) return null
+
   return (
-    <div className="turnstile-box" aria-label="Human check">
+    <>
       <Script
         src="https://challenges.cloudflare.com/turnstile/v0/api.js?render=explicit"
         strategy="afterInteractive"
-        onReady={mountWidget}
+        onReady={() => setScriptReady(true)}
       />
-      <div ref={container} />
-    </div>
+      {open && (
+        <div
+          className="turnstile-backdrop"
+          role="dialog"
+          aria-modal="true"
+          aria-labelledby="turnstile-title"
+          onClick={(event) => {
+            if (event.target === event.currentTarget) onClose()
+          }}
+        >
+          <div className="turnstile-modal">
+            <h2 id="turnstile-title">Quick human check</h2>
+            <p>Verify once to jump into {label}.</p>
+            <div className="turnstile-box" ref={container} aria-label="Cloudflare human check" />
+            {failed && (
+              <p className="oops" role="alert">
+                Check timed out. Tap retry or close and try again.
+              </p>
+            )}
+            <div className="turnstile-actions">
+              {failed && (
+                <button
+                  type="button"
+                  className="turnstile-retry"
+                  onClick={() => {
+                    setFailed(false)
+                    if (widgetId.current !== null) {
+                      try { window.turnstile?.reset(widgetId.current) } catch { /* Ignore */ }
+                    }
+                  }}
+                >
+                  Retry
+                </button>
+              )}
+              <button type="button" className="turnstile-cancel" onClick={onClose}>
+                Cancel
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+    </>
   )
 }

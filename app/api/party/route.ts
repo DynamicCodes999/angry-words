@@ -149,12 +149,12 @@ export async function POST(request: Request) {
   }
 
   const jar = await cookies()
-  const isEntry = move.type === 'create' || move.type === 'join' || move.type === 'quickplay' || move.type === 'ratedQuickplay' || move.type === 'publicJoin'
+  const needsHuman = move.type === 'join' || move.type === 'quickplay' || move.type === 'ratedQuickplay' || move.type === 'publicJoin'
   let passedHuman = false
-  if (isEntry && turnstileRequired() && !hasHumanPass(jar.get(HUMAN_COOKIE)?.value)) {
+  if (needsHuman && turnstileRequired() && !hasHumanPass(jar.get(HUMAN_COOKIE)?.value)) {
     const clientIp = request.headers.get('cf-connecting-ip') ?? ipOf(request)
     const ok = await verifyTurnstile(turnstileToken, clientIp)
-    if (!ok) return refuse(403, 'Complete the quick human check first.')
+    if (!ok) return reply(403, { error: 'Complete the quick human check first.', field: 'turnstile' })
     passedHuman = true
   }
 
