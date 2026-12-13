@@ -2,6 +2,7 @@
 
 import { useEffect, useState, type SyntheticEvent } from 'react'
 import type { PublicRoom } from '@/lib/publicRooms'
+import { ratedTableLabel, type RankedEntry, type RankProfile } from '@/lib/rankTiers'
 import { Mark } from './Menu'
 
 type Props = {
@@ -9,10 +10,13 @@ type Props = {
   refresh: number
   error?: string
   onJoin: (e: SyntheticEvent, listing: string) => void
+  onRankLoaded?: (profile: RankProfile) => void
 }
 
-export function PublicRooms({ busy, refresh, error, onJoin }: Props) {
+export function PublicRooms({ busy, refresh, error, onJoin, onRankLoaded }: Props) {
+  const [tab, setTab] = useState<'rooms' | 'ranked'>('rooms')
   const [rooms, setRooms] = useState<PublicRoom[]>()
+  const [ranked, setRanked] = useState<{ me: RankProfile; top: RankedEntry[] }>()
   const [failed, setFailed] = useState(false)
   const [retry, setRetry] = useState(0)
   const [pending, setPending] = useState(false)
@@ -28,11 +32,21 @@ export function PublicRooms({ busy, refresh, error, onJoin }: Props) {
       const current = request = new AbortController()
       setPending(true)
       try {
-        const response = await fetch('/api/party/rooms', { signal: current.signal, cache: 'no-store' })
-        if (!response.ok) throw new Error()
-        const data = await response.json()
+        const [roomsRes, rankedRes] = await Promise.all([
+          fetch('/api/party/rooms', { signal: current.signal, cache: 'no-store' }),
+          fetch('/api/party/ranked', { signal: current.signal, cache: 'no-store' }).catch(() => null),
+        ])
+        if (!roomsRes.ok) throw new Error()
+        const data = await roomsRes.json()
         if (current.signal.aborted) return
         setRooms(data.rooms)
+        if (rankedRes?.ok) {
+          const rankData = await rankedRes.json() as { me: RankProfile; top: RankedEntry[] }
+          if (!current.signal.aborted) {
+            setRanked(rankData)
+            onRankLoaded?.(rankData.me)
+          }
+        }
         setFailed(false)
       } catch {
         if (!current.signal.aborted) setFailed(true)
@@ -50,13 +64,20 @@ export function PublicRooms({ busy, refresh, error, onJoin }: Props) {
       clearTimeout(timer)
       document.removeEventListener('visibilitychange', update)
     }
-  }, [refresh, retry])
+  }, [refresh, retry, onRankLoaded])
 
   return (
     <aside className="public-rooms" aria-labelledby="public-title">
       <div className="public-heading">
-        <h2 id="public-title">Public rooms</h2>
-        <button type="button" aria-label="Refresh public rooms" disabled={pending} onClick={() => setRetry(n => n + 1)}>
+        <div className="board-tabs" role="tablist" aria-label="Hot Head board">
+          <button type="button" role="tab" id="public-title" aria-selected={tab === 'rooms'} onClick={() => setTab('rooms')}>
+            Rooms
+          </button>
+          <button type="button" role="tab" aria-selected={tab === 'ranked'} onClick={() => setTab('ranked')}>
+            Top Ranked
+          </button>
+        </div>
+        <button type="button" className="refresh-rooms" aria-label="Refresh rooms and rankings" disabled={pending} onClick={() => setRetry(n => n + 1)}>
           <svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" strokeWidth="2.6" strokeLinecap="round" strokeLinejoin="round">
             <path d="M20 10a8.5 8.5 0 1 0-.8 6M21 3l-.3 7-7-1" />
           </svg>
@@ -64,26 +85,68 @@ export function PublicRooms({ busy, refresh, error, onJoin }: Props) {
       </div>
       <span className="sr-only" role="status">{!failed && rooms && rooms.length > 0 ? `${rooms.length} public ${rooms.length === 1 ? 'room' : 'rooms'} open` : ''}</span>
       {error && <p className="oops">{error}</p>}
-      {failed || !rooms?.length ? (
-        <div className="empty-rooms" role="status">
-          <OpenSeat />
-          {failed ? <><strong>Can’t load rooms</strong><p>Try refreshing or join with a code.</p></> :
-            rooms ? <><strong>No open rooms yet</strong><p>Create a room, then choose <b>Public</b> in Room settings.</p></> :
-              <strong>Checking for rooms…</strong>}
-        </div>
+      {tab === 'rooms' ? (
+        failed || !rooms?.length ? (
+          <div className="empty-rooms" role="status">
+            <OpenSeat />
+            {failed ? <><strong>Can’t load rooms</strong><p>Try refreshing or join with a code.</p></> :
+              rooms ? <><strong>No open rooms yet</strong><p>Start a <b>Rated 1v1</b> or switch a room to <b>Public</b> in settings.</p></> :
+                <strong>Checking for rooms…</strong>}
+          </div>
+        ) : (
+          <ul>
+            {rooms.map(({ listing, host, count, settings }) => (
+              <li key={listing} data-rated={settings.rated || undefined}>
+                <div>
+                  <strong>
+                    {host}
+                    {settings.rated && <em className="rated-badge">RATED · {ratedTableLabel(settings.seats)}</em>}
+                  </strong>
+                  <span><Mark name="people" /> {count}/{settings.seats} · {settings.turnSeconds}s · {settings.lives} ♥</span>
+                </div>
+                <button type="button" aria-label={`Join ${host}’s ${settings.rated ? 'rated ' : ''}room`} disabled={busy}
+                  onClick={e => onJoin(e, listing)}>Join <Mark name="arrow" /></button>
+              </li>
+            ))}
+          </ul>
+        )
       ) : (
-        <ul>
-          {rooms.map(({ listing, host, count, settings }) => (
-            <li key={listing}>
-              <div>
-                <strong>{host}</strong>
-                <span><Mark name="people" /> {count}/{settings.seats} · {settings.turnSeconds}s · {settings.lives} ♥</span>
-              </div>
-              <button type="button" aria-label={`Join ${host}’s room`} disabled={busy}
-                onClick={e => onJoin(e, listing)}>Join <Mark name="arrow" /></button>
-            </li>
-          ))}
-        </ul>
+        <div className="ranked-board">
+          {ranked?.me && (
+            <div className="my-rank-strip">
+              <span>Your rating</span>
+              <strong>
+                {ranked.me.rating}
+                <em className="tier-pill" data-tier={ranked.me.tier.id}>{ranked.me.tier.name}</em>
+              </strong>
+            </div>
+          )}
+          {!ranked ? (
+            <div className="empty-rooms" role="status"><strong>Loading rankings…</strong></div>
+          ) : !ranked.top.length ? (
+            <div className="empty-rooms" role="status">
+              <OpenSeat />
+              <strong>No ranked players yet</strong>
+              <p>Finish a <b>Rated</b> Hot Head match to claim #1 on the board.</p>
+            </div>
+          ) : (
+            <ol className="ranked-list">
+              {ranked.top.map((entry) => (
+                <li key={`${entry.rank}-${entry.name}`}>
+                  <span className="rank-pos">#{entry.rank}</span>
+                  <div>
+                    <strong>{entry.name}</strong>
+                    <small>
+                      <em className="tier-pill" data-tier={entry.tier.id}>{entry.tier.name}</em>
+                      {' '}{entry.wins}W-{entry.games - entry.wins}L
+                    </small>
+                  </div>
+                  <b className="rank-score">{entry.rating}</b>
+                </li>
+              ))}
+            </ol>
+          )}
+        </div>
       )}
     </aside>
   )

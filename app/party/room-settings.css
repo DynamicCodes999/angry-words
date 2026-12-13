@@ -44,8 +44,10 @@ dialog.room-settings {
   display: grid;
   grid-template-columns: 1fr 1fr;
   gap: 12px;
-  margin-top: 18px;
+  margin-top: 12px;
 }
+.room-settings .mode-choice { margin-top: 16px }
+.room-settings .rule-row[data-locked] { opacity: 0.78 }
 
 .game.party .room-settings .access-choice button {
   display: flex;

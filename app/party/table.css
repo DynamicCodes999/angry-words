@@ -298,7 +298,14 @@
 .standings { border-collapse: collapse; font-size: clamp(13px, 3.6vw, 16px); font-variant-numeric: tabular-nums }
 .standings th, .standings td { padding: 5px; border-bottom: 1px dashed #dcd2be }
 .standings th:first-child { text-align: left; overflow-wrap: anywhere }
-.standings th:not(:first-child) { width: 22%; white-space: nowrap; overflow-wrap: normal }
+.standings th:not(:first-child) { width: 20%; white-space: nowrap; overflow-wrap: normal }
+.standings .rating-cell { white-space: nowrap; font-weight: 800 }
+.standings .rating-delta { margin-left: 4px; font-size: 0.88em; font-weight: 850 }
+.standings .rating-delta[data-sign='up'] { color: #227934 }
+.standings .rating-delta[data-sign='down'] { color: #c0241a }
+.standings .rating-delta[data-sign='flat'] { color: #6b5b4f }
+.reveal .rank-promoted { font-weight: 800; color: #9c1e16 }
+.reveal .unrated-note { font-size: 13px; color: #675548; font-weight: 650 }
 .standings [data-winner] { background: #fff1b8; font-weight: 800 }
 .standings .mark { margin-right: 3px }
 @media (prefers-reduced-motion: no-preference) {

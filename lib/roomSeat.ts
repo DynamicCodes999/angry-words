@@ -1,7 +1,8 @@
 import 'server-only'
 import { randomBytes } from 'node:crypto'
 import type { PartyActivity } from './activity.ts'
-import { act, ROOM_LASTS } from './party.ts'
+import { act, ROOM_LASTS, type RatingContext } from './party.ts'
+import { resolveRatingId } from './ranking.ts'
 import type { PartyMove, PartyView, Seat } from './types.ts'
 
 const production = process.env.NODE_ENV === 'production'
@@ -9,7 +10,7 @@ const cookieName = (handle: string) => (production ? '__Secure-' : '') + 'hh-sea
 const options = { path: '/api/party', httpOnly: true, secure: production, sameSite: 'strict' as const }
 type Jar = {
   get: (name: string) => { value: string } | undefined
-  set: (name: string, value: string, flags: typeof options & { maxAge: number }) => unknown
+  set: (name: string, value: string, flags: { path: string; httpOnly: boolean; secure: boolean; sameSite: 'strict' | 'lax'; maxAge: number }) => unknown
 }
 
 /** A tab selects its public seat ID. Only the matching HTTP-only cookie can
@@ -27,6 +28,12 @@ export async function roomMove(move: Extract<PartyMove, { type: 'draft' }>, jar:
 export async function roomMove(move: Exclude<PartyMove, { type: 'draft' }>, jar: Jar): Promise<{ view: PartyView; seat?: Seat; activity?: PartyActivity } | null>
 export async function roomMove(move: PartyMove, jar: Jar): Promise<MoveResult>
 export async function roomMove(move: PartyMove, jar: Jar): Promise<MoveResult> {
+  const existingRank = move.type === 'draft' ? null : await resolveRatingId(jar, false)
+  const rating: RatingContext = {
+    id: existingRank,
+    ensure: () => resolveRatingId(jar, true),
+  }
+
   if ('token' in move) {
     const name = cookieName(move.token)
     const secret = jar.get(name)?.value
@@ -35,13 +42,13 @@ export async function roomMove(move: PartyMove, jar: Jar): Promise<MoveResult> {
       await act({ ...move, token: secret })
       return {}
     }
-    const { view, activity } = await act({ ...move, token: secret })
+    const { view, activity } = await act({ ...move, token: secret }, undefined, rating)
     if (move.type === 'leave') jar.set(name, '', { ...options, maxAge: 0 })
     else jar.set(name, secret, { ...options, maxAge: ROOM_LASTS })
     return { view, activity }
   }
 
-  const { view, seat } = await act(move)
+  const { view, seat } = await act(move, undefined, rating)
   if (!seat) throw new Error('Missing room seat')
   const handle = randomBytes(16).toString('hex')
   jar.set(cookieName(handle), seat.token, { ...options, maxAge: ROOM_LASTS })

@@ -1,4 +1,5 @@
 import type { Outfit } from './outfit.ts'
+import type { RatedSummary } from './rankTiers.ts'
 import type { RoomSettings } from './roomSettings.ts'
 
 /** The faces Norm makes. */
@@ -60,6 +61,8 @@ export type PartyPlayer = {
   lives: number
   /** Progress toward the next life. Zero while at the heart cap. */
   points: number
+  /** Public Hot Head Elo rating shown in Rated lobbies and matches. */
+  rating?: number
 }
 
 /** Everything a player in a Hot Head room is allowed to know. The word stays hidden until the round is over. */
@@ -96,6 +99,8 @@ export type PartyView = {
   /** The whole room gets one duck trap each round. It outlasts the throw animation. */
   duck?: { from: string; target: string; phase: 'armed' | 'bounced' | 'spent' }
   winner: string | null
+  /** Settled Elo deltas after a Rated match finishes. */
+  ratedResult?: RatedSummary
 }
 
 /** The HTTP layer substitutes a per-tab cookie handle for the private room token. */
@@ -108,6 +113,7 @@ export type PartyMove =
   | { type: 'create'; name: string; outfit?: Outfit }
   | { type: 'settings'; code: string; token: string; settings: RoomSettings }
   | { type: 'quickplay'; name: string; outfit?: Outfit; auto?: boolean }
+  | { type: 'ratedQuickplay'; name: string; outfit?: Outfit; auto?: boolean }
   | { type: 'publicJoin'; listing: string; name: string; outfit?: Outfit; auto?: boolean }
   | { type: 'join'; code: string; name: string; outfit?: Outfit; auto?: boolean }
   | { type: 'outfit'; code: string; token: string; outfit: Outfit }

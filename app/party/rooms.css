@@ -1,9 +1,72 @@
 /* Hot Head's notice board shares the room form's paper and ink. */
 .game.party.room-door .choices { gap: clamp(12px, 1.9svh, 19px); min-width: 0 }
-.room-door .choices .room-form { gap: 14px }
+.room-door .choices .room-form { gap: 12px }
+.room-door .rated-play { background: #ff9c28; color: var(--ink) }
+.room-door .rated-play:hover:not(:disabled) { background: #ffb14f }
 .room-door .create-room { background: #ffcf43 }
 .room-door .create-room:hover:not(:disabled) { background: #ffde74 }
 .room-door .or { margin-top: 0 }
+
+.door-rank {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  padding: 5px 12px;
+  background: #fff9e6;
+  border: 2px solid var(--ink);
+  border-radius: var(--wobble-small);
+  box-shadow: 1px 3px var(--ink);
+  font-variant-numeric: tabular-nums;
+}
+.door-rank strong { font-size: 18px; font-weight: 850 }
+.door-rank small { font-size: 13px; font-weight: 650; color: #57453a }
+
+.rated-badge, .tier-pill {
+  display: inline-block;
+  font-style: normal;
+  font-weight: 850;
+  font-size: 11px;
+  letter-spacing: 0.03em;
+  line-height: 1.1;
+  padding: 2px 6px;
+  border: 2px solid var(--ink);
+  border-radius: 7px 5px 6px 5px;
+  vertical-align: 1px;
+}
+.rated-badge {
+  background: #ffcf3e;
+  color: var(--ink);
+  margin-left: 6px;
+}
+.room-options .rated-badge { margin-left: 0; margin-right: 4px }
+.tier-pill[data-tier='calm'] { background: #d5e6f8; color: #20374c }
+.tier-pill[data-tier='mild'] { background: #f8e1b8; color: #4a3118 }
+.tier-pill[data-tier='steaming'] { background: #ffd854; color: var(--ink) }
+.tier-pill[data-tier='heated'] { background: #ff9838; color: var(--ink) }
+.tier-pill[data-tier='furious'] { background: #e83b2a; color: #fff }
+.tier-pill[data-tier='meltdown'] { background: #8f161c; color: #ffdf57 }
+
+.rated-hud {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  width: 100%;
+  border: 2.5px solid var(--ink);
+  border-radius: var(--wobble-small);
+  background: #fff3c7;
+  overflow: hidden;
+  font-variant-numeric: tabular-nums;
+}
+.rated-hud > div {
+  display: grid;
+  justify-items: center;
+  gap: 2px;
+  padding: 6px 4px;
+  text-align: center;
+}
+.rated-hud > div + div { border-left: 2px dashed #c89d58 }
+.rated-hud span { font-size: 11px; font-weight: 800; text-transform: uppercase; letter-spacing: 0.04em; color: #694c31 }
+.rated-hud strong { display: inline-flex; align-items: center; justify-content: center; gap: 4px; flex-wrap: wrap; font-size: clamp(14px, 3.6vw, 18px); font-weight: 850 }
 
 .lobby-controls .room-options {
   display: flex;
@@ -28,26 +91,61 @@
   display: flex;
   align-items: center;
   justify-content: space-between;
-  gap: 5px;
-  padding: 10px 14px 12px 20px;
+  gap: 8px;
+  padding: 8px 12px 10px 12px;
   background: #ffda5c;
   border-bottom: 3px solid var(--ink);
 }
-.public-heading h2 { font-size: clamp(21px, 2vw, 27px) }
-.public-heading button { display: grid; place-items: center; width: 42px; height: 40px; padding: 6px; box-shadow: 1px 3px var(--ink) }
-.public-heading svg { width: 24px }
+.board-tabs { display: flex; align-items: center; gap: 6px; min-width: 0 }
+.board-tabs button {
+  padding: 6px 11px;
+  font-size: clamp(15px, 1.55vw, 18px);
+  font-weight: 800;
+  background: #fff2be;
+  box-shadow: 0 2px var(--ink);
+}
+.board-tabs button[aria-selected='true'] { background: #fffdf6 }
+.public-heading .refresh-rooms { display: grid; place-items: center; width: 40px; height: 38px; padding: 6px; box-shadow: 1px 3px var(--ink); flex: none }
+.public-heading svg { width: 22px }
+.my-rank-strip {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 10px 14px;
+  background: #fff4cf;
+  border-bottom: 2px dashed #dfc9a1;
+  font-size: 14px;
+  font-weight: 700;
+}
+.my-rank-strip strong { display: inline-flex; align-items: center; gap: 6px; font-size: 17px; font-weight: 850; font-variant-numeric: tabular-nums }
+.ranked-list { margin: 0; padding: 0 14px; list-style: none; max-height: min(50svh, 420px); overflow: auto }
+.ranked-list li {
+  display: grid;
+  grid-template-columns: 34px minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 6px;
+  text-align: left;
+  padding: 11px 2px;
+}
+.ranked-list li + li { border-top: 2px dashed #dfc9a1 }
+.ranked-list .rank-pos { font-size: 15px; font-weight: 850; color: #7a4b25; font-variant-numeric: tabular-nums }
+.ranked-list li:first-child .rank-pos { color: #c42318 }
+.ranked-list li strong { display: block; font-size: 16px; font-weight: 800; overflow-wrap: anywhere }
+.ranked-list li small { display: flex; align-items: center; gap: 5px; font-size: 12px; font-weight: 650; color: #5b4a3f }
+.ranked-list .rank-score { font-size: 18px; font-weight: 850; font-variant-numeric: tabular-nums }
 .empty-rooms { padding: 25px 18px 32px; display: grid; justify-items: center; gap: 8px }
 .empty-rooms .open-seat { width: 142px; margin-bottom: 6px }
 .empty-rooms strong { font-weight: 800; font-size: 20px }
 .empty-rooms p { font-size: 16px; width: min(100%, 24ch) }
 .public-rooms .oops { padding: 10px }
 .public-rooms ul { margin: 0; padding: 0 14px; list-style: none; max-height: min(56svh, 480px); overflow: auto }
-.public-rooms li { display: flex; align-items: center; justify-content: space-between; gap: 6px; text-align: left; padding: 16px 2px }
-.public-rooms li + li { border-top: 2px dashed #dfc9a1 }
-.public-rooms li strong { display: block; overflow-wrap: anywhere; font-size: 19px; font-weight: 800 }
-.public-rooms li span { display: flex; align-items: center; gap: 4px; font-size: 15px; font-weight: 650 }
-.public-rooms li button { flex: none; padding: 9px 11px; font-size: 17px; font-weight: 800; background: #ffdf72 }
-.public-rooms li button .mark { width: .95em; vertical-align: -.16em }
+.public-rooms ul li { display: flex; align-items: center; justify-content: space-between; gap: 6px; text-align: left; padding: 16px 2px }
+.public-rooms ul li + li { border-top: 2px dashed #dfc9a1 }
+.public-rooms ul li strong { display: block; overflow-wrap: anywhere; font-size: 19px; font-weight: 800 }
+.public-rooms ul li span { display: flex; align-items: center; gap: 4px; font-size: 15px; font-weight: 650 }
+.public-rooms ul li button { flex: none; padding: 9px 11px; font-size: 17px; font-weight: 800; background: #ffdf72 }
+.public-rooms ul li button .mark { width: .95em; vertical-align: -.16em }
 .my-hearts {
   position: absolute;
   bottom: 5px;
@@ -93,8 +191,15 @@
 }
 
 .party .tag[data-hearts]::before { content: attr(data-hearts) ' ' }
+.party .tag[data-rating]::after {
+  content: ' · ' attr(data-rating);
+  font-size: 0.84em;
+  font-weight: 800;
+  opacity: 0.88;
+}
 @media (max-width: 600px) {
   .party .tag[data-hearts]::before { display: block; text-align: center; line-height: 1 }
+  .party .tag[data-rating]::after { display: block; content: attr(data-rating); text-align: center; line-height: 1.05 }
 }
 @media (min-width: 800px) and (max-width: 1210px) {
   .game.party.room-door .menu-links { gap: 14px }

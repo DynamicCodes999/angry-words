@@ -51,8 +51,10 @@ function dress(model: Figure, player: PartyPlayer, view: PartyView, me: string, 
   tag.textContent = mine ? 'You' : player.name
   if (lives && !mine) tag.dataset.hearts = `♥${lives}`
   else delete tag.dataset.hearts
+  if (view.settings.rated && player.rating !== undefined) tag.dataset.rating = String(player.rating)
+  else delete tag.dataset.rating
   tag.title = player.name
-  tag.setAttribute('aria-label', [player.name, mine && 'you', lives && (lives === 1 ? '1 life' : lives + ' lives'), holder && 'has Norm', won && 'winner', player.left ? 'left' : player.out && 'out'].filter(Boolean).join(', '))
+  tag.setAttribute('aria-label', [player.name, mine && 'you', view.settings.rated && player.rating !== undefined && `rating ${player.rating}`, lives && (lives === 1 ? '1 life' : lives + ' lives'), holder && 'has Norm', won && 'winner', player.left ? 'left' : player.out && 'out'].filter(Boolean).join(', '))
   tag.toggleAttribute('data-me', mine)
   tag.toggleAttribute('data-holder', holder)
   tag.toggleAttribute('data-won', won)

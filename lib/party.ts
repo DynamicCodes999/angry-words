@@ -7,8 +7,10 @@ import { DICTIONARY } from './dictionary.ts'
 import { mark, markRow, Nope } from './game.ts'
 import { blockedNickname, displayNickname } from './nickname.ts'
 import { preset, type Outfit } from './outfit.ts'
+import { getRatingNumber, prepareRatedSettlement } from './ranking.ts'
+import type { RatedSummary } from './rankTiers.ts'
 import { hasRedis, redis, redisOrDev, subscribe } from './redis.ts'
-import { DEFAULT_SETTINGS, HEART_POINTS, type RoomSettings } from './roomSettings.ts'
+import { DEFAULT_SETTINGS, HEART_POINTS, ratedSettings, type RoomSettings } from './roomSettings.ts'
 import { roll } from './secret.ts'
 import { DUCK, type Draft, type PartyMove, type PartyView, type Seat } from './types.ts'
 import { ANGRY_WORDS, CLUES, deck } from './words.ts'
@@ -37,6 +39,17 @@ export type Player = {
   passes?: number
   lives?: number
   points?: number
+  /** Server-only rating identity. Never included in PartyView. */
+  ratingId?: string
+  /** Public Hot Head Elo rating shown in Rated rooms. */
+  rating?: number
+  /** Increasing elimination order (1 = first out). Used for 2-8 player Elo placements. */
+  outOrder?: number
+}
+
+export type RatingContext = {
+  id?: string | null
+  ensure?: () => Promise<string | null>
 }
 
 /** A room as the server keeps it. Anything random comes from `seed`, so every request works out the same fuse. */
@@ -62,6 +75,8 @@ export type Room = {
   heckle: PartyView['heckle']
   duck?: PartyView['duck']
   winner: string | null
+  outCount?: number
+  ratedResult?: RatedSummary
 }
 
 const pendingReads = new Map<string, Promise<string | null>>()
@@ -80,7 +95,10 @@ function loadShared(code: string) {
 export async function lookAt(code: string, now = Date.now(), watcher?: { id: string; proofs: Set<string> }) {
   const saved = await loadShared(code)
   if (!saved) return null
-  const room = catchUp(JSON.parse(saved), now)
+  let room = catchUp(JSON.parse(saved), now)
+  if (room.status === 'over' && room.settings?.rated && !room.ratedResult) {
+    room = await settleRated(room, saved, now)
+  }
   const seat = watcher && room.players.find(p => p.id === watcher.id && !p.left && watcher.proofs.has(p.token))
   const online = seat && room.status !== 'over' ? createHash('sha256').update(seat.token).digest('base64url') : undefined
   // A guest waiting in a lobby cannot keep an absent host in Quickplay.
@@ -90,21 +108,62 @@ export async function lookAt(code: string, now = Date.now(), watcher?: { id: str
   return { view: toPartyView(room, now), wakeAt: wakeAt(room, now), online, authorized: !!seat, pulse }
 }
 
+function matchPlayersForRating(room: Room) {
+  return room.players.map((p) => ({
+    id: p.id,
+    ratingId: p.ratingId,
+    name: p.name,
+    won: room.winner === p.id,
+    left: p.left,
+    outOrder: room.winner === p.id ? Number.MAX_SAFE_INTEGER : (p.outOrder ?? 0),
+    solves: p.solves,
+    passes: p.passes ?? 0,
+  }))
+}
+
+async function settleRated(room: Room, beforeSaved: string, now: number): Promise<Room> {
+  const { summary, commit } = await prepareRatedSettlement(matchPlayersForRating(room), now)
+  room.ratedResult = summary
+  if (summary.settled) {
+    for (const p of room.players) {
+      const change = summary.changes[p.id]
+      if (change) p.rating = change.after
+    }
+  }
+  if (await save(room.code, beforeSaved, room, now)) {
+    if (summary.settled) await commit()
+    if (!hasRedis) dev.news.emit(room.code, CHANGED)
+    return room
+  }
+  const latest = await load(room.code)
+  return latest ? catchUp(JSON.parse(latest), now) : room
+}
+
 /** Makes a move and saves it. A new player also gets back their seat. */
-export async function act(move: Extract<PartyMove, { type: 'draft' }>, now?: number): Promise<{ activity?: PartyActivity }>
-export async function act(move: Exclude<PartyMove, { type: 'draft' }>, now?: number): Promise<{ view: PartyView; seat?: Seat; activity?: PartyActivity }>
-export async function act(move: PartyMove, now?: number): Promise<{ view?: PartyView; seat?: Seat; activity?: PartyActivity }>
-export async function act(move: PartyMove, now = Date.now()): Promise<{ view?: PartyView; seat?: Seat; activity?: PartyActivity }> {
+export async function act(move: Extract<PartyMove, { type: 'draft' }>, now?: number, rating?: RatingContext): Promise<{ activity?: PartyActivity }>
+export async function act(move: Exclude<PartyMove, { type: 'draft' }>, now?: number, rating?: RatingContext): Promise<{ view: PartyView; seat?: Seat; activity?: PartyActivity }>
+export async function act(move: PartyMove, now?: number, rating?: RatingContext): Promise<{ view?: PartyView; seat?: Seat; activity?: PartyActivity }>
+export async function act(move: PartyMove, now = Date.now(), rating?: RatingContext): Promise<{ view?: PartyView; seat?: Seat; activity?: PartyActivity }> {
+  let resolvedId: string | null | undefined = rating?.id
+  const getRatingId = async (issue: boolean) => {
+    if (resolvedId) return resolvedId
+    if (issue && rating?.ensure) resolvedId = await rating.ensure()
+    return resolvedId ?? null
+  }
+
   if (move.type === 'create') {
+    const ratingId = await getRatingId(false)
+    const ratingNum = ratingId ? await getRatingNumber(ratingId) : undefined
     for (let tries = 0; tries < 8; tries++) {
-      const player = newPlayer(move.name, [], move.outfit)
+      const player = newPlayer(move.name, [], move.outfit, false, ratingId, ratingNum)
       const room = newRoom(newCode(), player)
       if (await save(room.code, null, room, now)) return { view: toPartyView(room, now), seat: seatOf(room, player) }
     }
     throw new Error('No free room code after 8 tries')
   }
   if (move.type === 'draft') return showDraft(move, now)
-  if (move.type === 'quickplay' || move.type === 'publicJoin') return joinPublic(move, now)
+  if (move.type === 'quickplay' || move.type === 'publicJoin') return joinPublic(move, now, getRatingId)
+  if (move.type === 'ratedQuickplay') return joinRatedQuickplay(move, now, getRatingId)
 
   // Two moves at once would erase each other, so a move only saves if the room hasn't changed since it was read.
   let submittedTurn: { round: number; row: number } | undefined
@@ -112,7 +171,14 @@ export async function act(move: PartyMove, now = Date.now()): Promise<{ view?: P
     const saved = await load(move.code)
     if (!saved) throw new Nope("that room's gone. start a new one")
     const room = catchUp(JSON.parse(saved), now)
-    const player = move.type === 'join' ? newPlayer(move.name, room.players, move.outfit, move.auto) : room.players.find((p) => p.token === move.token)
+    let player: Player | undefined
+    if (move.type === 'join') {
+      const ratingId = await getRatingId(!!room.settings?.rated)
+      const ratingNum = ratingId ? await getRatingNumber(ratingId) : undefined
+      player = newPlayer(move.name, room.players, move.outfit, move.auto, ratingId, ratingNum)
+    } else {
+      player = room.players.find((p) => p.token === move.token)
+    }
     if (!player || player.left) throw new Nope("you're not in this room. join it again")
     if (move.type === 'guess') {
       // Keep even a legacy submission on its first turn across a storage retry.
@@ -122,10 +188,36 @@ export async function act(move: PartyMove, now = Date.now()): Promise<{ view?: P
     }
     const wasLobby = room.status === 'lobby'
     applyMove(room, player, move, now)
+    // Ensure host switching a lobby to Rated has a server rating ID + live rating.
+    if (move.type === 'settings' && room.settings?.rated && !player.ratingId) {
+      const ratingId = await getRatingId(true)
+      if (ratingId) {
+        player.ratingId = ratingId
+        player.rating = await getRatingNumber(ratingId)
+      }
+    }
+    if ((move.type === 'start' || move.type === 'again') && room.settings?.rated) {
+      await Promise.all(room.players.map(async (p) => {
+        if (p.ratingId) p.rating = await getRatingNumber(p.ratingId)
+      }))
+    }
+    let commitRating: (() => Promise<void>) | undefined
+    if (room.status === 'over' && room.settings?.rated && !room.ratedResult) {
+      const settled = await prepareRatedSettlement(matchPlayersForRating(room), now)
+      room.ratedResult = settled.summary
+      if (settled.summary.settled) {
+        for (const p of room.players) {
+          const change = settled.summary.changes[p.id]
+          if (change) p.rating = change.after
+        }
+        commitRating = settled.commit
+      }
+    }
     // Losing a race to throw shouldn't broadcast a duplicate or compete with a pass.
     const after = JSON.stringify(room)
     if (after === saved) return { view: toPartyView(room, now) }
     if (await save(room.code, saved, room, now)) {
+      if (commitRating) await commitRating()
       if (!hasRedis) dev.news.emit(room.code, CHANGED)
       // A race can retry the move, and a second start can be a no-op.
       // Report only the transition that actually committed.
@@ -138,9 +230,46 @@ export async function act(move: PartyMove, now = Date.now()): Promise<{ view?: P
   throw new Nope('too much going on. try that again')
 }
 
+/** Join an open Rated room, or create a public Rated 1v1 table waiting for a challenger. */
+async function joinRatedQuickplay(
+  move: Extract<PartyMove, { type: 'ratedQuickplay' }>,
+  now: number,
+  getRatingId: (issue: boolean) => Promise<string | null>,
+) {
+  const name = checkedName(move.name)
+  const ratingId = await getRatingId(true)
+  const ratingNum = ratingId ? await getRatingNumber(ratingId) : undefined
+  const open = (await candidates(now)).filter(c => c.settings.rated)
+  for (const { code, listing } of open) {
+    for (let tries = 0; tries < 8; tries++) {
+      const before = await load(code)
+      if (!before) break
+      const room: Room = JSON.parse(before)
+      if (room.listing !== listing || room.status !== 'lobby' || !room.settings?.public || !room.settings.rated ||
+        !room.players.length || room.players.length >= room.settings.seats) break
+      if (room.players.some(p => p.name.toLowerCase() === name.toLowerCase())) break
+      const player = newPlayer(move.name, room.players, move.outfit, move.auto, ratingId, ratingNum)
+      room.players.push(player)
+      if (!await save(code, before, room, now, true)) continue
+      if (!hasRedis) dev.news.emit(code, CHANGED)
+      return { view: toPartyView(room, now), seat: seatOf(room, player) }
+    }
+  }
+  for (let tries = 0; tries < 8; tries++) {
+    const player = newPlayer(move.name, [], move.outfit, move.auto, ratingId, ratingNum)
+    const room = newRoom(newCode(), player, ratedSettings(2))
+    if (await save(room.code, null, room, now)) return { view: toPartyView(room, now), seat: seatOf(room, player) }
+  }
+  throw new Error('No free room code after 8 tries')
+}
+
 /** Listings are hints, never authorization. Recheck the exact listing and
  * room rules on every retry, including when two players want the last seat. */
-async function joinPublic(move: Extract<PartyMove, { type: 'quickplay' | 'publicJoin' }>, now: number) {
+async function joinPublic(
+  move: Extract<PartyMove, { type: 'quickplay' | 'publicJoin' }>,
+  now: number,
+  getRatingId: (issue: boolean) => Promise<string | null>,
+) {
   const name = checkedName(move.name)
   const open = move.type === 'publicJoin' ? await findListing(move.listing, now) : await candidates(now)
   let duplicate = false
@@ -155,7 +284,9 @@ async function joinPublic(move: Extract<PartyMove, { type: 'quickplay' | 'public
         duplicate = true
         break
       }
-      const player = newPlayer(move.name, room.players, move.outfit, move.auto)
+      const ratingId = await getRatingId(!!room.settings.rated)
+      const ratingNum = ratingId ? await getRatingNumber(ratingId) : undefined
+      const player = newPlayer(move.name, room.players, move.outfit, move.auto, ratingId, ratingNum)
       room.players.push(player)
       if (!await save(code, before, room, now, true)) continue
       if (!hasRedis) dev.news.emit(code, CHANGED)
@@ -188,7 +319,7 @@ async function showDraft(move: Extract<PartyMove, { type: 'draft' }>, now: numbe
   return {}
 }
 
-export function applyMove(room: Room, player: Player, move: Exclude<PartyMove, { type: 'draft' | 'quickplay' | 'publicJoin' }>, now: number) {
+export function applyMove(room: Room, player: Player, move: Exclude<PartyMove, { type: 'draft' | 'quickplay' | 'ratedQuickplay' | 'publicJoin' }>, now: number) {
   const isHost = room.host === player.id
   const settings = room.settings ?? DEFAULT_SETTINGS
   switch (move.type) {
@@ -211,14 +342,18 @@ export function applyMove(room: Room, player: Player, move: Exclude<PartyMove, {
     case 'start':
       if (!isHost || room.status !== 'lobby') return
       if (room.players.length < 2) throw new Nope('you need at least 2 people')
-      for (const p of room.players) Object.assign(p, { lives: settings.lives, points: 0 })
+      delete room.ratedResult
+      room.outCount = 0
+      for (const p of room.players) Object.assign(p, { lives: settings.lives, points: 0, outOrder: undefined })
       room.status = 'playing'
       startRound(room, now, room.players[roll(room.seed, 'first') % room.players.length].id)
       return
     case 'again':
       if (!isHost || room.status !== 'over') return
+      delete room.ratedResult
+      room.outCount = 0
       room.players = room.players.filter((p) => !p.left).map((p) => ({
-        ...p, out: false, solves: 0, passes: 0, lives: settings.lives, points: 0,
+        ...p, out: false, solves: 0, passes: 0, lives: settings.lives, points: 0, outOrder: undefined,
       }))
       // A new seed deals new words and new fuses, so the next game starts over at round 1.
       Object.assign(room, { status: 'lobby', seed: randomUUID(), round: 0, guesses: [], holder: null, ended: null, heckle: null, winner: null })
@@ -295,7 +430,13 @@ function passToNext(room: Room, from: string, now: number) {
 
 function leave(room: Room, player: Player, now: number) {
   if (room.status === 'lobby') room.players = room.players.filter((p) => p !== player)
-  else Object.assign(player, { out: true, left: true, lives: 0, points: 0 })
+  else {
+    if (!player.out) {
+      room.outCount = (room.outCount ?? 0) + 1
+      player.outOrder = room.outCount
+    }
+    Object.assign(player, { out: true, left: true, lives: 0, points: 0 })
+  }
 
   const stillHere = room.players.filter((p) => !p.left)
   if (room.host === player.id && stillHere.length) room.host = stillHere[0].id
@@ -317,7 +458,11 @@ export function catchUp(room: Room, now: number): Room {
     const holder = room.players.find((p) => p.id === room.holder)!
     holder.lives = (holder.lives ?? (room.settings ?? DEFAULT_SETTINGS).lives) - 1
     holder.out = holder.lives === 0
-    if (holder.out) holder.points = 0
+    if (holder.out) {
+      holder.points = 0
+      room.outCount = (room.outCount ?? 0) + 1
+      holder.outOrder = room.outCount
+    }
     delete room.duck
     room.ended = { how: 'boom', who: holder.id, answer: room.answer, at: boom }
     room.holder = null
@@ -404,9 +549,10 @@ export function toPartyView(room: Room, now: number): PartyView {
     settings,
     status: room.status,
     host: room.host,
-    players: room.players.map(({ id, name, out, left, solves, passes = 0, outfit, lives, points = 0 }, i) => ({
+    players: room.players.map(({ id, name, out, left, solves, passes = 0, outfit, lives, points = 0, rating }, i) => ({
       id, name, out, left, solves, passes, outfit: outfit ?? preset(i), points,
       lives: out ? 0 : room.status === 'lobby' ? settings.lives : lives ?? settings.lives,
+      ...(settings.rated && rating !== undefined ? { rating } : {}),
     })),
     round: room.round,
     // Keep the angry flag for the hot-pass animation.
@@ -428,13 +574,14 @@ export function toPartyView(room: Room, now: number): PartyView {
     heckle: playing && room.heckle && now - room.heckle.at < HECKLE_SHOWS ? room.heckle : null,
     ...(playing && room.duck && { duck: { ...room.duck } }),
     winner: room.winner,
+    ...(room.ratedResult ? { ratedResult: room.ratedResult } : {}),
   }
 }
 
-function newRoom(code: string, host: Player): Room {
+function newRoom(code: string, host: Player, settings: RoomSettings = { ...DEFAULT_SETTINGS }): Room {
   return {
     code,
-    settings: { ...DEFAULT_SETTINGS },
+    settings,
     seed: randomUUID(),
     status: 'lobby',
     host: host.id,
@@ -464,7 +611,7 @@ function checkedName(typed: string) {
   return name
 }
 
-function newPlayer(typed: string, others: Player[], outfit?: Outfit, auto = false): Player {
+function newPlayer(typed: string, others: Player[], outfit?: Outfit, auto = false, ratingId?: string | null, rating?: number): Player {
   const name = checkedName(typed)
   if (others.some((p) => p.name.toLowerCase() === name.toLowerCase())) throw new NicknameError('somebody already took that name')
   // Players who skip customization get a distinct available silhouette.
@@ -472,7 +619,17 @@ function newPlayer(typed: string, others: Player[], outfit?: Outfit, auto = fals
   let next = 0
   while (used.has(next)) next++
   const look = outfit && !(auto && used.has(outfit.style)) ? outfit : preset(next)
-  return { outfit: look, id: randomBytes(4).toString('hex'), token: randomBytes(16).toString('hex'), name, out: false, left: false, solves: 0 }
+  return {
+    outfit: look,
+    id: randomBytes(4).toString('hex'),
+    token: randomBytes(16).toString('hex'),
+    name,
+    out: false,
+    left: false,
+    solves: 0,
+    ...(ratingId ? { ratingId } : {}),
+    ...(rating !== undefined ? { rating } : {}),
+  }
 }
 
 const newCode = () => Array.from({ length: 4 }, () => CODE_LETTERS[randomInt(CODE_LETTERS.length)]).join('')

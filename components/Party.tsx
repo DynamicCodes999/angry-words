@@ -5,6 +5,7 @@ import { useRouter } from 'next/navigation'
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type SyntheticEvent } from 'react'
 import { SettingsButton, usePrivacy } from '@/components/Privacy'
 import { HECKLES, NO_WIFI, partyLine, TOO_SHORT, type Line } from '@/lib/copy'
+import { ratedTableLabel, STARTING_RATING, tierFor, type RankProfile } from '@/lib/rankTiers'
 import { DUCK, type Draft, type PartyMove, type PartyView, type Seat } from '@/lib/types'
 import { AnswerTiles, Cover, GameTitle, Mark } from './Menu'
 import { preset, readOutfit, STYLES, unlockedOutfit, type Outfit } from '@/lib/outfit'
@@ -314,6 +315,7 @@ function Door({ player, clearError, code, oops, busy, send }: DoorProps) {
   const [action, setAction] = useState<PartyMove['type']>()
   const usingCode = action === 'join' && !code
   const [refresh, setRefresh] = useState(0)
+  const [myRank, setMyRank] = useState<RankProfile | null>(null)
   const field = useRef<HTMLInputElement>(null)
   const nameProblem = missing || oops?.field === 'nickname'
   useEffect(() => {
@@ -322,7 +324,7 @@ function Door({ player, clearError, code, oops, busy, send }: DoorProps) {
     field.current?.select()
   }, [busy, oops])
 
-  async function go(event: SyntheticEvent, move: Extract<PartyMove, { type: 'create' | 'join' | 'quickplay' | 'publicJoin' }>) {
+  async function go(event: SyntheticEvent, move: Extract<PartyMove, { type: 'create' | 'join' | 'quickplay' | 'ratedQuickplay' | 'publicJoin' }>) {
     event.preventDefault()
     if (busy) return
     clearError()
@@ -335,7 +337,7 @@ function Door({ player, clearError, code, oops, busy, send }: DoorProps) {
     const ok = await send(move.type === 'create'
       ? { ...move, outfit: player.outfit }
       : { ...move, outfit: player.outfit, auto: player.auto })
-    if (!ok && (move.type === 'quickplay' || move.type === 'publicJoin')) setRefresh(n => n + 1)
+    if (!ok && (move.type === 'quickplay' || move.type === 'ratedQuickplay' || move.type === 'publicJoin')) setRefresh(n => n + 1)
   }
 
   const error = missing ? 'Enter your name first.' : oops?.says
@@ -355,6 +357,13 @@ function Door({ player, clearError, code, oops, busy, send }: DoorProps) {
           if (code) router.replace('/party')
         }} />
         <p className="intro">Pass Norm before he blows up!</p>
+        {myRank && (
+          <div className="door-rank" aria-label={`Your Hot Head rating is ${myRank.rating}, ${myRank.tier.name}`}>
+            <span className="tier-pill" data-tier={myRank.tier.id}>{myRank.tier.name}</span>
+            <strong>{myRank.rating}</strong>
+            <small>{myRank.games ? `${myRank.wins}W-${myRank.games - myRank.wins}L${myRank.rank ? ` · #${myRank.rank}` : ''}` : 'Unranked'}</small>
+          </div>
+        )}
         <div className="room-form">
           <form onSubmit={e => {
             e.preventDefault()
@@ -389,6 +398,11 @@ function Door({ player, clearError, code, oops, busy, send }: DoorProps) {
           </form>
           {code ? <Link href="/party">Use a different code</Link> : (
             <>
+              <button type="button" className="command rated-play" disabled={busy} onClick={e => go(e, { type: 'ratedQuickplay', name })}>
+                <Mark name="bolt" />
+                {busy && action === 'ratedQuickplay' ? 'Matching…' : 'Rated 1v1'}
+                <Mark name="arrow" />
+              </button>
               <button type="button" className="command create-room" disabled={busy} onClick={e => go(e, { type: 'create', name })}>
                 <Mark name="people" />
                 {busy && action === 'create' ? 'Creating…' : 'Create a room'}
@@ -422,6 +436,7 @@ function Door({ player, clearError, code, oops, busy, send }: DoorProps) {
         </div>
       </div>
       {!code && <PublicRooms busy={busy} refresh={refresh}
+        onRankLoaded={setMyRank}
         error={!nameProblem && action === 'publicJoin' ? oops?.says : undefined}
         onJoin={(e, listing) => go(e, { type: 'publicJoin', listing, name })} />}
     </main>
@@ -465,6 +480,9 @@ function LobbyControls({ onCustomize, view, me, busy, onStart, onSettings, oops 
     }
   }
 
+  const self = view.players.find((p) => p.id === me)
+  const myRating = self?.rating ?? STARTING_RATING
+  const myTier = tierFor(myRating)
   return (
     <div className="room-actions">
       <div className="ticket">
@@ -478,8 +496,27 @@ function LobbyControls({ onCustomize, view, me, busy, onStart, onSettings, oops 
         {manual && <p role="status">Share the four letters above to invite your friends.</p>}
       </div>
       <div className="lobby-controls">
+        {view.settings.rated && (
+          <div className="rated-hud" aria-label="Rated match info">
+            <div>
+              <span>Rated table</span>
+              <strong>{ratedTableLabel(view.settings.seats)}</strong>
+            </div>
+            <div>
+              <span>Your rating</span>
+              <strong>{myRating} <em className="tier-pill" data-tier={myTier.id}>{myTier.name}</em></strong>
+            </div>
+            <div>
+              <span>Lives</span>
+              <strong>{view.settings.lives} ♥</strong>
+            </div>
+          </div>
+        )}
         <div className="room-options">
-          <strong>{view.settings.public ? 'Public' : 'Private'} · {view.settings.turnSeconds}s · {view.settings.lives} ♥</strong>
+          <strong>
+            {view.settings.rated && <em className="rated-badge">RATED</em>}
+            {' '}{view.settings.public ? 'Public' : 'Private'} · {view.settings.turnSeconds}s · {view.settings.lives} ♥
+          </strong>
           <RoomSettingsButton settings={view.settings} count={view.players.length} busy={busy}
             onSave={view.host === me ? onSettings : undefined} error={oops?.says} />
         </div>
@@ -776,10 +813,22 @@ type StandingsProps = { error?: string; view: PartyView; me: string; busy: boole
 function Standings({ view, me, busy, onAgain, error }: StandingsProps) {
   const winner = view.players.find((p) => p.id === view.winner)
   const host = view.players.find((p) => p.id === view.host)
+  const rated = !!view.settings.rated
+  const settled = view.ratedResult?.settled ? view.ratedResult.changes : null
+  const myChange = settled?.[me]
+  const promotedTier = myChange?.promoted ? tierFor(myChange.after) : null
   return (
     <div className="final-panel">
       <div className="reveal" role="status">
         <strong>{winner ? winner.id === me ? 'You win!' : `${winner.name} wins!` : 'Nobody wins'}</strong>
+        {promotedTier && (
+          <p className="rank-promoted">
+            Promoted to <em className="tier-pill" data-tier={promotedTier.id}>{promotedTier.name}</em>!
+          </p>
+        )}
+        {rated && view.ratedResult && !view.ratedResult.settled && view.ratedResult.reason && (
+          <p className="unrated-note">{view.ratedResult.reason}</p>
+        )}
         {error && <p role="alert">{error}</p>}
         <p>The word was</p>
         {view.finalWord && <AnswerTiles word={view.finalWord} />}
@@ -787,15 +836,36 @@ function Standings({ view, me, busy, onAgain, error }: StandingsProps) {
       </div>
       <div className="scores">
         <table className="standings" aria-label="Final standings">
-          <thead><tr><th>Player</th><th>Passes</th><th>Solves</th></tr></thead>
+          <thead>
+            <tr>
+              <th>Player</th>
+              {rated && <th>Rating</th>}
+              <th>Passes</th>
+              <th>Solves</th>
+            </tr>
+          </thead>
           <tbody>
             {view.players.toSorted((a, b) => Number(b.id === view.winner) - Number(a.id === view.winner)
-              || b.solves - a.solves || b.passes - a.passes).map(p => (
-              <tr key={p.id} data-winner={p.id === view.winner || undefined}>
-                <th scope="row">{p.id === view.winner && <Mark name="bolt" />}{p.name}{p.id === me && ' (you)'}</th>
-                <td>{p.passes}</td><td>{p.solves}</td>
-              </tr>
-            ))}
+              || b.solves - a.solves || b.passes - a.passes).map(p => {
+              const change = settled?.[p.id]
+              const shownRating = change?.after ?? p.rating
+              return (
+                <tr key={p.id} data-winner={p.id === view.winner || undefined}>
+                  <th scope="row">{p.id === view.winner && <Mark name="bolt" />}{p.name}{p.id === me && ' (you)'}</th>
+                  {rated && (
+                    <td className="rating-cell">
+                      {shownRating ?? STARTING_RATING}
+                      {change && (
+                        <span className="rating-delta" data-sign={change.delta > 0 ? 'up' : change.delta < 0 ? 'down' : 'flat'}>
+                          {change.delta > 0 ? `+${change.delta}` : change.delta}
+                        </span>
+                      )}
+                    </td>
+                  )}
+                  <td>{p.passes}</td><td>{p.solves}</td>
+                </tr>
+              )
+            })}
           </tbody>
         </table>
       </div>

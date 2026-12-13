@@ -55,14 +55,14 @@ export function parsePartyMove(text: string): PartyMove | null {
     if (auto !== undefined && typeof auto !== 'boolean') return null
     const settings = readRoomSettings(rules)
     if (rules !== undefined && (!settings || (type !== 'create' && type !== 'settings'))) return null
-    if (type === 'create' || type === 'join' || type === 'quickplay' || type === 'publicJoin') {
+    if (type === 'create' || type === 'join' || type === 'quickplay' || type === 'ratedQuickplay' || type === 'publicJoin') {
       if (typeof name !== 'string' || name.length > 40) return null
       const customization = outfit ? { outfit } : {}
       // Older clients send rules on creation. Validate them above, but only
       // an authenticated host in the lobby can apply rules or publish a room.
       if (type === 'create') return { type, name, ...customization }
       const entrant = { name, ...customization, ...(auto === true && { auto }) }
-      if (type === 'quickplay') return { type, ...entrant }
+      if (type === 'quickplay' || type === 'ratedQuickplay') return { type, ...entrant }
       if (type === 'publicJoin') {
         if (typeof listing !== 'string' || !/^[0-9a-f]{32}$/.test(listing)) return null
         return { type, listing, ...entrant }
