@@ -15,7 +15,7 @@ npm test && npm run build
 If both checks passed and the branch is `main`, stage the game, tests, guides and social assets.
 
 ```sh
-git add app components lib scripts social test proxy.ts next.config.ts package.json package-lock.json .env.example README.md LAUNCH.md ACCOUNTS.md
+git add app components lib scripts social test db public/firebase-messaging-sw.js vercel.json proxy.ts next.config.ts package.json package-lock.json .env.example README.md LAUNCH.md ACCOUNTS.md
 git diff --cached --stat
 git diff --cached --check
 ```
@@ -23,7 +23,7 @@ git diff --cached --check
 Review the staged files before committing. Keep actual credentials out of Git. The example file contains names and placeholders only. If the list looks right and the last check printed nothing, publish with the following commands.
 
 ```sh
-git commit -m "Add player accounts, friend scores, word stats and 20-second Hot Head turns" && git push origin main
+git commit -m "Connect Firebase, Neon accounts, opt-in reminders and Stripe Checkout" && git push origin main
 ```
 
 ## 2. Connect Vercel
@@ -34,14 +34,14 @@ git commit -m "Add player accounts, friend scores, word stats and 20-second Hot 
 4. Deploy or redeploy after connecting storage or changing variables. Vercel offers [Redis integrations](https://vercel.com/docs/redis) and [Next.js deployment defaults](https://vercel.com/docs/frameworks/full-stack/nextjs).
 5. On the HTTPS deployment, play a Daily guess and reload it. In two separate browser tabs, create a Hot Head room, join with its code, pass a word and verify that both tabs change turns. Check a completed Daily for the leaderboard.
 
-To enable accounts and the admin dashboard, follow [Google and Supabase setup](ACCOUNTS.md). You can do this after the first deploy. Until then, guest play works and sign-in is unavailable.
+To enable accounts and the admin dashboard, follow [Google, Firebase and Neon setup](ACCOUNTS.md). Run the three SQL migrations on the new Angry Words database before enabling sign-in.
 
 ## 3. Set up privacy
 
 1. In the Vercel project’s **Environment Variables**, add `PRIVACY_OPERATOR` with the public name of the person or organization operating the game. Set `PRIVACY_CONTACT_EMAIL` to a mailbox you monitor. These appear publicly on `/privacy`. An empty or invalid email hides the link. The fallback name is Angry Words.
 2. Redeploy, visit `/privacy` on the live domain and check both fields, the mail link, providers, data uses, retention and legal bases. Confirm the notice fits your audience and any other services enabled in the hosting dashboard before launch. Update the effective date and version the choices key if purposes change.
 3. Try a fresh browser. The Daily menu and Hot Head should open without a popup. Game cookies and a per-tab room reference let players resume. Local stats and player saves start off. Use the **Settings** gear to opt into each save separately. The **Privacy settings** link opens the same controls. Turning a save off clears that copy from local storage. Earlier local saves remain untouched until the player opts in or clears site data.
-4. Check **Privacy settings** in another tab. Choices apply across tabs on the same origin and expire independently after 180 days. A player can refuse ads and still save a streak. The ad invitation appears only on an eligible Daily menu when serving is enabled. There is no separate analytics tag.
+4. Check **Privacy settings** in another tab. Choices apply across tabs on the same origin and expire independently after 180 days. A player can refuse ads and still save a streak. The ad invitation appears only on an eligible Daily menu when serving is enabled. When configured, Google Analytics has a separate opt-in on the solo page.
 
 ## 4. Prepare ads with serving off
 

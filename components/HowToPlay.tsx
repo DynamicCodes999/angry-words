@@ -40,6 +40,7 @@ export function HowToPlay({ menu = false, party = false }: { menu?: boolean; par
           <li><span className="tile" data-mark="miss" data-lied="">E</span> Circled tiles show the corrected color.</li>
         </ul>
         {party ? <p>Keep an eye on Norm. When he gets angry enough, he’ll give you a clue.</p> : <>
+          <p>Tap a tile in the dashed row to call Norm’s bluff. Change your pick or tap it again to clear it. Your next valid guess reveals the truth. Either fake counts on Friday. Calls are optional and cost no points.</p>
           <p>Norm changes his tricks with the daily word at midnight UTC. His fake-outs never cost you extra guesses or points.</p>
           <h3>Word rarity</h3>
           <p>Each Daily guess gets a gem. Words heard less often in English subtitles earn rarer gems. Your score stays the same.</p>

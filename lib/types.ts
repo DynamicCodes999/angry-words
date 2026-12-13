@@ -38,8 +38,6 @@ export type View = {
   clue: string | null
   /** Null until the game is over. */
   answer: string | null
-  /** Only definitions for themed misses once the round is over. */
-  definitions?: { word: string; clue: string }[]
 }
 
 export type Move = { type: 'guess'; word: string } | { type: 'hint' } | { type: 'new' }

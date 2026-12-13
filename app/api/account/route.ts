@@ -1,9 +1,11 @@
 import { privateApi, readAction } from '@/lib/accountAccess'
 import { accountStats, rename, SocialError } from '@/lib/social'
+import { remindersReady, vapidPublicKey } from '@/lib/reminders'
 
 export function GET(request: Request) {
   return privateApi(request, 'account', async ({ id, admin, email }) => ({
     enabled: true, admin, email, profile: await accountStats(id),
+    vapidKey: remindersReady() ? vapidPublicKey() : undefined,
   }))
 }
 

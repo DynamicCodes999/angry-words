@@ -9,24 +9,39 @@ import { PrivacyLinks, RememberChoice, SettingsButton, usePrivacy } from './Priv
 import { Norm } from './Norm'
 import { Mark } from './Menu'
 import { RemoveAds } from './RemoveAds'
+import { History, Reminders } from './AccountExtras'
+import { prepareGoogleSignIn } from './firebaseClient'
 import '@/app/account.css'
 
 type Profile = Awaited<ReturnType<typeof accountStats>>
-type Session = { enabled: boolean; profile: Profile | null; admin?: boolean; email?: string }
+type Session = { enabled: boolean; profile: Profile | null; admin?: boolean; email?: string; vapidKey?: string }
 type Section = 'account' | 'friends' | 'admin'
 
 export function PageFrame({ section, children }: { section: Section; children?: ReactNode }) {
   const { data, setData, refresh, error } = usePrivateApi<Session>('/api/account')
   const [problem, setProblem] = useState('')
   const [busy, setBusy] = useState(false)
+  const [google, setGoogle] = useState<() => Promise<void>>()
+  const canSignIn = data?.enabled && !data.profile
   useEffect(() => {
-    if (new URLSearchParams(location.search).has('error')) setProblem('Google sign-in didn’t finish. Try again.')
+    if (!canSignIn) return
+    let active = true
+    prepareGoogleSignIn().then(signIn => {
+      if (active) setGoogle(() => signIn)
+    }).catch(() => {
+      if (active) setProblem('Google sign-in couldn’t load. Refresh the page to try again.')
+    })
+    return () => { active = false }
+  }, [canSignIn])
+
+  useEffect(() => {
     function restored(e: PageTransitionEvent) { if (e.persisted) location.reload() }
     window.addEventListener('pageshow', restored)
     return () => window.removeEventListener('pageshow', restored)
   }, [])
 
   async function sign(out: boolean) {
+    if (!out && !google) return
     setBusy(true)
     setProblem('')
     try {
@@ -34,11 +49,14 @@ export function PageFrame({ section, children }: { section: Section; children?: 
         await api('/api/auth/logout', {})
         location.replace('/account')
       } else {
-        const { url } = await api<{ url: string }>('/api/auth/google' + (section === 'friends' ? '?next=friends' : ''), {})
-        location.assign(url)
+        await google!()
+        location.replace('/' + section)
       }
-    } catch {
-      setProblem(out ? 'Sign-out failed. Try again.' : 'Google sign-in is unavailable. Try again later.')
+    } catch (error) {
+      const code = error && typeof error === 'object' && 'code' in error ? error.code : ''
+      if (out) setProblem('Sign-out failed. Try again.')
+      else if (code === 'auth/popup-blocked') setProblem('Allow pop-ups for Angry Words, then try again.')
+      else if (code !== 'auth/popup-closed-by-user') setProblem('Google sign-in didn’t finish. Try again.')
       setBusy(false)
     }
   }
@@ -71,7 +89,7 @@ export function PageFrame({ section, children }: { section: Section; children?: 
               <p>{section === 'friends'
                 ? 'Sign in to share a one-use friend code. You’ll see each other’s nicknames and Daily scores. Your guesses stay private.'
                 : 'Sign in to keep your Daily results across devices and compare scores with friends. Your first sign-in creates an account.'}</p>
-              <button disabled={busy || !data.enabled} onClick={() => sign(false)}>
+              <button disabled={busy || !canSignIn || !google} onClick={() => sign(false)}>
                 Continue with Google
               </button>
               {!data.enabled && <p className="fine">Google sign-in isn’t available yet. You can still play as a guest.</p>}
@@ -80,6 +98,7 @@ export function PageFrame({ section, children }: { section: Section; children?: 
             {section !== 'admin' && <PlayLink />}
           </> : section === 'account' ? <>
             <ProfileSummary profile={data.profile} onChange={profile => setData({ ...data, profile })} />
+            <Reminders vapidKey={data.vapidKey} />
             <PlayLink />
             <DeviceStats />
             <div className="sign-out">
@@ -157,10 +176,7 @@ function ProfileSummary({ profile, onChange }: { profile: Profile; onChange: (p:
     <section className="sheet">
       <h2>Daily history</h2>
       <p>Only your first finish each day while signed in counts. Your points so far total <strong>{profile.points.toLocaleString()}</strong>.</p>
-      {!!profile.recent.length && <table>
-        <thead><tr><th>Date (UTC)</th><th>Tries</th><th>Points</th></tr></thead>
-        <tbody>{profile.recent.map(r => <tr key={r.day}><td>{r.day}</td><td>{r.won ? r.guesses + '/6' : 'Missed'}</td><td>{r.points}</td></tr>)}</tbody>
-      </table>}
+      <History recent={profile.recent} total={profile.played} />
     </section>
   </>
 }

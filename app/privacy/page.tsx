@@ -43,7 +43,7 @@ export default async function PrivacyPage() {
           </div>
           <p className="policy-intro">
             You can play without an account. Google sign-in, saving stats in this browser, remembering your Hot Head player
-            and showing ads are all optional. You can change your mind at any time.
+            and allowing ads, play analytics or reminders are all optional. You can change your mind at any time.
           </p>
 
           <section>
@@ -104,15 +104,14 @@ export default async function PrivacyPage() {
             <h2>Google sign-in and friends</h2>
             <p>
               If you choose to sign in, <a href="https://policies.google.com/privacy" rel="noreferrer">Google</a> and{' '}
-              <a href="https://supabase.com/privacy" rel="noreferrer">Supabase</a> handle authentication.
-              Supabase keeps your account ID and Google profile information, including your email.
+              <a href="https://firebase.google.com/support/privacy" rel="noreferrer">Firebase Authentication</a> handle sign-in.
+              Firebase keeps your account ID and Google profile information, including your email.
               We use your verified identity to sign you in and show your own email on your account page.
-              We use temporary login cookies for up to 10 minutes and an HTTP-only session cookie
-              (<code>__Host-aw-auth</code>, sometimes split into parts) for up to 30 days after a refresh.
+              We use an HTTP-only session cookie (<code>__Host-aw-firebase</code>) for up to 14 days.
               Sign out on the Account page to clear the session in this browser.
             </p>
             <p>
-              For your account we store a derived player ID, nickname, registration date, friend list and your
+              In <a href="https://neon.com/privacy-policy" rel="noreferrer">Neon</a> we store a derived player ID, nickname, registration date, friend list and your
               first signed-in Daily finish per day (date, win or loss, guesses used and points).
               Account history is separate from optional browser saves. We keep it until the account is removed.
               The admin dashboard shows nicknames, sign-up dates, how many Dailies each player finished and aggregate game stats.
@@ -121,7 +120,7 @@ export default async function PrivacyPage() {
               A friend code works once and expires after 24 hours. The first signed-in person to use it becomes a friend.
               Friends see your nickname and, after they finish, your result for the same Daily.
               Your guesses and email stay off the friends board. Select a friend’s name to remove the connection for both players.
-              To request account or history deletion, use the contact information below.
+              {email && <> To request account or history deletion, email <a href={`mailto:${email}`}>{email}</a>.</>}
             </p>
           </section>
 
@@ -143,11 +142,38 @@ export default async function PrivacyPage() {
           </section>
 
           <section>
+            <h2>Optional reminders and play statistics</h2>
+            <p>
+              If you choose “Remind me” in Account, Firebase Cloud Messaging uses a browser installation ID
+              and push subscription to deliver one Daily alert when you haven’t finished. In Neon we link the ID to your player
+              ID for 90 days and remove expired registrations on our daily check. This browser remembers the registration
+              in <code>aw-reminder-device</code> until you turn it off, clear site data or visit Account after it expires.
+              Signing out leaves reminders on. Turn them off in Account or block notifications in your browser.
+              A hashed delivery record prevents repeats until the next daily cleanup.
+            </p>
+            <p>
+              When available, “Share play statistics” in Settings allows Google Analytics for Firebase to measure solo
+              starts, outcomes and guess counts. Both Firebase features can use the same browser installation ID.
+              Google can process cookies, a device identifier, page interactions,
+              IP address and browser information. We leave out your guesses, nickname and account ID from game events.
+              This option starts off, is separate from ads, and respects Global Privacy Control.
+              You can switch it off in Settings. Clear site data to remove remaining browser identifiers.
+            </p>
+          </section>
+
+          <section>
             <h2>When ads can appear</h2>
             <p>
               <strong>Ads are off by default.</strong> If you opt in, Google AdSense may show contextual ads during
               solo play and on solo results in the US, Canada, Australia and New Zealand. Hot Head stays
               ad-free. We skip ads when your browser sends a Global Privacy Control signal.
+            </p>
+            <p>
+              Where available, the $5 ad-free purchase applies to the signed-in account.
+              <a href="https://stripe.com/privacy" rel="noreferrer"> Stripe Checkout</a> collects the payment details.
+              We keep the order ID, Stripe transaction references, payment or refund status and dates in Neon
+              with your player ID to restore access and handle refunds. We do not receive your full card number.
+              You can always decline optional ads for free in Settings.
             </p>
             <p>
               We ask Google for non-personalized ads based on the page and general location. Your browser sends Google your IP address,
@@ -161,11 +187,11 @@ export default async function PrivacyPage() {
             <p>
               <a href="https://vercel.com/legal/privacy-notice" rel="noreferrer">Vercel</a> hosts the game.
               We use your IP address to limit requests per minute and Vercel’s country code to check whether
-              ads are available. We don’t collect precise location or run a separate analytics service.
+              ads are available. We don’t collect precise location.
             </p>
             <p>
               <a href="https://upstash.com/trust/privacy.pdf" rel="noreferrer">Upstash (privacy policy, PDF)</a> handles
-              rooms, live updates, word counts, account records, friend lists and leaderboard totals. Our providers may process data in other countries,
+              rooms, live updates, word counts and public leaderboard totals. Our providers may process data in other countries,
               including the US. Their own policies cover how long they keep service logs.
             </p>
           </section>
@@ -175,7 +201,7 @@ export default async function PrivacyPage() {
             <p>
               {operator} operates the game. Where a legal basis is required, we rely on our legitimate interests
               in running the games you choose, keeping results fair and preventing abuse. We rely on your consent
-              for optional saves and ads.
+              for optional saves, reminders, play analytics and ads.
             </p>
             <p>
               To withdraw consent, turn off the options you chose and save your changes. This clears the local stats or player profile you switched off. Signing out or clearing local saves leaves account history in place.

@@ -15,12 +15,13 @@ type Props = {
   view: View
   tally: Tally | null
   rageQuits: number
+  record: string
   onAgain: () => void
   onNoApology: () => void
   busy: boolean
 }
 
-export function Results({ view, tally, rageQuits, onAgain, onNoApology, busy }: Props) {
+export function Results({ view, tally, rageQuits, record, onAgain, onNoApology, busy }: Props) {
   const [copied, setCopied] = useState(false)
   const [manual, setManual] = useState('')
   const [owesApology, setOwesApology] = useState(false)
@@ -41,7 +42,7 @@ export function Results({ view, tally, rageQuits, onAgain, onNoApology, busy }: 
   /** Phones get the share sheet, so the result goes straight into a group chat. Computers copy it. */
   async function share() {
     setManual('')
-    const text = resultText(view, rageQuits)
+    const text = resultText(view, rageQuits, record)
     try {
       if (navigator.share && matchMedia('(pointer: coarse)').matches) return await navigator.share({ text })
       await navigator.clipboard.writeText(text)
@@ -67,6 +68,7 @@ export function Results({ view, tally, rageQuits, onAgain, onNoApology, busy }: 
       <h2>{view.status === 'won' ? `You got it in ${view.rows.length}!` : 'Norm wins this one'}</h2>
       {view.answer && <AnswerTiles word={view.answer} />}
       <p>{view.clue}</p>
+      {record && <strong className="bluff-record">{record}</strong>}
       <div className="actions" ref={actions}>
         <button type="button" className="primary" onClick={again} disabled={busy}>
           {owesApology ? 'Sorry, Norm' : view.daily ? 'Play practice' : 'Next word'}
@@ -103,14 +105,6 @@ export function Results({ view, tally, rageQuits, onAgain, onNoApology, busy }: 
       )}
       {view.daily && tally && <DailyReward best={tally.best} streak={streakOn(tally, view.day)} />}
       <RememberChoice kind="stats" />
-      {!!view.definitions?.length && (
-        <details className="word-review">
-          <summary>What your guesses mean</summary>
-          <dl>
-            {view.definitions.map(({ word, clue }) => <div key={word}><dt>{word}</dt><dd>{clue}</dd></div>)}
-          </dl>
-        </details>
-      )}
       {view.daily && <Leaderboard view={view} />}
       <dl>
         {view.score.map(({ label, points: amount }) => (
@@ -171,12 +165,13 @@ const clock = (ms: number) => {
 }
 
 /** The grid people paste to friends. Red squares are where the game lied. */
-function resultText(view: View, rageQuits: number) {
+function resultText(view: View, rageQuits: number, record: string) {
   const tries = view.status === 'won' ? view.rows.length : 'X'
   const name = view.daily ? `Angry Words #${wordNumber(view.day)}` : 'Angry Words practice'
   const event = eventOn(view.day)
   const grid = view.rows.map(({ marks, lies }) => marks.map((m, i) => SQUARES[lies.some(({ at }) => at === i) ? 'lie' : m]).join(''))
   const shame = []
+  if (record) shame.push(record)
   if (view.status === 'lost') shame.push('I had to say sorry to Norm.')
   if (rageQuits) shame.push(`I hit Rage Quit ${rageQuits} ${rageQuits === 1 ? 'time' : 'times'}.`)
   return [`${name} ${tries}/6${event ? ` (${event.name})` : ''}`, ...grid, ...shame, location.origin].join('\n')

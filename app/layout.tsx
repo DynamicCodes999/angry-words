@@ -27,7 +27,8 @@ export default async function Layout({ children }: { children: React.ReactNode }
   return (
     <html lang="en" className={handwritten.variable}>
       <body>
-        <PrivacyProvider availability={eligibility === 'signal' || ads.enabled ? eligibility : 'off'}>
+        <PrivacyProvider analyticsEnabled={/^G-[A-Z0-9]{6,20}$/.test(process.env.FIREBASE_MEASUREMENT_ID ?? '')}
+          availability={eligibility === 'signal' || ads.enabled ? eligibility : 'off'}>
           {children}
         </PrivacyProvider>
       </body>

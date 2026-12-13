@@ -2,6 +2,7 @@
 
 import { useRouter } from 'next/navigation'
 import { useEffect, useMemo, useRef, useState } from 'react'
+import { callRecord, type Calls } from '@/lib/calls'
 import * as copy from '@/lib/copy'
 import { normSays, points, rageOf, totalOf, type Line } from '@/lib/copy'
 import { today, untilNextWord } from '@/lib/days'
@@ -18,6 +19,7 @@ import { Norm } from './Norm'
 import { levelsUpTo, slam } from './rage'
 import { Results } from './Results'
 import { Welcome } from './Welcome'
+import { reportGuess } from './PlayAnalytics'
 
 const TURN_OVER = 840
 const SPOTLIGHT = 1800
@@ -47,6 +49,7 @@ export function Game({ start, initialMenu }: { start: View; initialMenu?: boolea
   const [invalid, setInvalid] = useState(0)
   const [trolled, setTrolled] = useState(false)
   const [rageQuits, setRageQuits] = useState(0)
+  const [calls, setCalls] = useState<Calls>({})
 
   // Pranks
   const { day, daily, id } = view
@@ -163,6 +166,12 @@ export function Game({ start, initialMenu }: { start: View; initialMenu?: boolea
     setComplaints(complaints + 1)
   }
 
+  function callBluff(at: number) {
+    if (!lastGuess?.hiddenLies || busy || scene || over) return
+    const row = guesses - 1
+    setCalls(current => ({ ...current, [row]: current[row] === at ? undefined : at }))
+  }
+
   /** Makes a move, or complains and returns null if it did not work. */
   async function play(move: Move) {
     setBusy(true)
@@ -177,7 +186,12 @@ export function Game({ start, initialMenu }: { start: View; initialMenu?: boolea
         return null
       }
       const result = await response.json()
-      if (response.ok) return result as View
+      if (response.ok) {
+        const next = result as View
+        // Another tab can advance this puzzle. A pick only belongs to its original word.
+        if (view.rows.some((row, i) => next.rows[i]?.word !== row.word)) setCalls({})
+        return next
+      }
       if (move.type === 'guess') setInvalid((n) => n + 1)
       complain({ says: result.error, means: "That didn't use up a guess." })
     } catch {
@@ -201,7 +215,10 @@ export function Game({ start, initialMenu }: { start: View; initialMenu?: boolea
     if (guesses === 5 && final.stall.length) await pretendToCheck()
 
     const next = await play({ type: 'guess', word: draft })
-    if (next) await playOut(next)
+    if (next) {
+      reportGuess(next)
+      await playOut(next)
+    }
   }
 
   /** Shows what a guess did one step at a time, so Norm is always talking about what just happened. */
@@ -236,7 +253,8 @@ export function Game({ start, initialMenu }: { start: View; initialMenu?: boolea
 
     setScene(null)
     setView(next)
-    setLine(normSays(next))
+    const sameRow = next.rows.length === guesses + 1 && next.rows.at(-2)?.word === lastGuess?.word
+    setLine(normSays(next, sameRow ? calls[guesses - 1] : undefined))
     setStamp('')
     if (next.status !== 'playing') return
 
@@ -312,6 +330,7 @@ export function Game({ start, initialMenu }: { start: View; initialMenu?: boolea
     setView(next)
     setLine(normSays(next))
     setPulled(null)
+    setCalls({})
     setRageQuits(0)
     setTrolled(false)
     setComplaints(0)
@@ -364,7 +383,8 @@ export function Game({ start, initialMenu }: { start: View; initialMenu?: boolea
 
         <div className="table" data-daily={view.daily || undefined}>
           <span role="status" className="sr-only">{lastGuess?.rarity && `${lastGuess.word}, ${lastGuess.rarity}`}</span>
-          <Board rows={rows} draft={draft} bonus={wordBonus(view.day)} active={!scene && !over} invalid={invalid} echo={prank === 'echo'} />
+          <Board rows={rows} draft={draft} bonus={wordBonus(view.day)} active={!scene && !over} invalid={invalid}
+            echo={prank === 'echo'} calls={calls} onCall={!busy && !scene && !over ? callBluff : undefined} />
           {prank === 'timer' && seconds > 0 && (
             <p className="timer" key={seconds} aria-hidden="true">
               {seconds}
@@ -382,6 +402,7 @@ export function Game({ start, initialMenu }: { start: View; initialMenu?: boolea
             view={view}
             tally={tally}
             rageQuits={rageQuits}
+            record={callRecord(view.rows, calls)}
             onAgain={playAgain}
             onNoApology={() => setLine(copy.NO_APOLOGY)}
             busy={busy}

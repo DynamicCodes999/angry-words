@@ -12,13 +12,11 @@ function hairstyle(head: THREE.Group, style: Style, hair: THREE.MeshLambertMater
   const gold = paint('#ffce44', false)
   const band = paint('#2c2636')
   const hairBase = oval(head, hair, [45, 40, 42], [0, 10, -7])
-  // Paint a glint along the curve of a lock. Local coordinates
-  // keep the highlight attached when the lock is tilted or stretched.
-  const light = paint(hair.color.clone().lerp(new THREE.Color('#ffc470'), 0.11), false)
-  function glint(lock: THREE.Mesh, back = false) {
-    const side = back ? -1 : 1
-    oval(lock, light, [0.32, 0.057, 0.078], [-0.21, 0.48, side * 0.835], [-side * 0.56, -side * 0.25, 0.09])
-    oval(lock, light, [0.082, 0.05, 0.064], [0.26, 0.5, side * 0.816])
+  // Follow the front lock's curve, tucking both ends into the hair.
+  const light = paint(hair.color.clone().lerp(new THREE.Color(0xffffff), 0.035), false)
+  function glint(lock: THREE.Mesh) {
+    stroke(lock, light, 0.048, [-0.62, 0.31, 0.64], [-0.43, 0.46, 0.78],
+      [-0.18, 0.53, 0.83], [0.1, 0.54, 0.83], [0.25, 0.51, 0.75])
   }
   if (style === 'cap') {
     hairBase.scale.set(44, 33, 41)
@@ -46,12 +44,10 @@ function hairstyle(head: THREE.Group, style: Style, hair: THREE.MeshLambertMater
   } else if (style === 'puffs') {
     for (const side of [-1, 1]) {
       oval(head, fabric, [19, 12, 20], [side * 31, 33, 0], [0, 0, -side * 0.7])
-      const puff = oval(head, hair, [24, 23, 24], [side * 39, 41, -3])
-      glint(puff, true)
+      oval(head, hair, [24, 23, 24], [side * 39, 41, -3])
       for (let i = 0; i < 5; i++) {
         const a = i * Math.PI * 0.4
-        const curl = oval(head, hair, [13, 13, 13], [side * 39 + Math.sin(a) * 16, 41 + Math.cos(a) * 16, 4])
-        if (i === 0 || i === 4) glint(curl)
+        oval(head, hair, [13, 13, 13], [side * 39 + Math.sin(a) * 16, 41 + Math.cos(a) * 16, 4])
       }
       glint(oval(head, hair, [22, 12, 17], [side * 18, 29, 23], [0, 0, -side * 0.45]))
     }
@@ -66,7 +62,6 @@ function hairstyle(head: THREE.Group, style: Style, hair: THREE.MeshLambertMater
     hairBase.position.set(0, 1, -15)
     for (const side of [-1, 1]) oval(head, hair, [11, 36, 23], [side * 41, -1, 8], [0, 0, 0.13 * side])
     glint(oval(head, hair, [40, 14, 20], [0, 30, 24]))
-    glint(hairBase, true)
     stroke(head, fabric, 4, [-46, 7, 4], [-36, 36, 13], [0, 51, 11], [36, 36, 13], [46, 7, 4])
     // A daisy clip on the band.
     for (let i = 0; i < 5; i++) {
@@ -99,16 +94,14 @@ function hairstyle(head: THREE.Group, style: Style, hair: THREE.MeshLambertMater
       oval(head, trim, [3, 9, 10], [s * 60, 1, 2])
     }
     glint(oval(head, hair, [36, 16, 19], [-7, 32, 23], [0, 0, 0.32]))
-    glint(hairBase, true)
   } else if (style === 'spikes') {
     const spike = sculpt([[0, 0, 0], [15, 8, 14], [11, 20, 10, 3], [0, 35, 0, 10]])
     for (let i = -2; i <= 2; i++) {
       const lock = part(head, spike, hair, [i * 15, 34 - i * i * 3, 6], [0, 0, -i * 0.36])
       oval(lock, light, [1.8, 7.5, 2], [-2, 17, 10.7], [-0.35, 0, -0.24])
     }
-    glint(hairBase, true)
   } else {
-    glint(oval(head, hair, [22, 42, 24], [31, 15, -29], [0, 0, 0.68]), true)
+    oval(head, hair, [22, 42, 24], [31, 15, -29], [0, 0, 0.68])
     oval(head, fabric, [19, 15, 18], [22, 42, -17])
     glint(oval(head, hair, [32, 13, 16], [12, 30, 25], [0, 0, -0.47]))
     oval(head, hair, [20, 12, 14], [-23, 27, 20], [0, 0, 0.59])

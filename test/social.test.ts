@@ -2,8 +2,10 @@ import '../scripts/in-memory.ts'
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { randomUUID } from 'node:crypto'
+import { profileKey } from '../lib/db.ts'
+import { addDays } from '../lib/days.ts'
 import { dealDaily, toView } from '../lib/game.ts'
-import { acceptInvite, accountOverview, accountStats, createInvite, friendBoard, registerAccount, removeFriend, rename, saveFinish, SocialError } from '../lib/social.ts'
+import { acceptInvite, accountHistory, accountOverview, accountStats, createInvite, friendBoard, registerAccount, removeFriend, rename, saveFinish, SocialError } from '../lib/social.ts'
 
 const day = '2026-12-12'
 const won = (date = day) => toView({ ...dealDaily(date), answer: 'wrath', guesses: ['wrath'] })
@@ -65,4 +67,39 @@ test('scores stay server-side until both friends finish, and removal disconnects
   await removeFriend(b, scores.players[0].key)
   assert.equal((await friendBoard(a, day)).players.length, 1)
   assert.equal((await friendBoard(b, day)).players.length, 1)
+})
+
+test('Firebase IDs are case sensitive and paginated Daily history never crosses profiles', async () => {
+  const a = 'Google-Aa123', b = 'Google-aa123'
+  assert.notEqual(profileKey(a), profileKey(b))
+  await Promise.all([a, b].map(registerAccount))
+  for (let n = 0; n < 30; n++) await saveFinish(a, won(addDays(day, -n)))
+  const stats = await accountStats(a, day)
+  assert.deepEqual([stats.played, stats.best, stats.streak], [30, 30, 30])
+  assert.equal((await accountHistory(b)).total, 0)
+  const pages = await Promise.all([0, 1, 2, 3].map(page => accountHistory(a, page)))
+  assert.deepEqual(pages.map(p => [p.page, p.total, p.recent.length]), [[0,30,14], [1,30,14], [2,30,2], [3,30,0]])
+  assert.deepEqual(stats.recent, pages[0].recent)
+  assert.deepEqual(pages.flatMap(p => p.recent.map(r => r.day)), Array.from({ length: 30 }, (_, i) => addDays(day, -i)))
+  await assert.rejects(accountHistory(a, -1), SocialError)
+  await assert.rejects(accountHistory(a, 0.5), SocialError)
+})
+
+test('the 50-friend cap applies to both sides and a rejected invite remains usable', async () => {
+  const owner = randomUUID()
+  await registerAccount(owner)
+  const others = Array.from({ length: 51 }, () => randomUUID())
+  for (const uid of others) await registerAccount(uid)
+  for (const uid of others.slice(0, 49)) await acceptInvite(owner, await createInvite(uid))
+  const codes = await Promise.all(others.slice(49).map(uid => createInvite(uid)))
+  const outcomes = await Promise.allSettled(codes.map(code => acceptInvite(owner, code)))
+  assert.equal(outcomes.filter(r => r.status === 'fulfilled').length, 1)
+  const last = codes[outcomes.findIndex(r => r.status === 'rejected')]
+  await assert.rejects(acceptInvite(owner, last), /50 friends/)
+  await assert.rejects(acceptInvite(others[0], await createInvite(owner)), /50 friends/)
+  await removeFriend(owner, profileKey(others[0]))
+  await acceptInvite(owner, last)
+  assert.equal((await friendBoard(owner)).players.length, 51)
+  assert.equal((await friendBoard(others[0])).players.length, 1)
+  assert.equal((await accountOverview(1000)).recent.length, 0)
 })

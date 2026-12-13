@@ -1,6 +1,7 @@
 import '../scripts/in-memory.ts'
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
+import { callRecord, judgeCall } from '../lib/calls.ts'
 import { FIRST_DAY, addDays } from '../lib/days.ts'
 import { wordBonus } from '../lib/events.ts'
 import { fakeHint, lastGuess, normSays, realHint, totalOf } from '../lib/copy.ts'
@@ -297,6 +298,44 @@ test('Norm names both lies on Friday and none on Sunday', () => {
   for (const n of [1, 2, 3, 4, 5]) assert.doesNotMatch(JSON.stringify(normSays(on(SUNDAY, n))), /fake|lied|cap/)
 })
 
+test('bluff calls stay secret through hints and only count after the next valid guess', () => {
+  const round = game('wrath', ['anger', 'brawl'])
+  const pending = toView(round)
+  const hinted = toView(applyMove(round, { type: 'hint' }))
+  const finished = toView(applyMove(round, { type: 'guess', word: 'wrath' }))
+  const at = finished.rows[1].lies[0].at
+  assert.throws(() => applyMove(round, { type: 'guess', word: 'brawl' }), /already/)
+  for (const view of [pending, hinted]) {
+    for (let i = 0; i < 5; i++) assert.equal(judgeCall(view.rows[1], i), 'pending')
+    assert.equal(callRecord(view.rows, { 1: at }), '')
+  }
+  assert.equal(callRecord(finished.rows, {}), '')
+  assert.equal(callRecord(finished.rows, { 1: at }), 'Bluffs caught · 1/1')
+  assert.equal(callRecord(finished.rows, { 1: (at + 1) % 5 }), 'Bluffs caught · 0/1')
+})
+
+test('both Friday lies count, honest rows are skipped and a repeated letter is judged by position', () => {
+  const friday = on(FRIDAY, 3)
+  for (const { at } of friday.rows[1].lies) {
+    assert.equal(judgeCall(friday.rows[1], at), 'caught')
+    assert.equal(normSays(friday, at).look, 'mad')
+  }
+  const wrong = friday.rows[1].marks.findIndex((_, i) => judgeCall(friday.rows[1], i) === 'missed')
+  assert.equal(normSays(friday, wrong).look, 'laughing')
+  assert.equal(callRecord(on(SUNDAY, 3).rows, { 0: 0, 1: 1, 2: 2 }), '')
+  const repeated = { ...friday.rows[1], word: 'sassy', lies: [{ at: 2, showed: 'hit' as const }] }
+  assert.equal(judgeCall(repeated, 2), 'caught')
+  assert.equal(judgeCall(repeated, 0), 'missed')
+})
+
+test('Norm points out the decisive letter only after a real four-green loss', () => {
+  const almost = ['fight', 'brawl', 'anger', 'punch', 'shout']
+  assert.equal(toView(game('sight', almost)).answer, null)
+  const line = normSays(toView(game('sight', [...almost, 'feint'])))
+  assert.match(line.says, /FIGHT/)
+  assert.match(line.means!, /F for S/)
+})
+
 test('Friday pays a bonus for winning and Saturday doubles everything', () => {
   const total = (day: string) => toView({ ...game('wrath', ['anger', 'wrath']), day }).score.reduce((sum, line) => sum + line.points, 0)
   assert.equal(total('2026-12-10'), 600)
@@ -313,10 +352,15 @@ test('the leaderboard counts each player once a day', async () => {
   assert.deepEqual(await finishesOn(day), [0, 0, 1, 0, 0, 0, 1])
 })
 
-test('word review appears only on the results screen and skips the answer and unthemed guesses', () => {
-  const attempts = ['feint', 'apple', 'duped']
-  assert.equal(toView(game('wrath', attempts)).definitions, undefined)
-  const finished = toView(game('wrath', [...attempts, 'wrath']))
-  assert.deepEqual(finished.definitions, ['feint', 'duped'].map(word => ({ word, clue: CLUES[word] })))
-  assert.ok(toView(game('wrath', guesses)).definitions)
+test('Daily and practice reveal only the answer and its clue after a win or loss', () => {
+  const misses = ['feint', 'duped', 'anger', 'brawl', 'fight', 'punch']
+  for (const daily of [true, false]) {
+    for (const [outcome, attempts] of Object.entries({ won: ['feint', 'wrath'], lost: misses })) {
+      const result = toView({ ...game('wrath', attempts), daily })
+      assert.equal(result.status, outcome)
+      assert.equal(result.answer, 'wrath')
+      assert.equal(result.clue, CLUES.wrath)
+      assert.equal('definitions' in result, false)
+    }
+  }
 })

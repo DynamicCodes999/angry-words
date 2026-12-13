@@ -12,7 +12,7 @@ Open the **Settings** gear in either game to change what this browser saves. Onl
 
 ## Accounts, friends and game stats
 
-See [Google sign-in and admin setup](ACCOUNTS.md). Guest games work without Supabase. The menu shows live Hot Head seats and a $5 ad removal preview. Payments are off. See [post ideas](social/IDEAS.md) and the [Instagram avatar](social/norm-instagram.png).
+See [Firebase, Neon, Stripe and admin setup](ACCOUNTS.md). Guest games work without an account. Firebase verifies Google sign-in, Neon keeps account history and friendships, and Upstash runs Hot Head and aggregate counts. Reminders, additional analytics and $5 ad removal each have separate controls. See [post ideas](social/IDEAS.md) and the [Instagram avatar](social/norm-instagram.png).
 
 ## How to play
 
@@ -30,11 +30,11 @@ The tiles change color after each guess.
 - Yellow: the letter is in the word, but in a different spot.
 - Gray: the letter isn't in the word.
 
-Once the game ends, open **What your guesses mean** to see definitions for any themed guesses you missed.
-
 ## The lie
 
-After your first guess, one tile in your newest row always shows the wrong color. When you guess again, that tile gets circled in red and flips to its real color. Every row above your newest one can be trusted. The newest one can't.
+On most days, after your first guess, one tile in your newest row shows the wrong color. When you guess again, that tile gets circled in red and flips to its real color. Every row above your newest one can be trusted.
+
+Tap a tile in the dashed row to call Norm's bluff. Tap again to clear your pick or choose another tile. The next accepted guess reveals whether you caught him. On Friday either lie counts. On Sunday all tiles are honest. The optional tally appears in results and shared text, lasts until you refresh or start a new puzzle, and leaves points and streaks alone.
 
 ## Norm
 

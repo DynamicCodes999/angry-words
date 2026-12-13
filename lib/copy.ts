@@ -1,4 +1,5 @@
 import { daysBetween } from './days.ts'
+import { judgeCall } from './calls.ts'
 import { eventOn, wordBonus } from './events.ts'
 import type { Tally } from './tally.ts'
 import type { Look, Mark, PartyView, Row, View } from './types.ts'
@@ -9,7 +10,7 @@ const COLORS: Record<Mark, string> = { hit: 'green', near: 'yellow', miss: 'gray
 export type Line = { says: string; means?: string; look?: Look }
 
 /** Where Norm ends up after a guess. Every line is about something the player can see right now. */
-export function normSays(view: View): Line {
+export function normSays(view: View, call?: number): Line {
   const { status, rows, answer, day } = view
   const seed = view.id + rows.map((row) => row.word).join('')
   const word = answer?.toUpperCase()
@@ -22,6 +23,15 @@ export function normSays(view: View): Line {
     return { says: pick(lines, seed), means: 'You won!', look: 'happy' }
   }
   if (status === 'lost') {
+    const close = rows.findLast(row => row.marks.filter(mark => mark === 'hit').length === 4)
+    if (close && word) {
+      const at = close.marks.findIndex(mark => mark !== 'hit')
+      return {
+        says: `${close.word.toUpperCase()}? one letter off. that hurts.`,
+        means: `Swap the ${close.word[at].toUpperCase()} for ${word[at]} and you had ${word}.`,
+        look: 'smug',
+      }
+    }
     return {
       says: pick([`it was ${word}. want a seventh guess?`, `${word}. i was rooting against you.`], seed),
       means: 'You lost this one.',
@@ -50,7 +60,7 @@ export function normSays(view: View): Line {
     const [count, is] = hidden === 1 ? ['one', 'is'] : ['two', 'are']
     return {
       says: pick([`i lied about ${count} of those. good luck.`, `${count} of those colors ${is} fake.`], seed),
-      means: `${hidden === 1 ? 'One color' : 'Two colors'} in that row ${is} wrong. Guess again and he'll show you which.`,
+      means: 'Tap a tile to call his bluff. Your next guess reveals the truth.',
       look: 'smug',
     }
   }
@@ -62,10 +72,16 @@ export function normSays(view: View): Line {
   const truth = fakes.map(({ letter, real }) => `the ${letter} is really ${COLORS[real]}`).join(' and ')
   const [that, was] = fakes.length > 1 ? ['the', 'were'] : ['that', 'was']
   const confession = `${that} ${lie} ${was} fake.`
+  const verdict = judgeCall(exposed, call)
+  const reaction = verdict === 'caught'
+    ? pick(['who tipped you off?', 'fine, you caught me.', 'quit reading my face.'], seed)
+    : verdict === 'missed'
+      ? pick(['i told the truth on that one!', 'you fell for it.', 'wrong tile. again?'], seed)
+      : left === 1 ? confession : `fine, ${confession}`
   return {
-    says: left === 1 ? `${confession} last guess.` : `fine, ${confession}`,
+    says: left === 1 ? `${reaction} last guess.` : reaction,
     means: `${truth[0].toUpperCase()}${truth.slice(1)}. Your new row has ${hidden === 1 ? 'a wrong color' : 'two wrong colors'} too.`,
-    look: 'smug',
+    look: verdict === 'caught' ? 'mad' : verdict === 'missed' ? 'laughing' : 'smug',
   }
 }
 

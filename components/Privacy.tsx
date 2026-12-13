@@ -38,18 +38,28 @@ function readChoices(eligibility: Availability, patch: Partial<Choices> = {}): S
   }
 }
 
-export function PrivacyProvider({ children, availability }: { children: ReactNode; availability: Availability }) {
+export function PrivacyProvider({ children, availability, analyticsEnabled }: { children: ReactNode; availability: Availability; analyticsEnabled: boolean }) {
   const [snapshot, setSnapshot] = useState<Snapshot>()
   const failed = useRef(false)
   const dialog = useRef<HTMLDialogElement>(null)
   const [draft, setDraft] = useState<Partial<Choices>>({})
   const status = snapshot?.availability ?? availability
   const choices = allowed(snapshot?.decisions ?? {}, status)
+  if (!analyticsEnabled) choices.analytics = false
 
   function apply(next: Snapshot) {
     if (failed.current) return
     if (!next.storageAvailable) failed.current = true
     setSnapshot(next)
+    if (!next.decisions.analytics?.allowed || next.availability === 'signal') {
+      // Revocation from any page also clears the solo game's analytics cookies.
+      try {
+        for (const cookie of document.cookie.split(';')) {
+          const name = cookie.trim().split('=')[0]
+          if (/^awstats[\w-]*$/.test(name)) document.cookie = name + '=; Path=/; Max-Age=0'
+        }
+      } catch { /* Cookie storage may already be blocked. */ }
+    }
     // Removing a script node alone leaves third-party code running. Only reload
     // documents where the tag actually loaded, never an active Hot Head room.
     if (!allowed(next.decisions, next.availability).ads && document.querySelector('script[src*="pagead2.googlesyndication.com/"]')) {
@@ -113,8 +123,9 @@ export function PrivacyProvider({ children, availability }: { children: ReactNod
         <h2 id="privacy-title"><Gear /> Settings</h2>
         <p>Game cookies save your puzzle and Hot Head seat. The rest is optional.</p>
         <div className="privacy-options">
-          {(['stats', 'player', 'ads'] as const).map(kind => {
-            const locked = kind === 'ads' && status !== 'available'
+          {(['stats', 'player', 'analytics', 'ads'] as const).map(kind => {
+            if (kind === 'analytics' && !analyticsEnabled) return null
+            const locked = kind === 'ads' && status !== 'available' || kind === 'analytics' && status === 'signal'
             const checked = storageAvailable && !locked && selected[kind]
             return (
               <label key={kind}>
@@ -147,14 +158,15 @@ export function PrivacyProvider({ children, availability }: { children: ReactNod
   )
 }
 
-const labels = { stats: 'Save my stats', player: 'Remember my player', ads: 'Allow Google ads' }
+const labels = { stats: 'Save my stats', player: 'Remember my player', analytics: 'Share play statistics', ads: 'Allow Google ads' }
 const descriptions = {
   stats: 'Keep my points, wins and streak on this device. Daily streaks unlock Hot Head gear.',
   player: 'Save my Hot Head nickname and look for next time.',
+  analytics: 'Allow Google Analytics to measure solo games started and finished using cookies and a device identifier. We leave out words and nicknames.',
   ads: 'Google can use cookies, your IP address and browser details to limit repeats, measure ads and prevent fraud. We request non-personalized ads only.',
 }
 const explanations = {
-  signal: 'Your browser sent Global Privacy Control. We keep ads off.',
+  signal: 'Your browser sent Global Privacy Control. We keep ads and analytics off.',
   off: 'There are no ads running on Angry Words.',
   region: 'We don’t request ads in your location or when we can’t determine your country.',
   available: descriptions.ads,

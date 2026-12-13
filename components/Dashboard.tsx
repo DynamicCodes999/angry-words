@@ -9,7 +9,7 @@ import { WordPoster } from './WordPoster'
 
 type Report = {
   accounts: Awaited<ReturnType<typeof accountOverview>>
-  activity: Awaited<ReturnType<typeof activitySummary>>
+  activity: Awaited<ReturnType<typeof activitySummary>> | null
   asOf: number
 }
 
@@ -21,7 +21,6 @@ export function Dashboard() {
   if (error) return <p role="alert">{error} <button onClick={refresh}>Retry</button></p>
   if (!data) return <p role="status">Checking game stats…</p>
   const { accounts, activity, asOf } = data
-  const { daily, practice, party } = activity
   return <>
     <section className="sheet">
       <div className="club-row">
@@ -30,23 +29,25 @@ export function Dashboard() {
       </div>
       <dl className="stat-strip">
         <div><dt>Accounts</dt><dd>{accounts.total.toLocaleString()}</dd></div>
-        <div><dt>Hot Head online</dt><dd>{activity.active?.toLocaleString() ?? '—'}</dd></div>
-        <div><dt>Daily finishes</dt><dd>{activity.dailyFinishersToday?.toLocaleString() ?? '—'}</dd></div>
+        <div><dt>Hot Head online</dt><dd>{activity?.active?.toLocaleString() ?? '—'}</dd></div>
+        <div><dt>Daily finishes</dt><dd>{activity?.dailyFinishersToday?.toLocaleString() ?? '—'}</dd></div>
       </dl>
-      <p className="fine">Hot Head counts connected seats. Daily finishes count once per IP address today (UTC). Refreshed {new Date(asOf).toLocaleTimeString()}.</p>
+      {activity
+        ? <p className="fine">Hot Head counts connected seats. Daily finishes count once per IP address today (UTC). Refreshed {new Date(asOf).toLocaleTimeString()}.</p>
+        : <p className="notice" role="status">Game activity and word counts are unavailable. You can still browse registered accounts.</p>}
     </section>
-    <section className="sheet">
+    {activity && <section className="sheet">
       <h2>Last 48 hours</h2>
       <table>
         <thead><tr><th>Mode</th><th>Starts</th><th>Guesses</th><th>Solves</th></tr></thead>
-        <tbody>{([['Daily', daily], ['Practice', practice], ['Hot Head', party]] as const).map(([name, stats]) => {
+        <tbody>{([['Daily', activity.daily], ['Practice', activity.practice], ['Hot Head', activity.party]] as const).map(([name, stats]) => {
           return <tr key={name}><th>{name}</th><td>{stats.started}</td><td>{stats.guesses}</td>
             <td>{'solves' in stats ? stats.solves : stats.won}</td></tr>
         })}</tbody>
       </table>
-      <p className="fine">{daily.lost} Daily losses · {practice.lost} practice losses. A solo game starts on the first guess. Hot Head counts match starts and solved rounds.</p>
-    </section>
-    <section className="sheet">
+      <p className="fine">{activity.daily.lost} Daily losses · {activity.practice.lost} practice losses. A solo game starts on the first guess. Hot Head counts match starts and solved rounds.</p>
+    </section>}
+    {activity && <section className="sheet">
       <h2>Word counts</h2>
       <p>Accepted guesses in all three modes over the last 48 hours. Check for Daily spoilers before sharing.</p>
       <form onSubmit={e => { e.preventDefault(); setQuery(draft.toLowerCase()) }}>
@@ -65,7 +66,7 @@ export function Dashboard() {
           <b>{count.toLocaleString()}</b>
         </li>)}
       </ol>}
-    </section>
+    </section>}
     <section className="sheet">
       <h2>Registered accounts</h2>
       <p className="fine">Newest first. Dailies count saved finishes since sign-up.</p>

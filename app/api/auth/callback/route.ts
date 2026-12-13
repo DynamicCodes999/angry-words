@@ -1,7 +1,7 @@
-import { cookies } from 'next/headers'
-import { finishGoogle } from '@/lib/auth'
-import { registerAccount } from '@/lib/social'
-
-export async function GET(request: Request) {
-  return finishGoogle(request, await cookies(), registerAccount)
+// Bookmarked sign-in links from the old provider must never exchange codes.
+export function GET() {
+  return new Response(null, {
+    status: 303,
+    headers: { Location: '/account', 'Cache-Control': 'private, no-store', 'Referrer-Policy': 'no-referrer' },
+  })
 }

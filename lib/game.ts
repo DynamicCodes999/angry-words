@@ -62,9 +62,6 @@ export function toView(game: Game): View {
     score: scoreFor(game),
     clue: game.hinted || status !== 'playing' ? CLUES[game.answer] : null,
     answer: status === 'playing' ? null : game.answer,
-    definitions: status === 'playing' ? undefined : game.guesses
-      .filter((word) => word !== game.answer && ANGRY_WORDS.has(word))
-      .map((word) => ({ word, clue: CLUES[word] })),
   }
 }
 

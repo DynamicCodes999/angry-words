@@ -1,7 +1,7 @@
 import 'server-only'
 import { authReady, getAccount } from './auth.ts'
 import { isFlooding, isSameOrigin } from './guard.ts'
-import { redisOrDev } from './redis.ts'
+import { dbOrDev } from './db.ts'
 import { SocialError } from './social.ts'
 
 const reply = (status: number, data: unknown) =>
@@ -19,7 +19,7 @@ export async function privateApi(request: Request, permission: Permission, run: 
     return reply(429, { error: 'Please wait a minute and try again.' })
   }
   try {
-    const enabled = authReady() && redisOrDev
+    const enabled = authReady() && dbOrDev
     const member = enabled ? await getAccount() : null
     if (!member) {
       if (permission === 'account' && !write) return reply(200, { enabled, profile: null })

@@ -1,0 +1,6 @@
+.billing { text-align: center }
+.billing [role="status"] { font-size: 15px; font-weight: 650 }
+.billing .primary { margin-block: 8px 12px; font-size: 16px }
+.billing [role="alert"] { color: #991e14 }
+.remove-ads.paid { font-weight: 700; color: #226437; padding: 10px 0 }
+.remove-ads.paid + .ad-invitation { display: none }

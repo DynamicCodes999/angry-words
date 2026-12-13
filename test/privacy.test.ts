@@ -3,7 +3,18 @@ import { test } from 'node:test'
 import { allowed, decisionsFrom, LIFETIME, PREFERENCES, syncChoices } from '../lib/privacy.ts'
 
 const now = Date.UTC(2026, 11, 12)
-const off = { stats: false, player: false, ads: false }
+const off = { stats: false, player: false, analytics: false, ads: false }
+
+test('analytics needs a separate opt-in and stays off after a privacy signal', () => {
+  const storage = browser()
+  const other = syncChoices(storage, 'available', { ads: true, stats: true }, now)
+  assert.equal(allowed(other, 'available').analytics, false)
+  const agreed = syncChoices(storage, 'off', { analytics: true }, now + 1)
+  assert.equal(allowed(agreed, 'off').analytics, true)
+  assert.equal(allowed(agreed, 'signal').analytics, false)
+  syncChoices(storage, 'signal', {}, now + 2)
+  assert.equal(allowed(syncChoices(storage, 'available', {}, now + 3), 'available').analytics, false)
+})
 function browser() {
   const values = new Map<string, string>()
   return {

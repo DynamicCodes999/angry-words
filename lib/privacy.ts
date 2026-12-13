@@ -2,7 +2,7 @@
  * saving a nickname never renews an old permission to show ads. */
 export const PREFERENCES = 'aw-privacy-v1'
 export const LIFETIME = 180 * 24 * 60 * 60 * 1000
-const kinds = ['stats', 'player', 'ads'] as const
+const kinds = ['stats', 'player', 'analytics', 'ads'] as const
 export type Kind = (typeof kinds)[number]
 export type Choices = Record<Kind, boolean>
 export type Decisions = Partial<Record<Kind, { allowed: boolean; at: number }>>
@@ -26,6 +26,7 @@ export function allowed(decisions: Decisions, availability: Availability): Choic
   return {
     stats: decisions.stats?.allowed === true,
     player: decisions.player?.allowed === true,
+    analytics: availability !== 'signal' && decisions.analytics?.allowed === true,
     ads: availability === 'available' && decisions.ads?.allowed === true,
   }
 }
@@ -46,6 +47,10 @@ export function syncChoices(store: Store, availability: Availability, patch: Par
   const raw = store.getItem(PREFERENCES)
   const current = decisionsFrom(raw, now)
   const changes = { ...patch }
+  if (availability === 'signal') {
+    if (current.analytics?.allowed) changes.analytics = false
+    else delete changes.analytics
+  }
   // Drop old ad permissions after an opt-out or a change of eligibility.
   if (availability !== 'available') {
     if (current.ads?.allowed) changes.ads = false

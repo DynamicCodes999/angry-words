@@ -1,6 +1,11 @@
 import { cookies } from 'next/headers'
-import { startGoogle } from '@/lib/auth'
+import { signInGoogle, webOptions } from '@/lib/auth'
+import { registerAccount } from '@/lib/social'
+
+export function GET(request: Request) {
+  return webOptions(request)
+}
 
 export async function POST(request: Request) {
-  return startGoogle(request, await cookies())
+  return signInGoogle(request, await cookies(), registerAccount)
 }
