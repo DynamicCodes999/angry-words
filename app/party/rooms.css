@@ -1,45 +1,19 @@
 /* Hot Head's notice board shares the room form's paper and ink. */
 .game.party.room-door .choices { gap: clamp(12px, 1.9svh, 19px); min-width: 0 }
 .room-door .choices .room-form { gap: 14px }
-.room-door .host-room { display: grid; gap: 12px }
 .room-door .create-room { background: #ffcf43 }
 .room-door .create-room:hover:not(:disabled) { background: #ffde74 }
 .room-door .or { margin-top: 0 }
-.room-door .public-notice { font-size: 14px; font-weight: 600; margin-top: -4px }
-.room-options {
+
+.lobby-controls .room-options {
   display: flex;
   align-items: center;
-  justify-content: space-between;
+  justify-content: space-evenly;
   gap: 4px;
   width: 100%;
   flex-wrap: wrap;
+  font-size: clamp(13px, 3.9vw, 16px);
 }
-
-.lobby-controls .room-options { justify-content: space-evenly; font-size: clamp(13px, 3.9vw, 16px) }
-.visibility {
-  display: inline-flex;
-  background: #f5ead6;
-  border: 2px solid var(--ink);
-  border-radius: var(--wobble-small);
-  overflow: hidden;
-}
-
-.game .visibility button {
-  min-height: 38px;
-  padding: 4px clamp(9px, 2vw, 15px);
-  background: transparent;
-  color: var(--ink);
-  box-shadow: none;
-  border: 0;
-  border-radius: 0;
-  font-size: 16px;
-  font-weight: 750;
-  transform: none;
-}
-
-.game .visibility button[aria-pressed="true"] { background: var(--ink); color: #fff8de }
-.game .visibility button[aria-pressed="false"]:hover { background: #ffdc78 }
-.game .visibility button:focus-visible { outline: 3px solid #f57c13; outline-offset: -4px }
 
 .public-rooms {
   min-width: 0;
@@ -115,8 +89,6 @@
   .empty-rooms p { font-size: 15px }
 }
 @media (max-width: 390px) {
-  .game .visibility button { padding-inline: 7px; font-size: 14px }
-  .room-options { justify-content: space-evenly }
   .room-options .room-settings-trigger { font-size: 14px }
 }
 

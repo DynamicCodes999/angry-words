@@ -49,7 +49,7 @@ export const isRoomCode = (code: unknown): code is string => typeof code === 'st
 export function parsePartyMove(text: string): PartyMove | null {
   if (text.length > 512) return null
   try {
-    const { type, code, token, name, word, line, letters, auto, outfit: raw, settings: rules, listing } = JSON.parse(text)
+    const { type, code, token, name, word, line, letters, auto, outfit: raw, settings: rules, listing, target, round, row } = JSON.parse(text)
     const outfit = readOutfit(raw)
     if (raw !== undefined && !outfit) return null
     if (auto !== undefined && typeof auto !== 'boolean') return null
@@ -58,7 +58,9 @@ export function parsePartyMove(text: string): PartyMove | null {
     if (type === 'create' || type === 'join' || type === 'quickplay' || type === 'publicJoin') {
       if (typeof name !== 'string' || name.length > 40) return null
       const customization = outfit ? { outfit } : {}
-      if (type === 'create') return { type, name, ...customization, ...(settings && { settings }) }
+      // Older clients send rules on creation. Validate them above, but only
+      // an authenticated host in the lobby can apply rules or publish a room.
+      if (type === 'create') return { type, name, ...customization }
       const entrant = { name, ...customization, ...(auto === true && { auto }) }
       if (type === 'quickplay') return { type, ...entrant }
       if (type === 'publicJoin') {
@@ -72,9 +74,20 @@ export function parsePartyMove(text: string): PartyMove | null {
     if (type === 'settings' && settings) return { type, code, token, settings }
     if (type === 'outfit' && outfit) return { type, code, token, outfit }
     if (type === 'start' || type === 'again' || type === 'leave') return { type, code, token }
-    if (type === 'guess' && typeof word === 'string' && /^[a-z]{5}$/.test(word)) return { type, code, token, word }
-    if (type === 'heckle' && Number.isInteger(line) && line >= 0 && line < HECKLES.length) return { type, code, token, line }
-    if (type === 'draft' && typeof letters === 'string' && /^[a-z]{0,5}$/.test(letters)) return { type, code, token, letters }
+    // Legacy clients omit both fields. A partial turn identifier is never valid.
+    const timed = round !== undefined || row !== undefined
+    if (timed && (!Number.isSafeInteger(round) || round < 1 || !Number.isSafeInteger(row) || row < 0)) return null
+    if (type === 'guess' && typeof word === 'string' && /^[a-z]{5}$/.test(word)) {
+      return { type, code, token, word, ...(timed && { round, row }) }
+    }
+    if (type === 'heckle' && Number.isInteger(line) && line >= 0 && line < HECKLES.length) {
+      if (!timed && target === undefined) return { type, code, token, line }
+      if (!timed || typeof target !== 'string' || !/^[a-f0-9]{8}$/.test(target)) return null
+      return { type, code, token, line, target, round, row }
+    }
+    if (type === 'draft' && typeof letters === 'string' && /^[a-z]{0,5}$/.test(letters)) {
+      return { type, code, token, letters, ...(timed && { round, row }) }
+    }
   } catch {
     // Not JSON, so not a move.
   }

@@ -1,6 +1,6 @@
 'use client'
 
-import { useEffect, useRef, useState } from 'react'
+import { memo, useEffect, useRef, useState } from 'react'
 import { PlayerPortrait } from './PlayerPortrait'
 import { FacePaint, Norm } from './Norm'
 import type { Cue, World } from './world'
@@ -11,7 +11,7 @@ export type Stamp = { text: string; happy: boolean; key: string }
  * One scene per visible stage, shared by the covers, player preview and rooftop.
  * Keep the room and the current outfit mounted through a graphics restart.
  */
-export function Stage({ stamp, ...cue }: Cue & { stamp?: Stamp | null }) {
+export const Stage = memo(function Stage({ stamp, ...cue }: Cue & { stamp?: Stamp | null }) {
   const box = useRef<HTMLDivElement>(null)
   const world = useRef<World | null>(null)
   const latest = useRef(cue)
@@ -80,4 +80,4 @@ export function Stage({ stamp, ...cue }: Cue & { stamp?: Stamp | null }) {
       )}
     </div>
   )
-}
+})

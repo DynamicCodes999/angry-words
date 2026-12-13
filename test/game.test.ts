@@ -11,8 +11,8 @@ import { parseMove } from '../lib/guard.ts'
 import { countFinish, finishesOn } from '../lib/leaderboard.ts'
 import { seal, unseal } from '../lib/secret.ts'
 import { addGame, EMPTY_TALLY, streakOn, type Tally } from '../lib/tally.ts'
-import { BLUFFS, PRANKS, beatsAfter, dealTricks } from '../lib/tricks.ts'
-import { ANGRY_WORDS, CLUES } from '../lib/words.ts'
+import { BLUFFS, PRANKS, REGULAR_PRANKS, beatsAfter, cipherGlyph, dealTricks } from '../lib/tricks.ts'
+import { ANGRY_WORDS, ANSWERS, CLUES, EXTRA_ANGRY_WORDS } from '../lib/words.ts'
 
 const game = (answer: string, guesses: string[] = []): Game => ({ id: 'test', day: '2026-12-10', daily: false, answer, guesses, hinted: false })
 const tricked = (a: string[], b: string[]) => a.filter((m, i) => m !== b[i]).length
@@ -21,12 +21,21 @@ test('every angry word is a five-letter word players can type', () => {
   for (const word of ANGRY_WORDS) assert.ok(DICTIONARY.has(word), word)
 })
 
-test('Daily admits every themed answer, rejects other words without spending a guess, and practice stays open', () => {
+test('Daily admits every themed answer and extra angry word, rejects other words without spending a guess, and practice stays open', () => {
   const start = { ...game('wrath'), daily: true }
-  assert.ok(ANGRY_WORDS.size >= 1000)
-  for (const word of ANGRY_WORDS) {
+  assert.ok(ANSWERS.length >= 1000)
+  assert.ok(EXTRA_ANGRY_WORDS.length >= 900)
+  assert.equal(ANGRY_WORDS.size, ANSWERS.length + EXTRA_ANGRY_WORDS.length)
+  for (const word of ANSWERS) {
     assert.match(word, /^[a-z]{5}$/)
     assert.ok(CLUES[word]?.trim(), word)
+  }
+  for (const word of ['bitch', 'fucks', 'shits', 'sword', 'rifle', 'noose', 'skull', 'taser']) {
+    assert.ok(ANGRY_WORDS.has(word), word)
+    assert.ok(!CLUES[word], `${word} stays a guess rather than a daily answer`)
+  }
+  for (const word of ANGRY_WORDS) {
+    assert.match(word, /^[a-z]{5}$/)
     const accepted = applyMove(start, { type: 'guess', word })
     assert.deepEqual(accepted.guesses, [word])
     assert.equal(toView(accepted).rows[0].angry, true)
@@ -41,8 +50,9 @@ test('Daily admits every themed answer, rejects other words without spending a g
 })
 
 test('one complete daily cycle uses the whole answer pool before repeating', () => {
-  const cycle = Array.from({ length: ANGRY_WORDS.size }, (_, i) => dealDaily(addDays('2026-12-11', i)).answer)
-  assert.deepEqual(new Set(cycle), ANGRY_WORDS)
+  const answers = new Set(ANSWERS)
+  const cycle = Array.from({ length: ANSWERS.length }, (_, i) => dealDaily(addDays('2026-12-11', i)).answer)
+  assert.deepEqual(new Set(cycle), answers)
   assert.equal(dealDaily(addDays('2026-12-11', cycle.length)).answer, cycle[0])
 })
 
@@ -116,6 +126,36 @@ test('No Lies Sunday keeps the colors honest even during a fake win or a real wi
   }
 })
 
+test('Wild Wednesday keeps a per-player secret letter gray on every non-winning guess and reveals it only when the game ends', () => {
+  const wednesday = '2026-12-09'
+  const wildLetters = new Set(Array.from({ length: 40 }, () => dealDaily(wednesday).wild))
+  assert.ok(wildLetters.size > 1, 'each player rolls their own wild letter')
+  for (const letter of wildLetters) assert.match(letter!, /^[a-z]$/)
+
+  // Force wild letter 'r' on answer 'wrath': 'r' is a hit in 'brawl' and a near in 'anger',
+  // and must stay gray (miss) even while Norm places a lie on a non-wild tile.
+  const base: Game = { ...game('wrath', ['brawl', 'anger']), day: wednesday, daily: true, wild: 'r' }
+  const mid = toView(base)
+  assert.equal(mid.status, 'playing')
+  assert.equal('wild' in mid, false, 'wild letter never leaks mid-game')
+  assert.equal(mid.rows[0].marks[1], 'miss', 'hit on wild letter stays gray')
+  assert.equal(mid.rows[1].marks[4], 'miss', 'near on wild letter stays gray even on a lying row')
+  assert.equal(mid.rows[1].hiddenLies, 1)
+
+  const exposed = toView({ ...base, guesses: ['brawl', 'anger', 'irate'] })
+  assert.equal(exposed.rows[1].marks[4], 'miss')
+  assert.ok(exposed.rows[1].lies.every(({ at }) => base.guesses[1][at] !== 'r'), 'Norm never lies on the wild letter')
+
+  const won = toView({ ...base, guesses: ['brawl', 'wrath'] })
+  assert.equal(won.status, 'won')
+  assert.deepEqual(won.rows[1].marks, ['hit', 'hit', 'hit', 'hit', 'hit'])
+  assert.equal(won.wild, 'r')
+
+  const lost = toView({ ...base, guesses: ['brawl', 'anger', 'irate', 'fumes', 'scowl', 'taunt'] })
+  assert.equal(lost.status, 'lost')
+  assert.equal(lost.wild, 'r')
+})
+
 function checkPranks({ pranks }: ReturnType<typeof dealTricks>) {
   assert.deepEqual(Object.keys(pranks), ['2', '3', '4', '5'])
   assert.equal(new Set(Object.values(pranks)).size, 4)
@@ -123,15 +163,16 @@ function checkPranks({ pranks }: ReturnType<typeof dealTricks>) {
   const layouts = ['mirror', 'detour', 'keyboard']
   assert.equal([3, 4].filter(turn => layouts.includes(pranks[turn]!)).length, 1)
   assert.equal(Object.values(pranks).filter(prank =>
-    ['yoink', 'timer', 'ink', 'blackout', 'echo', 'autocorrect'].includes(prank!)
+    ['yoink', 'timer', 'ink', 'blackout', 'echo', 'autocorrect', 'wingdings'].includes(prank!)
   ).length, 2)
 }
 
-test('daily tricks survive reloads, never overlap yesterday, and cover each pool every three days', () => {
+test('daily tricks survive reloads, never overlap yesterday, cover regular pools, and keep wingdings rare', () => {
   const on = (i: number) => dealTricks(toView(dealDaily(addDays(FIRST_DAY, i))))
   let previous = on(-1)
   const typing = new Set<string>()
   const misses = new Set<string>()
+  let wingdingsDays = 0
   for (let i = 0; i < 3654; i++) {
     const current = on(i)
     const { pranks, bluffs, index } = current
@@ -140,7 +181,9 @@ test('daily tricks survive reloads, never overlap yesterday, and cover each pool
     checkPranks(current)
     assert.ok(Object.keys(bluffs).every((n) => +n >= 3 && +n <= 5))
     assert.equal(Object.keys(bluffs).length, 2)
-    for (const prank of Object.values(pranks)) {
+    const values = Object.values(pranks)
+    if (values.includes('wingdings')) wingdingsDays++
+    for (const prank of values) {
       assert.ok(prank && !Object.values(previous.pranks).includes(prank))
       typing.add(prank)
     }
@@ -149,7 +192,7 @@ test('daily tricks survive reloads, never overlap yesterday, and cover each pool
       misses.add(bluff)
     }
     if (i % 3 === 2) {
-      assert.deepEqual(typing, new Set(PRANKS))
+      if (!typing.has('wingdings')) assert.deepEqual(typing, new Set(REGULAR_PRANKS))
       assert.deepEqual(misses, new Set(BLUFFS))
       typing.clear()
       misses.clear()
@@ -157,6 +200,12 @@ test('daily tricks survive reloads, never overlap yesterday, and cover each pool
     assert.notEqual(fakeHint(index).says, fakeHint(previous.index).says)
     assert.notDeepEqual(lastGuess(index), lastGuess(previous.index))
     previous = current
+  }
+  assert.ok(wingdingsDays >= 350 && wingdingsDays <= 380, `expected ~10% wingdings rarity, got ${wingdingsDays}/3654`)
+  assert.ok(PRANKS.includes('wingdings'))
+  for (const style of [0, 1, 2]) {
+    const glyphs = [...'abcdefghijklmnopqrstuvwxyz'].map(ch => cipherGlyph(ch, style))
+    assert.equal(new Set(glyphs).size, 26, `style ${style} has 26 distinct glyphs`)
   }
 })
 

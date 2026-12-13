@@ -39,9 +39,14 @@ export type View = {
   clue: string | null
   /** Null until the game is over. */
   answer: string | null
+  /** Secret wild letter on Wild Wednesday. Omitted until the game is over. */
+  wild?: string
 }
 
 export type Move = { type: 'guess'; word: string } | { type: 'hint' } | { type: 'new' }
+
+/** Rubber duck's index in HECKLES. */
+export const DUCK = 2
 
 /** Hot Head: friends pass Norm around until he blows up on someone. */
 export type PartyPlayer = {
@@ -88,6 +93,8 @@ export type PartyView = {
   nextRound: { inMs: number; first: string | null } | null
   /** A spectator tossed something at Norm. `line` picks from the heckles, `at` tells one yell from the next. */
   heckle: { from: string; line: number; at: number } | null
+  /** The whole room gets one duck trap each round. It outlasts the throw animation. */
+  duck?: { from: string; target: string; phase: 'armed' | 'bounced' | 'spent' }
   winner: string | null
 }
 
@@ -95,16 +102,16 @@ export type PartyView = {
 export type Seat = { code: string; id: string; token: string }
 
 /** What whoever has Norm has typed so far. */
-export type Draft = { by: string; letters: string }
+export type Draft = { by: string; letters: string; round: number; row: number }
 
 export type PartyMove =
-  | { type: 'create'; name: string; outfit?: Outfit; settings?: RoomSettings }
+  | { type: 'create'; name: string; outfit?: Outfit }
   | { type: 'settings'; code: string; token: string; settings: RoomSettings }
   | { type: 'quickplay'; name: string; outfit?: Outfit; auto?: boolean }
   | { type: 'publicJoin'; listing: string; name: string; outfit?: Outfit; auto?: boolean }
   | { type: 'join'; code: string; name: string; outfit?: Outfit; auto?: boolean }
   | { type: 'outfit'; code: string; token: string; outfit: Outfit }
   | { type: 'start' | 'again' | 'leave'; code: string; token: string }
-  | { type: 'guess'; code: string; token: string; word: string }
-  | { type: 'heckle'; code: string; token: string; line: number }
-  | { type: 'draft'; code: string; token: string; letters: string }
+  | { type: 'guess'; code: string; token: string; word: string; round?: number; row?: number }
+  | { type: 'heckle'; code: string; token: string; line: number; target?: string; round?: number; row?: number }
+  | { type: 'draft'; code: string; token: string; letters: string; round?: number; row?: number }

@@ -4,13 +4,13 @@ import { EventEmitter } from 'node:events'
 import type { PartyActivity } from './activity.ts'
 import { CHANGED, candidates, findListing, load, renewListing, save } from './directory.ts'
 import { DICTIONARY } from './dictionary.ts'
-import { markRow, Nope } from './game.ts'
+import { mark, markRow, Nope } from './game.ts'
 import { blockedNickname, displayNickname } from './nickname.ts'
 import { preset, type Outfit } from './outfit.ts'
 import { hasRedis, redis, redisOrDev, subscribe } from './redis.ts'
 import { DEFAULT_SETTINGS, HEART_POINTS, type RoomSettings } from './roomSettings.ts'
 import { roll } from './secret.ts'
-import type { PartyMove, PartyView, Seat } from './types.ts'
+import { DUCK, type Draft, type PartyMove, type PartyView, type Seat } from './types.ts'
 import { ANGRY_WORDS, CLUES, deck } from './words.ts'
 
 export const partyOn = redisOrDev
@@ -60,12 +60,25 @@ export type Room = {
   safeUntil?: number
   ended: (NonNullable<PartyView['ended']> & { at: number }) | null
   heckle: PartyView['heckle']
+  duck?: PartyView['duck']
   winner: string | null
+}
+
+const pendingReads = new Map<string, Promise<string | null>>()
+
+/** Coalesce simultaneous read-only room loads on Redis so an 8-player room shares one GET. */
+function loadShared(code: string) {
+  if (!hasRedis) return load(code)
+  const existing = pendingReads.get(code)
+  if (existing) return existing
+  const request = load(code).finally(() => pendingReads.delete(code))
+  pendingReads.set(code, request)
+  return request
 }
 
 /** What everyone in the room sees right now, and when that changes next on its own. Null if there is no such room. */
 export async function lookAt(code: string, now = Date.now(), watcher?: { id: string; proofs: Set<string> }) {
-  const saved = await load(code)
+  const saved = await loadShared(code)
   if (!saved) return null
   const room = catchUp(JSON.parse(saved), now)
   const seat = watcher && room.players.find(p => p.id === watcher.id && !p.left && watcher.proofs.has(p.token))
@@ -78,25 +91,35 @@ export async function lookAt(code: string, now = Date.now(), watcher?: { id: str
 }
 
 /** Makes a move and saves it. A new player also gets back their seat. */
-export async function act(move: PartyMove, now = Date.now()): Promise<{ view: PartyView; seat?: Seat; activity?: PartyActivity }> {
+export async function act(move: Extract<PartyMove, { type: 'draft' }>, now?: number): Promise<{ activity?: PartyActivity }>
+export async function act(move: Exclude<PartyMove, { type: 'draft' }>, now?: number): Promise<{ view: PartyView; seat?: Seat; activity?: PartyActivity }>
+export async function act(move: PartyMove, now?: number): Promise<{ view?: PartyView; seat?: Seat; activity?: PartyActivity }>
+export async function act(move: PartyMove, now = Date.now()): Promise<{ view?: PartyView; seat?: Seat; activity?: PartyActivity }> {
   if (move.type === 'create') {
     for (let tries = 0; tries < 8; tries++) {
       const player = newPlayer(move.name, [], move.outfit)
-      const room = newRoom(newCode(), player, move.settings)
+      const room = newRoom(newCode(), player)
       if (await save(room.code, null, room, now)) return { view: toPartyView(room, now), seat: seatOf(room, player) }
     }
     throw new Error('No free room code after 8 tries')
   }
-  if (move.type === 'draft') return showDraft(move.code, move.token, move.letters, now)
+  if (move.type === 'draft') return showDraft(move, now)
   if (move.type === 'quickplay' || move.type === 'publicJoin') return joinPublic(move, now)
 
   // Two moves at once would erase each other, so a move only saves if the room hasn't changed since it was read.
+  let submittedTurn: { round: number; row: number } | undefined
   for (let tries = 0; tries < 8; tries++) {
     const saved = await load(move.code)
     if (!saved) throw new Nope("that room's gone. start a new one")
     const room = catchUp(JSON.parse(saved), now)
     const player = move.type === 'join' ? newPlayer(move.name, room.players, move.outfit, move.auto) : room.players.find((p) => p.token === move.token)
     if (!player || player.left) throw new Nope("you're not in this room. join it again")
+    if (move.type === 'guess') {
+      // Keep even a legacy submission on its first turn across a storage retry.
+      // A duck can give the same player the next turn, too.
+      submittedTurn ??= { round: move.round ?? room.round, row: move.row ?? room.guesses.length }
+      checkTurn(room, submittedTurn)
+    }
     const wasLobby = room.status === 'lobby'
     applyMove(room, player, move, now)
     // Losing a race to throw shouldn't broadcast a duplicate or compete with a pass.
@@ -141,19 +164,28 @@ async function joinPublic(move: Extract<PartyMove, { type: 'quickplay' | 'public
   }
   if (duplicate) throw new NicknameError('That name is taken. Try a different nickname.')
   throw new Nope(move.type === 'quickplay'
-    ? 'No open rooms. Create a public room to get one going!'
+    ? 'No open rooms. Create one, then switch it to Public in Room settings.'
     : 'That room is no longer open. Try another one.')
 }
 
+function checkTurn(room: Room, { round, row }: { round?: number; row?: number }) {
+  if ((round !== undefined || row !== undefined) && (room.round !== round || room.guesses.length !== row)) {
+    throw new Nope('That turn has ended.')
+  }
+}
+
 /** Whoever has Norm shows everyone what they're typing. Nothing is saved. */
-async function showDraft(code: string, token: string, letters: string, now: number) {
-  const saved = await load(code)
+async function showDraft(move: Extract<PartyMove, { type: 'draft' }>, now: number) {
+  const { code, token, letters } = move
+  const saved = await loadShared(code)
   if (!saved) throw new Nope("that room's gone. start a new one")
   const room = catchUp(JSON.parse(saved), now)
   const player = room.players.find((p) => p.token === token)
   if (!player || room.holder !== player.id) throw new Nope("it's someone else's turn.")
-  await tell(code, JSON.stringify({ by: player.id, letters }))
-  return { view: toPartyView(room, now) }
+  checkTurn(room, move)
+  const draft: Draft = { by: player.id, letters, round: room.round, row: room.guesses.length }
+  await tell(code, JSON.stringify(draft))
+  return {}
 }
 
 export function applyMove(room: Room, player: Player, move: Exclude<PartyMove, { type: 'draft' | 'quickplay' | 'publicJoin' }>, now: number) {
@@ -194,9 +226,18 @@ export function applyMove(room: Room, player: Player, move: Exclude<PartyMove, {
     case 'leave':
       return leave(room, player, now)
     case 'heckle':
-      if (player.left || room.status !== 'playing' || room.ended || player.id === room.holder) return
+      if (player.left || room.status !== 'playing' || room.ended || !room.holder || player.id === room.holder) return
       // A simultaneous throw loses the race quietly. The first is broadcast to everyone.
       if (room.heckle && now - room.heckle.at < HECKLE_SHOWS) return
+      // Bind the trap to the turn the thrower saw, even on a storage retry.
+      // Throws from older clients have no turn information and stay cosmetic.
+      if (move.target !== undefined) {
+        if (move.target !== room.holder || move.round !== room.round || move.row !== room.guesses.length) return
+        if (move.line === DUCK) {
+          if (room.duck) return
+          room.duck = { from: player.id, target: room.holder, phase: 'armed' }
+        }
+      }
       room.heckle = { from: player.id, line: move.line, at: now }
       return
     case 'guess':
@@ -215,12 +256,20 @@ function guess(room: Room, player: Player, word: string, now: number) {
   earnHeart(room, player, word === room.answer ? HEART_POINTS.solve : angry ? HEART_POINTS.angry : HEART_POINTS.pass)
   if (word === room.answer) {
     player.solves++
+    delete room.duck
     room.ended = { how: 'solved', who: player.id, answer: room.answer, at: now }
     room.holder = null
     return
   }
   // A hot pass sends Norm back the other way. Ordinary passes can still surprise you.
   player.passes = (player.passes ?? 0) + 1
+  // Count the pass and keep its row, but send Norm back once with a fresh turn.
+  if (!angry && room.duck?.phase === 'armed' && room.duck.target === player.id) {
+    room.duck.phase = 'bounced'
+    room.reversed = false
+    room.turnEndsAt = now + turnLength(room)
+    return
+  }
   const reverse = angry || roll(room.seed, room.round, room.guesses.length, 'turn') % 100 < 15
   room.reversed = alive(room).length > 2 && reverse
   if (room.reversed) room.direction = room.direction === 1 ? -1 : 1
@@ -238,6 +287,7 @@ function earnHeart(room: Room, player: Player, earned: number) {
 }
 
 function passToNext(room: Room, from: string, now: number) {
+  if (room.duck) room.duck.phase = 'spent'
   room.holder = nextAfter(room, from)
   if (!room.holder) return
   room.turnEndsAt = now + turnLength(room)
@@ -268,6 +318,7 @@ export function catchUp(room: Room, now: number): Room {
     holder.lives = (holder.lives ?? (room.settings ?? DEFAULT_SETTINGS).lives) - 1
     holder.out = holder.lives === 0
     if (holder.out) holder.points = 0
+    delete room.duck
     room.ended = { how: 'boom', who: holder.id, answer: room.answer, at: boom }
     room.holder = null
     if (alive(room).length < 2) finish(room)
@@ -277,6 +328,7 @@ export function catchUp(room: Room, now: number): Room {
 
 function startRound(room: Room, at: number, holder: string | null) {
   room.round++
+  delete room.duck
   // The room's own shuffle of the answers, so no word comes up twice in one room.
   const words = deck(room.seed)
   Object.assign(room, {
@@ -292,6 +344,7 @@ function startRound(room: Room, at: number, holder: string | null) {
 }
 
 function finish(room: Room) {
+  delete room.duck
   room.status = 'over'
   room.holder = null
   room.winner = alive(room)[0]?.id ?? room.ended?.who ?? null
@@ -343,6 +396,7 @@ export function toPartyView(room: Room, now: number): PartyView {
   const burnt = playing ? Math.min(5, Math.floor((6 * (now - room.fuseLit)) / fuse)) : 0
   const fakeAt = playing ? fakeOutAt(room) : null
   const marking = { id: `${room.seed}:${room.round}`, answer: room.answer, guesses: room.guesses.map((g) => g.word) }
+  const truths = marking.guesses.map((word) => mark(word, room.answer))
   const last = room.guesses.length - 1
 
   return {
@@ -356,13 +410,14 @@ export function toPartyView(room: Room, now: number): PartyView {
     })),
     round: room.round,
     // Keep the angry flag for the hot-pass animation.
-    rows: room.guesses.map((g, row) => ({ ...markRow(marking, row, row ? 1 : 0, playing && row === last), by: g.by })),
+    rows: room.guesses.map((g, row) => ({ ...markRow(marking, row, row ? 1 : 0, playing && row === last, truths), by: g.by })),
     holder: room.holder,
     turnMs: playing ? Math.max(0, boomAt(room) - now) : null,
     rage: room.ended?.how === 'boom' ? 6 : room.status === 'lobby' ? 2 : burnt,
     faking: fakeAt !== null && now >= fakeAt && now < fakeAt + FAKE_OUT,
     reversed: playing && room.reversed,
-    dropped: playing && last >= 0 && (ANGRY_WORDS.has(room.guesses[last].word) || roll(room.seed, room.round, last, 'drop') % 100 < 12),
+    dropped: playing && room.duck?.phase !== 'bounced' && last >= 0 &&
+      (ANGRY_WORDS.has(room.guesses[last].word) || roll(room.seed, room.round, last, 'drop') % 100 < 12),
     ...(room.status === 'over' ? { finalWord: room.answer } : {}),
     clue: room.status === 'over' || room.ended || burnt >= 3 ? CLUES[room.answer] : null,
     ended: room.ended && { how: room.ended.how, who: room.ended.who, answer: room.ended.answer },
@@ -371,14 +426,15 @@ export function toPartyView(room: Room, now: number): PartyView {
       first: nextAfter(room, room.ended.who),
     } : null,
     heckle: playing && room.heckle && now - room.heckle.at < HECKLE_SHOWS ? room.heckle : null,
+    ...(playing && room.duck && { duck: { ...room.duck } }),
     winner: room.winner,
   }
 }
 
-function newRoom(code: string, host: Player, settings = DEFAULT_SETTINGS): Room {
+function newRoom(code: string, host: Player): Room {
   return {
     code,
-    settings,
+    settings: { ...DEFAULT_SETTINGS },
     seed: randomUUID(),
     status: 'lobby',
     host: host.id,
@@ -436,11 +492,51 @@ async function tell(code: string, message: string) {
   else dev.news.emit(code, message)
 }
 
+type Channel = { listeners: Set<(message: string) => void>; stop: AbortController; done: Promise<void>; failed: () => unknown }
+const channels = new Map<string, Channel>()
+
+/** Share one Redis subscription per room in this process instead of one per seat. */
+async function listenRedis(code: string, heard: (message: string) => void, signal: AbortSignal) {
+  if (signal.aborted) return
+  let channel = channels.get(code)
+  if (!channel) {
+    const listeners = new Set<(message: string) => void>()
+    const stop = new AbortController()
+    let failure: unknown
+    const done = subscribe(`party:${code}`, (message) => {
+      for (const fn of listeners) fn(message)
+    }, stop.signal).catch((error) => {
+      if (!stop.signal.aborted) failure = error
+    }).finally(() => {
+      if (channels.get(code)?.stop === stop) channels.delete(code)
+    })
+    channel = { listeners, stop, done, failed: () => failure }
+    channels.set(code, channel)
+  }
+  channel.listeners.add(heard)
+  let onAbort: (() => void) | undefined
+  const left = new Promise<void>((resolve) => {
+    onAbort = () => resolve()
+    signal.addEventListener('abort', onAbort, { once: true })
+  })
+  try {
+    await Promise.race([channel.done, left])
+    if (!signal.aborted && channel.failed()) throw channel.failed()
+  } finally {
+    if (onAbort) signal.removeEventListener('abort', onAbort)
+    channel.listeners.delete(heard)
+    if (!channel.listeners.size) {
+      channel.stop.abort()
+      if (channels.get(code) === channel) channels.delete(code)
+    }
+  }
+}
+
 /** Calls `heard` with everything told to the room, until `signal` aborts. */
 export async function listen(code: string, heard: (message: string) => void, signal: AbortSignal) {
-  if (hasRedis) return subscribe(`party:${code}`, heard, signal)
+  if (hasRedis) return listenRedis(code, heard, signal)
   dev.news.on(code, heard)
-  await new Promise((resolve) => signal.addEventListener('abort', resolve))
+  await new Promise((resolve) => signal.addEventListener('abort', resolve, { once: true }))
   dev.news.off(code, heard)
 }
 

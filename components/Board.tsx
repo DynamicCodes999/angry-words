@@ -1,4 +1,6 @@
+import { memo } from 'react'
 import { judgeCall, type Calls } from '@/lib/calls'
+import { cipherGlyph } from '@/lib/tricks'
 import type { Mark, Row } from '@/lib/types'
 
 const LETTERS = [0, 1, 2, 3, 4]
@@ -12,13 +14,14 @@ type Props = {
   active?: boolean
   invalid?: number
   echo?: boolean
+  cipher?: number
   room?: boolean
   calls?: Calls
   onCall?: (column: number) => void
 }
 
 /** Keep row keys stable when another guess arrives. */
-export function Board({ rows, draft, size = 6, bonus = 0, active = true, invalid = 0, echo = false, room = false, calls, onCall }: Props) {
+export const Board = memo(function Board({ rows, draft, size = 6, bonus = 0, active = true, invalid = 0, echo = false, cipher, room = false, calls, onCall }: Props) {
   const justExposed = rows.length - 2
   return (
     <div className="board" role="group" aria-label={room ? 'Room guesses' : 'Your guesses'}>
@@ -44,6 +47,7 @@ export function Board({ rows, draft, size = 6, bonus = 0, active = true, invalid
               const lied = corrected.some(({ at }) => at === i)
               const call = i === pick ? verdict : undefined
               const label = row ? `${word[i]}, ${lied ? 'corrected to ' : ''}${SPOKEN[row.marks[i]]}` : word[i] || 'empty'
+              const shown = typing && cipher !== undefined && word[i] ? cipherGlyph(word[i], cipher) : word[i]
               return (
                 <div
                   className="tile"
@@ -57,7 +61,7 @@ export function Board({ rows, draft, size = 6, bonus = 0, active = true, invalid
                   data-mark={row?.marks[i]}
                   data-lied={lied || undefined}
                 >
-                  {choose ? <span aria-hidden="true">{word[i]}</span> : word[i]}
+                  {choose ? <span aria-hidden="true">{shown}</span> : shown}
                   {choose && (
                     <button className="link call-tile" type="button" aria-pressed={i === pick}
                       aria-label={`Call tile ${i + 1} a lie. ${label}`}
@@ -90,4 +94,4 @@ export function Board({ rows, draft, size = 6, bonus = 0, active = true, invalid
       })}
     </div>
   )
-}
+})

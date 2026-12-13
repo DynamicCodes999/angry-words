@@ -68,6 +68,7 @@ export function Results({ view, tally, rageQuits, record, onAgain, onNoApology, 
       <h2>{view.status === 'won' ? `You got it in ${view.rows.length}!` : 'Norm wins this one'}</h2>
       {view.answer && <AnswerTiles word={view.answer} />}
       <p>{view.clue}</p>
+      {view.wild && <p className="wild-reveal">Your wild letter was <strong>{view.wild.toUpperCase()}</strong>.</p>}
       {record && <strong className="bluff-record">{record}</strong>}
       <div className="actions" ref={actions}>
         <button type="button" className="primary" onClick={again} disabled={busy}>

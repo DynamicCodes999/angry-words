@@ -1013,13 +1013,92 @@ export const CLUES: Record<string, string> = {
 }
 
 export const ANSWERS = Object.keys(CLUES)
-export const ANGRY_WORDS = new Set(ANSWERS)
+
+/** Extra five-letter words about anger, violence, weapons, conflict, chaos, insults and swearing
+ * accepted as Daily guesses and Hot Head angry passes, without changing the curated daily answer pool. */
+export const EXTRA_ANGRY_WORDS = `
+abyss acidy acute ahole ailed arrow arsed arsey ashed asses awful balls barky baste baton bawds
+bawdy belch belie bilks bimbo bitch blams bloat boars bodge bogey bogus bolix bolox bombe bones
+booby botch bozos brick brink bulky bunco bunko burps butch cabal cadge cagey cants cedes cells
+chaff chaps chasm chock chode choky chuff churn clack claps clapt clasp cleve clipt clogs cobra
+cocks cocky coils colic coots corps corse coven cozen crabs crams craps crapy crave crawl craze
+creak crept crick crier croak crocs crone cronk crony cruds crudy crust crypt culls cully culpa
+cults cunts cutup cynic cysts daffy damme dangs darer darks darts dazer dazes deads debag debts
+decay demur dense deuce diced dicer dices dicey dicks dicky dingo dingy dippy direr dirge dirks
+dirts ditsy ditzy djinn dodgy dodos dogma dolor doomy doped doper dopes dorks dorky dotty doubt
+dowdy drabs drain drear dregs droll drone droog drool droop dropt dross drugs drunk duffs dufus
+dulls dully dumbo dumbs dumpy dungs dungy dunks dusks dusky dweeb ebbed edema edict eejit eerie
+effin egads egger elide elude embar embed emote ender ennui erase erode erred error eruct evoke
+exert fails faint fakey fakir false farce farts fated fates fatso fatwa fazes fecks feign fells
+fence fends fetid fetor feued fever finer fines finks firer fishy fisty flaks flaky flams flamy
+flaws flawy fleas flesh flops flubs flunk foams fogey folly fordo forgo forks foxed foxes frack
+fract frags frail frick fried frier fries frigs frisk fritz fryer fubar fucks fudge fugly funks
+funky fused fusil fusty fuzed fuzes gabby gaffe gaffs ganch ganef gaped gaper gapes gaspy gassy
+gasts gator gaudy gaunt gavel gawks gawky gawps gecks geeks geeky gelds gelid germs germy ghast
+ghoul giddy gimps gimpy ginks girds girns glary gleet glibs gliff gloam gloms glout glugs glume
+glums gluts gnarl gnarr gnars gnats gnawn gobby golem golpe gonef gongs gonif gonzo goofs goofy
+goony goops goopy gorge gorse goths gouts gouty graft grasp greed gride grime grimy gript gripy
+grody gross grubs gruel gucks gucky guffs gulch gulls gunge gungy gunks gunky gusts gusty gutsy
+gutty gybed gybes gyved gyves hades hafts haggs hails haled halve hammy hangs haram hards hardy
+haste hasty hatch hauls hawks heady hecks heels hefts hells helms helot hewed hewer hicks hided
+hider hides hilts himbo hinky hists hitch hoard hobos hocks hocus hoggs hoick hoise hoist hoked
+hokes hokey hokum holla honed honer hones honks hooch hoods hooey hoofs hoons hosed hoses hovel
+hover hucks hulks hulky humps hunch hunks hurry husks husky hussy huzzy hydra hyena hyped hyper
+hypes ichor idled idler idles iller imbed imped impel impis impot inane inapt incog inept inert
+infer inure irony itchy jacks jades jager jaggs jaggy japed jehad jests jihad jingo jinks jived
+jives jocks jolty jowls jowly juked jukes junks junky junto juvie kaput kecks
+keels keens kicky kinks klang klutz knags knarl knead knive knout konks kooky krait kreep krunk
+kukri lacks laden lamed lamer lames lamia lance lapse larum larva lased laser lases lasso latch
+laxer laxes laxly lazar lazed lazes leach leaks leaky leaps leapt leary leper letch lethe letup
+limbo linch lippy lisps lofty loner looby loons loony loopy loose losed losel losen lossy louse
+lowly lumpy lunks lupus lurch lurer lurid luser lusts lusty lynch lysed lyses lyssa maced macer
+maces mafia magot mamba mange manky march mardy mashy mealy meany mercs merde messy miffy mifty
+mired mires mirks mirky misdo missy mitch mixup mofos moils mooks moops morts
+mousy moxie mucks mucky mucus muddy muffs muggs muggy mulct mumps munch munge mungs mured murks
+murky mussy muzzy naffs naive narco narcs narky necks needy nerds nerdy nerts nertz niffs niffy
+nihil ninja ninny nippy niter nitre nitro nitty nixer nixes nocks noddy noise noisy noobs noose
+notch nukes nutso nutsy offal ogled ogler ogles oinks omens omits onery onset oozed oozes orcas
+outdo outed overt owing owned pagan palls palsy parch pared parer pares patsy pecky pents peons
+pervs phage phuts piggy piked piker pikes pimps pissy pithy plead plebe plebs plods plonk plotz
+pluck plunk pocks pocky ponce poncy poops porky potty poxed poxes prate prick pricy prier prigs
+probe prole prone prong prows pshaw puffs puffy puked pukes puled puler pules pulps pulpy pumps
+punky pussy pyres pyros quaky qualm quirt rails ramps rased raser rases razee razor reaps rearm
+rears recks recon reeks reeky rhino ricks riffs rifle rigid rigor risks risky rived riven rives
+roach rocky roily romps rooks rooky rubes ruffs rummy rumor rumps runty rushy rusts rusty ruths
+rutty saber sabot sabre saggy salvo sappy sarin sarks sarky satan satyr saucy scads scags scaly
+scant scats schmo scour scrag scram scree screw scrim scrub scrum scuds sculk scums scurf scuzz
+seamy sects seedy seism serfs sewer shags shank shear sheer shend sheol shill shirk shite shits
+shivs shlep shlub shuck sicks sidle silly simps skags skald skank skimp skims skink skint skirl
+skirr skite skive skull slack slags slake slave slier slily slims slipt slobs slops slosh sloth
+slubs slued sluff slums slush sluts slyer smarm smogs smoky smuts snarf snash sneap sneck snick
+snogs snoot socko socks soddy softy soggy sopor soppy sough spall spams spang spate spawn spear
+spiel spier spiny spirt spivs sprog spued spues spume spumy spurt squab squib stagy stank staph
+stewy stich stobs stogy stope stopt strow stroy stunk stupe sturt stymy sucks sucky surds surer
+surgy swash sword talon tanks tased taser tases tatty tempt thraw ticks toady tombs touse touts
+trank tranq trapt tsked tumor turds tusks twats ulcer umped unlaw unrip usury venin viral virus
+vomit wacko wacks wacky wager wanks warps wasps weary weepy welch welsh wench whang whelm whipt
+whore widow wiled wilts wiper wipes woful wolfs wonks wonky woozy worse wrick wussy yacks yappy
+yawps yechs yobbo yocks yokel yucks yucky yukky zilch zingy zombi zonks
+`.trim().split(/\s+/)
+
+export const ANGRY_WORDS = new Set([...ANSWERS, ...EXTRA_ANGRY_WORDS])
+
+const deckCache = new Map<string, string[]>()
 
 /** Rank each word once, instead of hashing it again on every sort comparison. */
 export function deck(seed: string, pool = ANSWERS) {
-  return pool.map((word) => ({ word, rank: roll(seed, word) }))
+  if (pool === ANSWERS) {
+    const cached = deckCache.get(seed)
+    if (cached) return cached
+  }
+  const order = pool.map((word) => ({ word, rank: roll(seed, word) }))
     .sort((a, b) => a.rank - b.rank)
     .map(({ word }) => word)
+  if (pool === ANSWERS) {
+    if (deckCache.size >= 64) deckCache.delete(deckCache.keys().next().value!)
+    deckCache.set(seed, order)
+  }
+  return order
 }
 
 let daily: string[] | undefined

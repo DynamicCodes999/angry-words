@@ -1,5 +1,6 @@
+import { memo } from 'react'
 import { HECKLES } from '@/lib/copy'
-import type { PartyView } from '@/lib/types'
+import { DUCK, type PartyView } from '@/lib/types'
 
 /** Match the things that fly across the table. */
 const drawings = [
@@ -24,18 +25,24 @@ const drawings = [
 
 type Props = { view: PartyView; busy: boolean; onThrow: (line: number) => void; out: boolean }
 
-export function Heckles({ view, busy, onThrow, out }: Props) {
+export const Heckles = memo(function Heckles({ view, busy, onThrow, out }: Props) {
+  const armed = view.duck?.phase === 'armed'
+  const prompt = armed ? 'Duck trap set!' : view.heckle ? 'Let him catch his breath…'
+    : !view.duck ? 'Make them guess twice!' : out ? 'You’re out. Get even!' : 'Throw something at Norm!'
   return (
-    <div className="heckles" role="group" aria-label="Heckle Norm">
-      <p>{view.heckle ? 'Let him catch his breath…' : out ? 'You’re out. Get even!' : 'Throw something at Norm!'}</p>
+    <div className="heckles" role="group" aria-label="Throws and duck trap">
+      <p>{prompt}</p>
       {HECKLES.map(({ item }, i) => (
-        <button type="button" key={item} onClick={() => onThrow(i)} disabled={busy || !!view.heckle}>
+        <button type="button" key={item} onClick={() => onThrow(i)}
+          className={i === DUCK ? 'duck-trap' : undefined}
+          title={i === DUCK ? 'Once per round. The next ordinary pass bounces back to the same player.' : undefined}
+          disabled={busy || !!view.heckle || (i === DUCK && !!view.duck)}>
           <svg aria-hidden="true" viewBox="0 0 64 64" fill="none" stroke="currentColor" strokeWidth="3.2" strokeLinejoin="round" strokeLinecap="round">
             {drawings[i]}
           </svg>
-          {item}
+          {i !== DUCK ? item : view.duck ? armed ? 'Trap set' : 'Trap used' : 'Duck trap'}
         </button>
       ))}
     </div>
   )
-}
+})

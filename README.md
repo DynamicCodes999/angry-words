@@ -2,7 +2,7 @@
 
 ![Norm with his head on fire, next to the word WRATH](app/opengraph-image.png)
 
-Angry Words has 1,000 five-letter answers about anger, violence and conflict. Each word has its own clue. Norm’s job is to make you as mad as the word.
+Angry Words has 1,000 five-letter answers about anger, violence and conflict, plus nearly 1,000 extra themed guesses (including everyday cuss words). Each answer has its own clue. Norm’s job is to make you as mad as the word.
 
 See the [Vercel and AdSense launch guide](LAUNCH.md) for setup, placement testing and the notes on the video.
 
@@ -44,7 +44,7 @@ At midnight UTC, everyone gets the same new word and the same new set of tricks.
 
 The first guess is safe. On guess two, Norm flips the board upside down, spins it a quarter turn per letter or drops your letters to the bottom. All three snap back when the word is complete. Keep typing normally.
 
-On guesses three through five he can make your typing row dodge between empty lines, rearrange the keys, read a row backwards, steal a letter, start a fake timer or briefly autocorrect your word to RELAX. He can also spill ink, hide the key colors or echo every letter. All twelve tricks get a turn in each three-day block.
+On guesses three through five he can make your typing row dodge between empty lines, rearrange the keys, read a row backwards, steal a letter, start a fake timer or briefly autocorrect your word to RELAX. He can also spill ink, hide the key colors or echo every letter. Rarely (about one game in ten, never back-to-back), he switches your typing row and keyboard faces to unreadable symbols for one turn while keeping QWERTY positions intact.
 
 On two of the middle turns, a miss can prompt a fake win, loss, erased board, score deduction, extra guess or resignation. Norm comes clean in a couple of seconds. Your saved guesses and points are safe.
 
@@ -65,19 +65,22 @@ A win on your first guess is worth 600 points, and each extra guess is worth 100
 
 Everyone gets the same word each day, and a new one comes out at midnight UTC. When you finish it you see your streak, a countdown to the next word, and today's leaderboard, which shows how many guesses everyone needed and what share of players you beat. After that you can keep playing practice words, which don't touch your streak.
 
-Fridays and weekends change the rules:
+Weekly events change the rules:
 
 | Day | What changes |
 | --- | --- |
+| Wild Wednesday | One secret letter stays gray on every non-winning guess, even if it is in the word. Each player rolls their own and sees it after the game ends. |
 | Petty Friday | Two tiles lie in every row instead of one. Winning pays 200 extra points. |
 | Double Points Saturday | Every point counts twice. |
 | No Lies Sunday | Every color is real. Norm still pulls his other tricks. |
 
 ## Hot Head
 
-Hot Head is the party mode, for 2 to 8 people on their own phones or computers. Rooms start private. Share the link or four-letter code to invite friends. Switch to **Public** to list your host nickname, occupancy and rules. Anyone can pick a listed room or choose **Quickplay** to join a waiting group. Quickplay prefers fuller rooms and skips nickname clashes. If no rooms are available, create a public one.
+Hot Head is the party mode, for 2 to 8 people on their own phones or computers. Choose **Create a room** to start a private lobby. Share the link or four-letter code to invite friends. To let anyone join, open **Room settings** in the lobby, choose **Public** and save. The listing shows the host’s nickname, player count and rules.
 
-The host can change **Room settings** before creating the room or while everyone waits in the lobby. Players can check the rules there. The list refreshes every ten seconds and includes up to 32 recent open lobbies. Full rooms, active matches and rooms without a host connection for a minute drop out of discovery. Switching to private keeps existing seats and invite codes valid.
+Only the host can change the rules or visibility, and only in the lobby. Other players can check the rules there. Switching to private keeps existing seats and invite codes valid.
+
+Anyone can pick a listed room or choose **Quickplay** to join a waiting group. Quickplay prefers fuller rooms and skips nickname clashes. The list refreshes every ten seconds and includes up to 32 recent open lobbies. Full rooms, active matches and rooms without a host connection for a minute drop out of discovery.
 
 You see the rooftop from behind your own character. The other players line the edges in passing order. The server checks nicknames for common profanity when players create or join a room. With **Remember my player** enabled, only an accepted nickname gets saved.
 
@@ -93,5 +96,7 @@ Phones use smaller textures and pause the rooftop while the wardrobe is open. If
 - If someone guesses the secret word, nobody goes out that round.
 - Tiles still lie, one per row after the first. Once Norm is mad enough, he lets the meaning slip.
 - He also fakes blowing up, sometimes turns around and goes the other way, and now and then drops your keyboard into ABC order.
-- While you wait or after you're out, you can throw a tomato, cream pie or rubber duck at Norm. The room gets one throw every three seconds. Throws leave the fuse and board alone.
+- After the second guess, the star pins the best earlier guess above the scrolling history. Only corrected rows count. The most greens wins, then the most yellows, then the earliest guess. Each new word starts fresh.
+- While you wait or after you're out, you can throw a tomato, cream pie or rubber duck at Norm. The room shares a three-second cooldown.
+- The room gets one **Duck trap** per round. The next ordinary pass still counts, but Norm bounces back to the same player with a fresh turn and upside-down letter keys. The keys stay in their usual positions. Play an angry word or solve the puzzle to dodge the trap.
 - Between rounds, the countdown names the next player. The last one standing wins. The scoreboard shows passes and solves for the whole match.

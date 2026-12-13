@@ -399,7 +399,8 @@ export function Game({ start, initialMenu }: { start: View; initialMenu?: boolea
         <div className="table" data-daily={view.daily || undefined}>
           <span role="status" className="sr-only">{lastGuess?.rarity && `${lastGuess.word}, ${lastGuess.rarity}`}</span>
           <Board rows={rows} draft={draft} bonus={wordBonus(view.day)} active={!scene && !over} invalid={invalid}
-            echo={prank === 'echo'} calls={calls} onCall={!busy && !scene && !over ? callBluff : undefined} />
+            echo={prank === 'echo'} cipher={prank === 'wingdings' ? tricks.index : undefined}
+            calls={calls} onCall={!busy && !scene && !over ? callBluff : undefined} />
           {prank === 'timer' && seconds > 0 && (
             <p className="timer" key={seconds} aria-hidden="true">
               {seconds}
@@ -423,7 +424,9 @@ export function Game({ start, initialMenu }: { start: View; initialMenu?: boolea
             busy={busy}
           />
         ) : (
-          <Keyboard rows={prank === 'blackout' ? [] : rows} dropped={prank === 'keyboard'} onPress={press} ready={draft.length === 5} disabled={busy || !!scene} />
+          <Keyboard rows={prank === 'blackout' ? [] : rows} dropped={prank === 'keyboard'}
+            cipher={prank === 'wingdings' ? tricks.index : undefined}
+            onPress={press} ready={draft.length === 5} disabled={busy || !!scene} />
         )}
       </main>
       <div className="fire" data-rage={levelsUpTo(rage)} />

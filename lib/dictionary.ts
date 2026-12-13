@@ -633,4 +633,5 @@ zebub zebus zeins zerda zerks zeros zests zesty zetas zexes zezes zhomo zibet zi
 zimbs zinco zincs zincy zineb zines zings zingy zinke zinky zippo zippy ziram zitis zizel zizit zlote zloty zoaea zobos
 zobus zocco zoeae zoeal zoeas zoism zoist zombi zonae zonal zonda zoned zoner zones zonks zooea zooey zooid zooks zooms
 zoons zooty zoppa zoppo zoril zoris zorro zouks zowie zulus zupan zupas zurfs zuzim zygal zygon zymes zymic
+ahole arsed arsey asses balls bitch bolox cocks cunts dicks effin frick fucks mofos pissy prick pussy satan shite shits skank sluts sucks sucky tased tases twats wanks whore
 `.trim().split(/\s+/))

@@ -6,10 +6,27 @@ import type { Mark, View } from './types.ts'
 const BOARD = ['flip', 'gravity', 'spinner'] as const
 const LAYOUT = ['mirror', 'detour', 'keyboard'] as const
 const TYPING = ['yoink', 'timer', 'ink', 'blackout', 'echo', 'autocorrect'] as const
-export const PRANKS = [...BOARD, ...LAYOUT, ...TYPING] as const
+const RARE = ['wingdings'] as const
+export const REGULAR_PRANKS = [...BOARD, ...LAYOUT, ...TYPING] as const
+export const PRANKS = [...REGULAR_PRANKS, ...RARE] as const
 export const BLUFFS = ['win', 'loss', 'wipe', 'tax', 'double', 'quit'] as const
 export type Prank = (typeof PRANKS)[number]
 export type Bluff = (typeof BLUFFS)[number]
+
+/** Three monochrome symbol alphabets for the rare unreadable-font prank.
+ * Avoids emoji codepoints so iOS, Android, macOS and Windows all draw crisp ink glyphs. */
+const CIPHERS = [
+  [...'✁✃✆✇✎✐✑✕✗✘✙✚✛✜✞✟✠✢✣✤✥✦✧✩✪✫'],
+  [...'ΔΦΨΩΞΠΛΣΘΓ∂∇∀∃⊕⊗∞≈≠≡∫∑∏√∩∪'],
+  [...'△▽◁▷◆◇◉◎◐◑◒◓◔◕☆★❖◈◬◭◮◯◰◱◲◳'],
+] as const
+
+export function cipherGlyph(letter: string, style: number) {
+  const code = letter.toLowerCase().charCodeAt(0) - 97
+  if (code < 0 || code >= 26) return letter
+  const set = CIPHERS[((style % CIPHERS.length) + CIPHERS.length) % CIPHERS.length]
+  return set[code]
+}
 
 /** A repeatable shuffle for comic timing only. Never seed it with the answer. */
 function hash(text: string) {
@@ -58,10 +75,14 @@ export function dealTricks(puzzle: Puzzle) {
   // while there are still spare rows for the typing line to hop between.
   const [layoutTurn, typingTurn] = shuffle([3, 4], key + ':typing:' + index)
   const [typing, fifth] = rotation(TYPING, index, key + ':pranks:')
+  // Keep the unreadable font rare: once per 10 puzzles, never back-to-back.
+  const rareBlock = Math.floor(index / 10)
+  const rareSlot = 1 + (hash(key + ':rare:' + rareBlock) % 9)
+  const rareHit = ((index % 10) + 10) % 10 === rareSlot
   const pranks: Partial<Record<number, Prank>> = {
     2: rotation(BOARD, index, key + ':board:')[0],
     [layoutTurn]: rotation(LAYOUT, index, key + ':layout:')[0],
-    [typingTurn]: typing,
+    [typingTurn]: rareHit ? 'wingdings' : typing,
     5: fifth,
   }
   const bluffs: Partial<Record<number, Bluff>> = {}

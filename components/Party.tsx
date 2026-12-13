@@ -2,17 +2,18 @@
 
 import Link from 'next/link'
 import { useRouter } from 'next/navigation'
-import { useEffect, useLayoutEffect, useRef, useState, type SyntheticEvent } from 'react'
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type SyntheticEvent } from 'react'
 import { SettingsButton, usePrivacy } from '@/components/Privacy'
 import { HECKLES, NO_WIFI, partyLine, TOO_SHORT, type Line } from '@/lib/copy'
-import type { Draft, PartyMove, PartyView, Seat } from '@/lib/types'
+import { DUCK, type Draft, type PartyMove, type PartyView, type Seat } from '@/lib/types'
 import { AnswerTiles, Cover, GameTitle, Mark } from './Menu'
 import { preset, readOutfit, STYLES, unlockedOutfit, type Outfit } from '@/lib/outfit'
 import { Customize, SAVED_OUTFIT, useBestStreak } from './Customize'
-import { DEFAULT_SETTINGS, type RoomSettings } from '@/lib/roomSettings'
+import type { RoomSettings } from '@/lib/roomSettings'
 import { RoomSettingsButton } from './RoomSettings'
 import { PublicRooms } from './PublicRooms'
 import { Board } from './Board'
+import { BestGuess } from './BestGuess'
 import { Heckles } from './Heckles'
 import { HowToPlay } from './HowToPlay'
 import { editDraft, Keyboard, useGameKeys } from './Keyboard'
@@ -61,7 +62,7 @@ export function Party({ code }: { code: string | null }) {
   // Letters someone typed belong to their turn, so a pass or a new row wipes them.
   const shown = useRef<PartyView | null>(null)
   function show(next: PartyView) {
-    if (shown.current?.holder !== next.holder || shown.current.rows.length !== next.rows.length) setTyping(null)
+    if (shown.current?.holder !== next.holder || shown.current.round !== next.round || shown.current.rows.length !== next.rows.length) setTyping(null)
     shown.current = next
     setView(next)
   }
@@ -79,7 +80,13 @@ export function Party({ code }: { code: string | null }) {
       }
       show(next)
     }
-    room.addEventListener('draft', (event) => setTyping(JSON.parse(event.data)))
+    room.addEventListener('draft', (event) => {
+      // A bounce starts a new turn without changing who is typing.
+      const draft: Draft = JSON.parse(event.data)
+      if (draft.by === seat.id) return
+      const current = shown.current
+      if (current && draft.by === current.holder && draft.round === current.round && draft.row === current.rows.length) setTyping(draft)
+    })
     room.addEventListener('gone', () => leaveSeat({ says: "that room's gone. start a new one", means: 'Rooms close two hours after the last saved change.' }))
     // The browser reconnects by itself after a dropped stream, but not after an error status like 429.
     let retry: ReturnType<typeof setTimeout> | undefined
@@ -107,6 +114,7 @@ export function Party({ code }: { code: string | null }) {
       setOops({ says: 'Allow cookies for this site so Hot Head can hold your seat.' })
       return false
     }
+    const sentFrom = shown.current
     setBusy(true)
     try {
       const response = await fetch('/api/party', {
@@ -123,7 +131,12 @@ export function Party({ code }: { code: string | null }) {
         setOops({ says: result.error, field: result.field })
         return false
       }
-      show(result.view)
+      // The stream can deliver a rebound or another pass before the HTTP reply.
+      // Never rewind a turn or restart its countdown with an older snapshot.
+      const current = shown.current
+      const advanced = current?.round !== sentFrom?.round || current?.rows.length !== sentFrom?.rows.length ||
+        current?.holder !== sentFrom?.holder || current?.status !== sentFrom?.status
+      if (move.type === 'heckle' ? current === sentFrom : move.type !== 'guess' || !advanced) show(result.view)
       setOops(null)
       if (result.seat) {
         const joined = (result.view as PartyView).players.find(p => p.id === result.seat.id)
@@ -144,6 +157,54 @@ export function Party({ code }: { code: string | null }) {
     if (seat && await send({ type: 'outfit', code: seat.code, token: seat.token, outfit })) player.setOutfit(outfit)
   }
 
+  // Coalesce rapid mobile taps so at most one draft POST is in flight at a time.
+  const draftQueue = useRef<{ inFlight: boolean; next: { round: number; row: number; letters: string } | null; timer?: ReturnType<typeof setTimeout> }>({
+    inFlight: false, next: null,
+  })
+  const cancelDraft = useCallback(() => {
+    clearTimeout(draftQueue.current.timer)
+    draftQueue.current.timer = undefined
+    draftQueue.current.next = null
+  }, [])
+  useEffect(() => cancelDraft, [cancelDraft, seat?.code, view?.round, view?.rows.length, view?.holder])
+
+  const onType = useCallback((letters: string) => {
+    const current = shown.current
+    if (!seat || !current) return
+    draftQueue.current.next = { round: current.round, row: current.rows.length, letters }
+    const flush = () => {
+      const state = draftQueue.current
+      if (state.inFlight || !state.next) return
+      const payload = state.next
+      state.next = null
+      const live = shown.current
+      if (!live || live.round !== payload.round || live.rows.length !== payload.row || live.holder !== seat.id) return
+      state.inFlight = true
+      fetch('/api/party', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ type: 'draft', code: seat.code, token: seat.token, ...payload }),
+      }).catch(() => {}).finally(() => {
+        state.inFlight = false
+        if (state.next) flush()
+      })
+    }
+    if (!draftQueue.current.inFlight && !draftQueue.current.timer) {
+      draftQueue.current.timer = setTimeout(() => {
+        draftQueue.current.timer = undefined
+        flush()
+      }, 60)
+    }
+  }, [seat])
+
+  const sendRef = useRef(send)
+  sendRef.current = send
+  const onHeckle = useCallback((line: number) => {
+    const current = shown.current
+    if (!seat || !current?.holder) return
+    void sendRef.current({ type: 'heckle', code: seat.code, token: seat.token, round: current.round, row: current.rows.length, target: current.holder, line })
+  }, [seat])
+
   if (!seat) return <Door key={code} player={player} clearError={() => setOops(null)} code={code} oops={oops} busy={busy} send={send} />
   if (!view) {
     return (
@@ -155,10 +216,9 @@ export function Party({ code }: { code: string | null }) {
   }
 
   const signed = { code: seat.code, token: seat.token }
-  // Fire and forget: a lost letter just shows up with the next one.
-  const onType = (letters: string) =>
-    fetch('/api/party', { method: 'POST', body: JSON.stringify({ type: 'draft', ...signed, letters }) }).catch(() => {})
+  const turn = { round: view.round, row: view.rows.length }
   const leave = async () => {
+    cancelDraft()
     if (await send({ type: 'leave', ...signed })) leaveSeat(null)
   }
 
@@ -172,10 +232,10 @@ export function Party({ code }: { code: string | null }) {
       oops={oops}
       setOops={setOops}
       busy={busy}
-      typing={typing?.by === view.holder ? typing.letters : ''}
+      typing={typing?.by === view.holder && typing.round === view.round && typing.row === view.rows.length ? typing.letters : ''}
       onType={onType}
-      onGuess={(word) => send({ type: 'guess', ...signed, word })}
-      onHeckle={(line) => send({ type: 'heckle', ...signed, line })}
+      onGuess={(word) => { cancelDraft(); return send({ type: 'guess', ...signed, ...turn, word }) }}
+      onHeckle={onHeckle}
       onAgain={() => send({ type: 'again', ...signed })}
       onLeave={leave}
     />
@@ -243,7 +303,6 @@ function Door({ player, clearError, code, oops, busy, send }: DoorProps) {
   const name = editedName ?? player.name
   const [joining, setJoining] = useState('')
   const [missing, setMissing] = useState(false)
-  const [settings, setSettings] = useState(DEFAULT_SETTINGS)
   const [action, setAction] = useState<PartyMove['type']>()
   const usingCode = action === 'join' && !code
   const [refresh, setRefresh] = useState(0)
@@ -319,26 +378,11 @@ function Door({ player, clearError, code, oops, busy, send }: DoorProps) {
           </form>
           {code ? <Link href="/party">Use a different code</Link> : (
             <>
-              <div className="host-room">
-                <button type="button" className="command create-room" disabled={busy} onClick={e => go(e, { type: 'create', name, settings })}>
-                  <Mark name="people" />
-                  {busy && action === 'create' ? 'Creating…' : 'Create a room'}
-                  <Mark name="arrow" />
-                </button>
-                <div className="room-options">
-                  <div className="visibility" role="group" aria-label="New room visibility">
-                    {[false, true].map(open => (
-                      <button key={String(open)} type="button" disabled={busy} aria-pressed={open === settings.public}
-                        onClick={() => { clearError(); setSettings({ ...settings, public: open }) }}>
-                        {open ? 'Public' : 'Private'}
-                      </button>
-                    ))}
-                  </div>
-                  <RoomSettingsButton settings={settings} count={1} busy={busy}
-                    onSave={async next => { clearError(); setSettings(next); return true }} />
-                </div>
-                {settings.public && <p className="public-notice" role="status">Anyone can join. Your nickname and rules will be listed.</p>}
-              </div>
+              <button type="button" className="command create-room" disabled={busy} onClick={e => go(e, { type: 'create', name })}>
+                <Mark name="people" />
+                {busy && action === 'create' ? 'Creating…' : 'Create a room'}
+                <Mark name="arrow" />
+              </button>
               <p className="or">or join with a code</p>
               <form className="join" onSubmit={(e) => go(e, { type: 'join', code: joining, name })}>
                 <input
@@ -464,8 +508,12 @@ function Table({ view, me, onStart, onSettings, onCustomize, oops, setOops, busy
   const self = view.players.find(p => p.id === me)
   const out = self?.out
   const nameOf = (id: string | null) => view.players.find((p) => p.id === id)?.name
-  const rows = view.rows.map((row) => ({ ...row, by: nameOf(row.by ?? null) }))
-  const line = oops ?? partyLine(view, me)
+  const rows = useMemo(() => view.rows.map((row) => ({
+    ...row,
+    by: view.players.find((p) => p.id === (row.by ?? null))?.name,
+  })), [view.rows, view.players])
+  const commentary = useMemo(() => partyLine(view, me), [view, me])
+  const line = oops ?? commentary
 
   // Follow new guesses, but let players scroll back without snapping down on every letter.
   const history = useRef<HTMLDivElement>(null)
@@ -477,13 +525,18 @@ function Table({ view, me, onStart, onSettings, onCustomize, oops, setOops, busy
     const observer = new ResizeObserver(latest)
     observer.observe(panel)
     return () => observer.disconnect()
-  }, [menu, lobby, view.rows.length, view.round, mine, !!draft, !!view.ended])
+  }, [menu, lobby, !!view.ended])
+
+  useLayoutEffect(() => {
+    const panel = history.current
+    if (panel) panel.scrollTop = panel.scrollHeight
+  }, [view.rows.length, view.round, mine])
 
   // Big moments: a pass to you, a blow-up, a solve, a fake-out.
   useEffect(() => {
     const was = seen.current
     seen.current = view
-    if (was.holder !== view.holder || was.round !== view.round || (view.ended && !was.ended)) {
+    if (was.holder !== view.holder || was.round !== view.round || was.rows.length !== view.rows.length || (view.ended && !was.ended)) {
       setInvalid(0)
       setDraft('')
       setOops(null)
@@ -498,26 +551,27 @@ function Table({ view, me, onStart, onSettings, onCustomize, oops, setOops, busy
       setStamp({ text: boom ? 'BOOM' : 'GOT IT', happy: !boom, key: `${view.round}` })
       if (boom) slam(screen.current, 6)
     }
-    if (view.faking && !was.faking) {
+    if (view.duck?.phase === 'bounced' && was.duck?.phase !== 'bounced') {
+      setStamp({ text: 'QUACK!', happy: view.duck.from === me, key: `duck${view.round}` })
+      if (view.holder === me) slam(screen.current, 3)
+    } else if (view.faking && !was.faking) {
       setStamp({ text: 'BOOM', happy: false, key: `fake${view.round}` })
       slam(screen.current, 4)
     }
   }, [view, lobby, me, menu, setOops])
 
-  // Everyone watches you type.
-  useEffect(() => {
-    if (mine) onType(draft)
-    // onType is a new function every render, and only a new draft is news.
-  }, [draft, mine])
-
-  useGameKeys(press)
-
-  async function press(key: string) {
+  const pressRef = useRef<(key: string) => void>(() => {})
+  pressRef.current = async function press(key: string) {
     if (menu || !mine || busy || out) return
     if (key !== 'enter') {
       if (oops) setOops(null)
       setInvalid(0)
-      return setDraft(editDraft(draft, key, invalid))
+      const next = editDraft(draft, key, invalid)
+      if (next !== draft) {
+        setDraft(next)
+        onType(next)
+      }
+      return
     }
     if (draft.length < 5) {
       setInvalid((n) => n + 1)
@@ -526,6 +580,8 @@ function Table({ view, me, onStart, onSettings, onCustomize, oops, setOops, busy
     if (await onGuess(draft)) setDraft('')
     else setInvalid((n) => n + 1)
   }
+  const onKeyPress = useCallback((key: string) => pressRef.current(key), [])
+  useGameKeys(onKeyPress)
 
   // Opening the title screen must never surrender a seat or pause the room clock.
   if (menu) return (
@@ -547,7 +603,9 @@ function Table({ view, me, onStart, onSettings, onCustomize, oops, setOops, busy
     </main>
   )
 
-  const turn = view.status === 'over' ? 'Game over' : view.ended ? 'Round over' : mine ? 'Your turn!' : `${nameOf(view.holder)} has Norm`
+  const trapped = view.duck?.phase === 'armed'
+  const bounced = view.duck?.phase === 'bounced'
+  const turn = over ? 'Game over' : view.ended ? 'Round over' : mine ? bounced ? 'You again!' : 'Your turn!' : `${nameOf(view.holder)} has Norm`
   const alive = view.players.filter(p => !p.out).length
   const first = view.nextRound?.first === me ? 'You’re up' : `${nameOf(view.nextRound?.first ?? null)} starts`
   const thrower = view.heckle && nameOf(view.heckle.from)
@@ -599,14 +657,17 @@ function Table({ view, me, onStart, onSettings, onCustomize, oops, setOops, busy
       ) : over ? (
         <Standings view={view} me={me} busy={busy} onAgain={onAgain} error={oops?.says} />
       ) : (
-        <div className="play-area">
+        <div className="play-area" data-duck={view.duck?.phase}>
           <div className="table">
             {!view.ended && <div className="round-help" role="status">
               {view.clue && <p><b>Clue</b> {view.clue}</p>}
-              {heckle && !oops
+              {trapped || bounced
+                ? <p className="duck-warning">{commentary.means}</p>
+                : heckle && !oops && view.heckle?.line !== DUCK
                 ? <p key={view.heckle?.at}>{thrower} threw a {heckle.item.toLowerCase()}! “{heckle.shout}”</p>
                 : (!view.clue || oops) && line.means && <p>{line.means}</p>}
             </div>}
+            {!view.ended && <BestGuess rows={rows} />}
             <div className="history" ref={history}>
               <Board rows={rows} draft={mine ? draft : typing} room active={mine} invalid={mine ? invalid : 0} size={view.ended ? rows.length : rows.length + 1} />
             </div>
@@ -620,7 +681,7 @@ function Table({ view, me, onStart, onSettings, onCustomize, oops, setOops, busy
               </p>}
             </div>
           ) : mine ? (
-            <Keyboard rows={view.rows} disabled={busy} ready={draft.length === 5} dropped={view.dropped} onPress={press} />
+            <Keyboard rows={view.rows} disabled={busy} ready={draft.length === 5} dropped={view.dropped} onPress={onKeyPress} />
           ) : (
             <Heckles view={view} out={!!out} busy={busy} onThrow={onHeckle} />
           )}

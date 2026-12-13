@@ -1,7 +1,8 @@
 import 'server-only'
 import { randomBytes } from 'node:crypto'
+import type { PartyActivity } from './activity.ts'
 import { act, ROOM_LASTS } from './party.ts'
-import type { PartyMove } from './types.ts'
+import type { PartyMove, PartyView, Seat } from './types.ts'
 
 const production = process.env.NODE_ENV === 'production'
 const cookieName = (handle: string) => (production ? '__Secure-' : '') + 'hh-seat-' + handle
@@ -21,14 +22,22 @@ export function roomWatcher(id: string | null, cookies: { name: string; value: s
 
 /** The per-tab handle selects a cookie. Neither the response JSON nor tab storage
  * contains the room credential, even if a previous Daily document is restored. */
-export async function roomMove(move: PartyMove, jar: Jar) {
+type MoveResult = { view?: PartyView; seat?: Seat; activity?: PartyActivity } | null
+export async function roomMove(move: Extract<PartyMove, { type: 'draft' }>, jar: Jar): Promise<{ activity?: PartyActivity } | null>
+export async function roomMove(move: Exclude<PartyMove, { type: 'draft' }>, jar: Jar): Promise<{ view: PartyView; seat?: Seat; activity?: PartyActivity } | null>
+export async function roomMove(move: PartyMove, jar: Jar): Promise<MoveResult>
+export async function roomMove(move: PartyMove, jar: Jar): Promise<MoveResult> {
   if ('token' in move) {
     const name = cookieName(move.token)
     const secret = jar.get(name)?.value
     if (!secret) return null
+    if (move.type === 'draft') {
+      await act({ ...move, token: secret })
+      return {}
+    }
     const { view, activity } = await act({ ...move, token: secret })
     if (move.type === 'leave') jar.set(name, '', { ...options, maxAge: 0 })
-    else if (move.type !== 'draft') jar.set(name, secret, { ...options, maxAge: ROOM_LASTS })
+    else jar.set(name, secret, { ...options, maxAge: ROOM_LASTS })
     return { view, activity }
   }
 

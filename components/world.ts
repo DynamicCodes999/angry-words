@@ -10,7 +10,7 @@ import { tableEffects } from './tableEffects'
 import { buildPlayer } from './playerModel'
 import type { Outfit } from '@/lib/outfit'
 import { rooftop, seatAt } from './rooftop'
-import { disposeModel, part } from './sculpt'
+import { disposeModel, paint as material, part } from './sculpt'
 
 export type Cue = { rage: number; look?: Look; says?: string; view?: PartyView; me?: string; outfit?: Outfit; angle?: number }
 export type World = { show: (cue: Cue) => void; dispose: () => void }
@@ -57,7 +57,8 @@ function dress(model: Figure, player: PartyPlayer, view: PartyView, me: string, 
   tag.toggleAttribute('data-holder', holder)
   tag.toggleAttribute('data-won', won)
   tag.toggleAttribute('data-out', player.out)
-  model.pose(won ? 'won' : player.out ? 'out' : holder ? 'panic' : 'calm', t)
+  const mad = holder && (view.duck?.phase === 'bounced' || view.dropped)
+  model.pose(won ? 'won' : player.out ? 'out' : mad ? 'mad' : holder ? 'panic' : 'calm', t)
 }
 
 export function createWorld(box: HTMLElement, ready: () => void, fail: () => void, software: boolean): World {
@@ -82,41 +83,50 @@ export function createWorld(box: HTMLElement, ready: () => void, fail: () => voi
   const rim = new THREE.DirectionalLight(0xffda95, 2.3)
   rim.position.set(3, 4, -6)
   scene.add(new THREE.HemisphereLight(0xfffaff, 0xffdfda, 1.83), key, rim)
-  const norm = preview ? null : buildNorm(scene)
+  const norm = preview ? null : buildNorm(scene, compact)
   let sample: ReturnType<typeof buildPlayer> | undefined
   const roof = solo ? null : rooftop(scene, compact)
-  const effects = solo ? null : tableEffects(scene)
+  const effects = solo ? null : tableEffects(scene, compact)
   let spin = 0
   const figures = new Map<string, Figure>()
+  const sparkGeom = solo ? null : new THREE.OctahedronGeometry(6)
+  const sparkMats = solo ? [] : ['#f4531c', '#ffcc31', INK].map(color => material(color))
   const sparks = Array.from({ length: solo ? 0 : 18 }, (_, i) => {
-    const bit = part(scene, new THREE.OctahedronGeometry(6), ['#f4531c', '#ffcc31', INK][i % 3])
+    const bit = part(scene, sparkGeom!, sparkMats[i % 3])
     bit.visible = false
     return { bit, velocity: new THREE.Vector3(), born: -9 }
   })
+  let sparksShown = false
   // The small profile button needs just one pose. Reserve the phone's
   // WebGL contexts for the cover, rooftop and interactive fitting room.
   const renderer = stageRenderer(compact, solo, software || (compact && thumbnail), fail)
   box.append(renderer.canvas, labels.domElement)
   let cue: Cue = { rage: 0 }
   let tilt = 0, width = 0, height = 0
-  let last = 0, frame = 0, changed = 0, softwareDelay = 0
+  let last = 0, frame = 0, changed = 0, frameDelay = 0
   let visible = true, dirty = true, loaded = false, disposed = false, shown = false
   let resizing = false
+  let lastVoiceX = '', lastVoiceY = '', lastVoiceOpacity = ''
   let targetAngle = 0, targetPitch = 0, pitch = 0
-  const from = new THREE.Vector3(), to = new THREE.Vector3()
+  const from = new THREE.Vector3(), to = new THREE.Vector3(), headPos = new THREE.Vector3()
+  const rebound = new THREE.Vector3()
   let takeoff = -9, jump = 0, shakeUntil = 0
   const now = () => performance.now() / 1000
 
   function invalidate() {
     dirty = true
-    if (!frame && visible && !disposed) frame = requestAnimationFrame(draw)
+    if (!frame && visible && !document.hidden && !disposed) frame = requestAnimationFrame(draw)
   }
 
   function fit() {
-    width = box.clientWidth
-    height = box.clientHeight
-    if (!width || !height) return
-    resizing = true
+    const nextWidth = box.clientWidth
+    const nextHeight = box.clientHeight
+    if (!nextWidth || !nextHeight) return
+    if (nextWidth !== width || nextHeight !== height) {
+      width = nextWidth
+      height = nextHeight
+      resizing = true
+    }
     const aspect = width / height
     if (camera instanceof THREE.OrthographicCamera) {
       tilt = preview ? 0.19 : 0.1
@@ -180,13 +190,15 @@ export function createWorld(box: HTMLElement, ready: () => void, fail: () => voi
 
   function explode(size: number) {
     if (reduce.matches || !norm) return
-    const at = norm.head.getWorldPosition(new THREE.Vector3())
+    const at = norm.head.getWorldPosition(headPos)
+    const born = now()
     for (const spark of sparks) {
       spark.bit.position.copy(at)
       spark.velocity.set((Math.random() - 0.5) * 700, 175 + Math.random() * 250, (Math.random() - 0.5) * 500).multiplyScalar(size)
-      spark.born = now()
+      spark.born = born
     }
-    shakeUntil = now() + 0.55 * size
+    sparksShown = true
+    shakeUntil = born + 0.55 * size
   }
 
   function show(next: Cue) {
@@ -272,16 +284,20 @@ export function createWorld(box: HTMLElement, ready: () => void, fail: () => voi
     }
     const moving = spot.distanceToSquared(to) > 1
     const passed = view && view.holder && prev.view?.holder !== view.holder && view.rows.length > 0
+    const bounced = view?.duck?.phase === 'bounced' && prev.view?.duck?.phase !== 'bounced'
     if (view && !prev.view) {
       // Join an existing room in place, even when arriving mid-turn.
       norm.root.position.copy(spot)
       from.copy(spot)
       to.copy(spot)
-    } else if (moving || passed || (solo && next.says && next.says !== prev.says)) {
+    } else if (moving || passed || bounced || (solo && next.says && next.says !== prev.says)) {
       from.copy(norm.root.position)
       to.copy(spot)
       takeoff = now()
-      spin = passed && view.rows.at(-1)?.angry ? Math.sign(spot.x - from.x) || 1 : 0
+      // The duck sends Norm out toward mid-deck, then back to the same seat.
+      if (bounced) rebound.set(-spot.x, 0, 65 - spot.z).setLength(76)
+      else rebound.set(0, 0, 0)
+      spin = bounced ? -1 : passed && view.rows.at(-1)?.angry ? Math.sign(spot.x - from.x) || 1 : 0
       jump = solo ? 10 : spin ? 84 : passed ? 62 : 45
     }
     targetAngle = 0
@@ -302,13 +318,13 @@ export function createWorld(box: HTMLElement, ready: () => void, fail: () => voi
       }
     }
     if (!reduce.matches && view?.ended?.how === 'solved' && !prev.view?.ended) {
-      effects?.celebrate(norm.head.getWorldPosition(new THREE.Vector3()), now())
+      effects?.celebrate(norm.head.getWorldPosition(headPos), now())
     }
   }
 
   function draw() {
     frame = 0
-    if (!loaded || !width || !height || !visible || disposed || (wardrobe?.isConnected && wardrobe.open)) return
+    if (!loaded || !width || !height || !visible || document.hidden || disposed || (wardrobe?.isConnected && wardrobe.open)) return
     try {
       paint()
     } catch {
@@ -325,7 +341,7 @@ export function createWorld(box: HTMLElement, ready: () => void, fail: () => voi
     const parked = renderer.software && idle && t - changed > 1
     if (!still && !parked) frame = requestAnimationFrame(draw)
     const fps = renderer.software ? (solo ? 18 : 10) : idle ? 18 : compact ? 30 : 45
-    if (!resizing && (!dirty || renderer.software) && last && t - last < Math.max(1 / fps, softwareDelay) && frame) return
+    if (!resizing && (!dirty || renderer.software) && last && t - last < Math.max(1 / fps, frameDelay) && frame) return
     if (resizing) {
       renderer.resize(width, height)
       labels.setSize(width, height)
@@ -338,7 +354,7 @@ export function createWorld(box: HTMLElement, ready: () => void, fail: () => voi
     const time = still || parked ? 0 : t
     const { progress, lift, tuck, squash, swing } = hop(t - takeoff, still ? 0 : jump)
     if (norm) {
-      norm.root.position.lerpVectors(from, to, progress)
+      norm.root.position.lerpVectors(from, to, progress).addScaledVector(rebound, tuck)
       norm.body.position.y = lift
       norm.shade.material.opacity = 0.36 - tuck * 0.22
       norm.shade.scale.set(75 - 14 * tuck, 43 - 9 * tuck, 1)
@@ -377,17 +393,24 @@ export function createWorld(box: HTMLElement, ready: () => void, fail: () => voi
       model.animate(time, dt, own && !turnToCamera ? 0 : tilt * (own ? 1.18 : 0.74))
     }
     camera.position.x = still ? 0 : Math.max(shakeUntil - t, 0) * (Math.random() - 0.5) * 32
-    for (const spark of sparks) {
-      const age = t - spark.born
-      spark.bit.visible = !still && age < 0.95
-      if (!spark.bit.visible) continue
-      spark.velocity.y -= 900 * dt
-      spark.bit.position.addScaledVector(spark.velocity, dt)
-      spark.bit.scale.setScalar(1 - age)
+    if (sparksShown) {
+      let any = false
+      for (const spark of sparks) {
+        const age = t - spark.born
+        spark.bit.visible = !still && age < 0.95
+        if (!spark.bit.visible) continue
+        any = true
+        spark.velocity.y -= 900 * dt
+        spark.bit.position.addScaledVector(spark.velocity, dt)
+        spark.bit.scale.setScalar(1 - age)
+      }
+      sparksShown = any
     }
     renderer.render(scene, camera)
     // Leave the main thread free for the keyboard between expensive frames.
-    if (renderer.software) softwareDelay = Math.min(.3, 2.5 * (now() - t))
+    const spent = now() - t
+    if (renderer.software) frameDelay = Math.min(.3, 2.5 * spent)
+    else if (compact) frameDelay = spent > 0.016 ? Math.min(0.065, spent * 1.8) : 0
     // Project the animated head after Three updates the matrices. Don't read
     // DOM layout during a frame. The observer handles text and size changes.
     if (norm && quip && voice) {
@@ -396,11 +419,12 @@ export function createWorld(box: HTMLElement, ready: () => void, fail: () => voi
       const headY = (1 - crown.y) * height / 2
       const space = voice.top + voice.height + 21
       const y = Math.min(headY, voice.ceiling) - space
-      quip.style.setProperty('--voice-x', Math.round(THREE.MathUtils.clamp(x, -voice.limit, voice.limit)) + 'px')
-      quip.style.setProperty('--voice-y', Math.max(0, Math.round(y)) + 'px')
-      // If a leap reaches the header, let the line pop back in on the
-      // descent instead of covering his face. Never hide stationary speech.
-      quip.style.opacity = tuck && headY < space ? String(THREE.MathUtils.smoothstep(headY - space, -14, 0)) : ''
+      const nextX = Math.round(THREE.MathUtils.clamp(x, -voice.limit, voice.limit)) + 'px'
+      const nextY = Math.max(0, Math.round(y)) + 'px'
+      const nextOpacity = tuck && headY < space ? String(THREE.MathUtils.smoothstep(headY - space, -14, 0)) : ''
+      if (nextX !== lastVoiceX) { lastVoiceX = nextX; quip.style.setProperty('--voice-x', nextX) }
+      if (nextY !== lastVoiceY) { lastVoiceY = nextY; quip.style.setProperty('--voice-y', nextY) }
+      if (nextOpacity !== lastVoiceOpacity) { lastVoiceOpacity = nextOpacity; quip.style.opacity = nextOpacity }
     }
     if (figures.size && (updateLabels || seating || shakeUntil + 0.1 > t)) labels.render(scene, camera)
     if (!shown) {
@@ -421,6 +445,8 @@ export function createWorld(box: HTMLElement, ready: () => void, fail: () => voi
     if (visible) invalidate()
   })
   visibility.observe(box)
+  const onVisibility = () => { if (!document.hidden) invalidate() }
+  document.addEventListener('visibilitychange', onVisibility)
   reduce.addEventListener('change', invalidate)
   return {
     show(next) {
@@ -432,6 +458,7 @@ export function createWorld(box: HTMLElement, ready: () => void, fail: () => voi
       modal.disconnect()
       resize.disconnect()
       visibility.disconnect()
+      document.removeEventListener('visibilitychange', onVisibility)
       reduce.removeEventListener('change', invalidate)
       roof?.dispose()
       norm?.dispose()

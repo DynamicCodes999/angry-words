@@ -14,9 +14,18 @@ export type Event = {
   winBonus?: number
   /** Every point counts twice. */
   double?: boolean
+  /** One per-player secret letter stays gray on every non-winning guess. */
+  wild?: boolean
 }
 
 export const EVENTS: Event[] = [
+  {
+    weekday: 3,
+    name: 'Wild Wednesday',
+    rule: 'One secret letter stays gray all game, even if it is in the word. Each player gets their own.',
+    hello: "one letter is playing dead today. stays gray no matter what.",
+    wild: true,
+  },
   {
     weekday: 5,
     name: 'Petty Friday',

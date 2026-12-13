@@ -22,12 +22,15 @@ export function HowToPlay({ menu = false, party = false }: { menu?: boolean; par
         <h2 id="how-to-play">{party ? 'How Hot Head works' : 'How to play'}</h2>
         {party ? (
           <ol className="rules">
-            <li>Quickplay finds a public room with players waiting. You can also pick a room, enter a friend’s code or host your own. The host sets the rules before play.</li>
+            <li>Use Quickplay to find a waiting group, pick a public room or enter a friend’s code.</li>
+            <li>Hosting? Your room starts private. Open Room settings in the lobby to change the rules or choose Public so anyone can join.</li>
             <li>Everyone shares one secret word. When Norm lands on you, enter a new five-letter word to pass him on.</li>
+            <li>After two guesses, the star pins the earlier word with the most real greens. Yellows break ties. The newest guess has to wait for the next one.</li>
             <li>Play an angry word like WRATH to put the next player’s keys in ABC order. With three or more players left, it also reverses direction.</li>
             <li>You get 20 seconds by default. Run out of time and you lose a heart. Lose your last one and you’re out. Rejected guesses don’t reset the clock.</li>
             <li>Below the heart cap, earn 50 points per pass, 100 for an angry pass or 250 for a solve. Check Room settings for the points needed to earn a heart.</li>
-            <li>Waiting or out? Toss something at Norm. Everyone gets one shared throw every three seconds.</li>
+            <li>Waiting or out? Throw something at Norm. The room gets one throw every three seconds.</li>
+            <li>Once per round, use the Duck trap to make someone guess twice. Norm bounces back with a fresh clock and upside-down keys. An angry word or a solve dodges the trap.</li>
             <li>Solve the word to save everyone this round. The last player standing wins.</li>
           </ol>
         ) : <p>In Daily, every guess must be a five-letter word about anger, violence or conflict. Try IRATE, BRAWL or TAUNT. Off-theme guesses cost no tries. Practice accepts any five-letter word.</p>}
@@ -54,7 +57,7 @@ export function HowToPlay({ menu = false, party = false }: { menu?: boolean; par
           <p>Turn on Save my stats in Settings to keep your Daily wins on this device. Win three days in a row for Lightning cuffs. In Hot Head, open Customize player to wear them and see the next unlock.</p>
           <h3>Points</h3>
           <p>A first-try win earns 600 points. Each extra guess knocks off 100. Every angry word adds 50, even on a miss. A real hint costs 50 if you win.</p>
-          <h3>Friday through Sunday</h3>
+          <h3>Weekly events</h3>
           <ul className="events">
             {EVENTS.map(({ name, rule }) => (
               <li key={name}><strong>{name}.</strong> {rule}</li>

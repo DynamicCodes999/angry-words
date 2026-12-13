@@ -1,10 +1,12 @@
-import { useEffect, useEffectEvent } from 'react'
+import { memo, useEffect, useEffectEvent, useMemo } from 'react'
+import { cipherGlyph } from '@/lib/tricks'
 import type { Mark, Row } from '@/lib/types'
 import { Mark as Icon } from './Menu'
 
 type Props = {
   rows: Row[]
   dropped: boolean
+  cipher?: number
   onPress: (key: string) => void
   ready: boolean
   disabled?: boolean
@@ -40,34 +42,37 @@ export function useGameKeys(press: (key: string) => void) {
 }
 
 /** Dropping it puts the keys in the wrong order. Real keyboards are not affected. */
-export function Keyboard({ rows, dropped, onPress, ready, disabled }: Props) {
-  const marks = bestMarks(rows)
+export const Keyboard = memo(function Keyboard({ rows, dropped, cipher, onPress, ready, disabled }: Props) {
+  const marks = useMemo(() => bestMarks(rows), [rows])
   const layout = dropped ? DROPPED : NORMAL
   return (
-    <div className="keyboard" role="group" aria-label="Keyboard" data-dropped={dropped || undefined}>
+    <div className="keyboard" role="group" aria-label="Keyboard" data-dropped={dropped || undefined} data-cipher={cipher !== undefined || undefined}>
       {layout.map((keys) => (
         <div className="keys" key={keys[0]}>
-          {keys.map((key) => (
-            <button
-              key={key}
-              type="button"
-              className="key"
-              disabled={disabled}
-              data-mark={marks.get(key)}
-              data-ready={key === 'enter' && ready || undefined}
-              data-wide={key.length > 1 || undefined}
-              aria-label={key === 'delete' ? 'Delete' : undefined}
-              onPointerDown={(event) => event.preventDefault()}
-              onClick={() => onPress(key)}
-            >
-              {key === 'delete' ? <Icon name="erase" /> : key}
-            </button>
-          ))}
+          {keys.map((key) => {
+            const scrambled = cipher !== undefined && key.length === 1
+            return (
+              <button
+                key={key}
+                type="button"
+                className="key"
+                disabled={disabled}
+                data-mark={marks.get(key)}
+                data-ready={key === 'enter' && ready || undefined}
+                data-wide={key.length > 1 || undefined}
+                aria-label={key === 'delete' ? 'Delete' : scrambled ? key.toUpperCase() : undefined}
+                onPointerDown={(event) => event.preventDefault()}
+                onClick={() => onPress(key)}
+              >
+                {key === 'delete' ? <Icon name="erase" /> : <span>{scrambled ? cipherGlyph(key, cipher) : key}</span>}
+              </button>
+            )
+          })}
         </div>
       ))}
     </div>
   )
-}
+})
 
 const NORMAL = [[...'qwertyuiop'], [...'asdfghjkl'], ['enter', ...'zxcvbnm', 'delete']]
 const DROPPED = [[...'abcdefghij'], [...'klmnopqrs'], ['delete', ...'tuvwxyz', 'enter']]

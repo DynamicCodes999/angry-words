@@ -51,7 +51,14 @@ export function normSays(view: View, call?: number): Line {
       means: 'Try five letters about anger or a fight, like IRATE or PUNCH.',
     }
   }
-  if (rows.length === 1) return { says: roast(rows, view.id), means: 'Those colors are all real. You have 5 guesses left.' }
+  if (rows.length === 1) {
+    return {
+      says: roast(rows, view.id),
+      means: event?.wild
+        ? 'No lies on row one, but your secret wild letter still stays gray. 5 guesses left.'
+        : 'Those colors are all real. You have 5 guesses left.',
+    }
+  }
 
   const left = 6 - rows.length
   const hidden = rows.at(-1)!.hiddenLies
@@ -147,6 +154,7 @@ export const FIRST_LETTER = {
   blackout: { says: 'argue with the paint department.', means: 'Keyboard colors are off for one guess. Check the board.', look: 'laughing' },
   echo: { says: 'stuck key. key. key. key.', means: 'Only the dark letters count. Keep typing.', look: 'laughing' },
   detour: { says: 'here. no, over here.', means: 'Your row jumped down. Letter five brings it home.', look: 'smug' },
+  wingdings: { says: 'switched your font. good luck reading that.', means: 'Your guessing font is in symbols for one turn. Keys stay in QWERTY order.', look: 'laughing' },
 } satisfies Record<string, Line>
 
 export const AUTOCORRECT = 'relax'
@@ -325,9 +333,24 @@ export function partyLine(view: PartyView, me: string): Line {
     return { says: `BOOM. bye ${name(who)}`, means: `${name(who)} had Norm when he blew up, so they're out. The word was ${word}.` }
   }
 
+  const mine = view.holder === me
+  if (view.duck?.phase === 'armed') {
+    const culprit = view.duck.from === me ? 'You' : name(view.duck.from)
+    return {
+      says: `${culprit} set a duck trap!`,
+      means: mine ? 'Play an angry word or solve it, or you go twice!' : `${holder} goes twice unless they play an angry word or solve it.`,
+      look: 'smug',
+    }
+  }
+  if (view.duck?.phase === 'bounced') {
+    return {
+      says: mine ? 'Miss me already?' : `Right back to ${holder}!`,
+      means: mine ? 'Guess again! Your clock reset and your keys flipped.' : `${holder} has to guess again with upside-down keys!`,
+      look: 'laughing',
+    }
+  }
   if (view.faking) return { says: 'BOOM. made you flinch.', means: "False alarm. Keep playing!", look: 'laughing' }
 
-  const mine = view.holder === me
   const last = view.rows.at(-1)
   if (last?.angry && view.dropped) {
     const pass = view.reversed ? 'Reversed!' : 'Hot pass!'

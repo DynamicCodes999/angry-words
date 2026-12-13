@@ -73,3 +73,24 @@ test('software preview tracks face atlas blinks, repainted expressions and orien
   assert.deepEqual(output.pixel(3, 8), [0, 0, 255, 255])
   assert.deepEqual(output.pixel(0, 0), [0, 0, 0, 0])
 })
+
+test('software rasterizer blends translucent meshes over opaque ones accurately', t => {
+  const output = surface(t)
+  const scene = new THREE.Scene()
+  const camera = new THREE.PerspectiveCamera(90, 1, 0.1, 20)
+  camera.position.z = 3
+  const back = new THREE.Mesh(new THREE.PlaneGeometry(4, 4), new THREE.MeshBasicMaterial({ color: '#0000ff' }))
+  const veil = new THREE.Mesh(
+    new THREE.PlaneGeometry(4, 4),
+    new THREE.MeshBasicMaterial({ color: '#ff0000', transparent: true, opacity: 0.5, depthWrite: false }),
+  )
+  veil.position.z = 1
+  scene.add(back, veil)
+  output.resize(16, 16)
+  output.render(scene, camera)
+  const [r, g, b, a] = output.pixel(8, 8)
+  assert.ok(r >= 120 && r <= 135, `expected blended red around 128, got ${r}`)
+  assert.equal(g, 0)
+  assert.ok(b >= 120 && b <= 135, `expected blended blue around 128, got ${b}`)
+  assert.equal(a, 255)
+})

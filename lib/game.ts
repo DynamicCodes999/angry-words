@@ -11,6 +11,7 @@ import { ANGRY_WORDS, ANSWERS, CLUES, dailyAnswer } from './words.ts'
 export const TRIES = 6
 
 const MARKS: Mark[] = ['hit', 'near', 'miss']
+const ALPHABET = 'abcdefghijklmnopqrstuvwxyz'
 
 /** How many tiles lie in each new row, unless the day's event says otherwise. The first row is honest so there is something to trust. */
 const LIES_PER_ROW = [0, 1, 1, 1, 1, 0]
@@ -22,17 +23,32 @@ export type Game = {
   answer: string
   guesses: string[]
   hinted: boolean
+  /** Per-player secret letter on Wild Wednesday. Stays gray on every non-winning guess. */
+  wild?: string
 }
 
 /** A move the rules do not allow. The message is shown to the player. */
 export class Nope extends Error {}
 
+function pickWild(day: string) {
+  return eventOn(day)?.wild ? ALPHABET[randomInt(ALPHABET.length)] : undefined
+}
+
+export function wildOf(game: Pick<Game, 'id' | 'day' | 'wild'>): string | undefined {
+  if (!eventOn(game.day)?.wild) return undefined
+  if (game.wild && /^[a-z]$/.test(game.wild)) return game.wild
+  return ALPHABET[roll(game.id, 'wild') % ALPHABET.length]
+}
+
 export function dealDaily(day = today()): Game {
-  return { id: day, day, daily: true, answer: dailyAnswer(day), guesses: [], hinted: false }
+  const wild = pickWild(day)
+  return { id: day, day, daily: true, answer: dailyAnswer(day), guesses: [], hinted: false, ...(wild && { wild }) }
 }
 
 function dealRandom(): Game {
-  return { id: randomUUID(), day: today(), daily: false, answer: ANSWERS[randomInt(ANSWERS.length)], guesses: [], hinted: false }
+  const day = today()
+  const wild = pickWild(day)
+  return { id: randomUUID(), day, daily: false, answer: ANSWERS[randomInt(ANSWERS.length)], guesses: [], hinted: false, ...(wild && { wild }) }
 }
 
 export function applyMove(game: Game, move: Move): Game {
@@ -51,17 +67,27 @@ export function applyMove(game: Game, move: Move): Game {
   return { ...game, guesses: [...game.guesses, move.word] }
 }
 
+function maskWild(word: string, marks: Mark[], wild?: string): Mark[] {
+  return wild ? marks.map((m, i) => (word[i] === wild ? 'miss' : m)) : marks
+}
+
 export function toView(game: Game): View {
   const status = statusOf(game)
+  const wild = wildOf(game)
+  const truths = game.guesses.map((word) => {
+    const base = mark(word, game.answer)
+    return word === game.answer ? base : maskWild(word, base, wild)
+  })
   return {
     id: game.id,
     day: game.day,
     daily: game.daily,
     status,
-    rows: game.guesses.map((_, row) => rowOf(game, row)),
+    rows: game.guesses.map((_, row) => rowOf(game, row, truths, wild)),
     score: scoreFor(game),
     clue: game.hinted || status !== 'playing' ? CLUES[game.answer] : null,
     answer: status === 'playing' ? null : game.answer,
+    ...(status !== 'playing' && wild ? { wild } : {}),
   }
 }
 
@@ -82,9 +108,9 @@ export function mark(guess: string, answer: string): Mark[] {
   })
 }
 
-function rowOf(game: Game, row: number): Row {
+function rowOf(game: Game, row: number, truths?: readonly Mark[][], wild?: string): Row {
   const perRow = eventOn(game.day)?.lies ?? LIES_PER_ROW
-  const marked = markRow(game, row, perRow[row], statusOf(game) === 'playing' && row === game.guesses.length - 1)
+  const marked = markRow(game, row, perRow[row], statusOf(game) === 'playing' && row === game.guesses.length - 1, truths, wild)
   if (game.daily) marked.rarity = rarityOf(marked.word)
   return marked
 }
@@ -93,10 +119,11 @@ function rowOf(game: Game, row: number): Row {
 type Marking = Pick<Game, 'id' | 'answer' | 'guesses'>
 
 /** Only the newest row lies. Once there is another guess, it shows the truth and what it lied about. */
-export function markRow(game: Marking, row: number, lieCount: number, lying: boolean): Row {
+export function markRow(game: Marking, row: number, lieCount: number, lying: boolean, truths?: readonly Mark[][], wild?: string): Row {
   const word = game.guesses[row]
-  const truth = mark(word, game.answer)
-  const lies = word === game.answer ? [] : liesFor(game, row).slice(0, lieCount)
+  const raw = mark(word, game.answer)
+  const truth = truths?.[row] ?? (word === game.answer ? raw : maskWild(word, raw, wild))
+  const lies = lieCount <= 0 || word === game.answer ? [] : liesFor(game, row, truth, truths, wild).slice(0, lieCount)
   return {
     word,
     angry: ANGRY_WORDS.has(word),
@@ -106,29 +133,43 @@ export function markRow(game: Marking, row: number, lieCount: number, lying: boo
   }
 }
 
-/** One possible lie per tile, with the most believable first. */
-function liesFor(game: Marking, row: number): Lie[] {
-  const truth = mark(game.guesses[row], game.answer)
-  return truth
-    .flatMap((real, at) => MARKS.filter((m) => m !== real).map((showed) => ({ at, showed })))
-    .sort((a, b) => Number(isObvious(game, row, a)) - Number(isObvious(game, row, b)) || rank(a) - rank(b))
-    .filter((lie, i, all) => all.findIndex((other) => other.at === lie.at) === i)
-
-  function rank({ at, showed }: Lie) {
-    return roll(game.id, row, at, showed)
+/** One possible lie per tile, with the most believable first. Never lie on the wild letter. */
+function liesFor(game: Marking, row: number, truth: readonly Mark[], truths?: readonly Mark[][], wild?: string): Lie[] {
+  const word = game.guesses[row]
+  const candidates = truth.flatMap((real, at) =>
+    word[at] === wild ? [] : MARKS.filter((m) => m !== real).map((showed) => {
+      const lie = { at, showed }
+      return { lie, obvious: Number(isObvious(game, row, lie, truths)), rank: roll(game.id, row, at, showed) }
+    }))
+  candidates.sort((a, b) => a.obvious - b.obvious || a.rank - b.rank)
+  const used = new Set<number>()
+  const picked: Lie[] = []
+  for (const { lie } of candidates) {
+    if (used.has(lie.at)) continue
+    used.add(lie.at)
+    picked.push(lie)
   }
+  return picked
 }
 
 /** Would someone who remembers the earlier rows spot this lie right away? */
-function isObvious(game: Marking, row: number, { at, showed }: Lie) {
+function isObvious(game: Marking, row: number, { at, showed }: Lie, truths?: readonly Mark[][]) {
   const letter = game.guesses[row][at]
-  return game.guesses.slice(0, row).some((word) => {
-    const truth = mark(word, game.answer)
+  for (let i = 0; i < row; i++) {
+    const word = game.guesses[i]
+    const truth = truths?.[i] ?? mark(word, game.answer)
     if (word[at] === letter) return true
     if (showed === 'hit' && truth[at] === 'hit') return true
-    const known = truth.filter((_, i) => word[i] === letter)
-    return showed === 'miss' ? known.some((m) => m !== 'miss') : known.length > 0 && known.every((m) => m === 'miss')
-  })
+    let hasKnown = false
+    let allMiss = true
+    for (let j = 0; j < word.length; j++) {
+      if (word[j] !== letter) continue
+      hasKnown = true
+      if (truth[j] !== 'miss') allMiss = false
+    }
+    if (showed === 'miss' ? (hasKnown && !allMiss) : (hasKnown && allMiss)) return true
+  }
+  return false
 }
 
 function scoreFor(game: Game): ScoreLine[] {

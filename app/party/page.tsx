@@ -6,6 +6,7 @@ import { partyOn } from '@/lib/party'
 import './table.css'
 import './rooms.css'
 import './room-settings.css'
+import './best-guess.css'
 
 export const metadata: Metadata = {
   title: 'Hot Head | Angry Words',

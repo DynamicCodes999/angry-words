@@ -154,10 +154,27 @@ export function rooftop(scene: THREE.Scene, compact = false) {
   const deck = new THREE.MeshBasicMaterial({ map: deckPaint(scale) })
   const platform = group(scene, [0, 0, -16])
   part(platform, new THREE.PlaneGeometry(880, 1056), deck, [0, 0, 0], [-Math.PI/2, 0, 0])
-  const box = (size: XYZ, color: string, pos: XYZ) =>
-    part(platform, new THREE.BoxGeometry(...size), new THREE.MeshBasicMaterial({ color }), pos)
+  const unitBox = new THREE.BoxGeometry(1, 1, 1)
+  const basics = new Map<string, THREE.MeshBasicMaterial>()
+  const basic = (color: string) => {
+    let mat = basics.get(color)
+    if (!mat) basics.set(color, (mat = new THREE.MeshBasicMaterial({ color })))
+    return mat
+  }
+  const box = (size: XYZ, color: string, pos: XYZ) => {
+    const mesh = part(platform, unitBox, basic(color), pos)
+    mesh.scale.set(...size)
+    return mesh
+  }
   box([890, 38, 1066], '#532c31', [0, -20, 0])
   const chimneyRim = '#66333a'
+  const bandGeom = new THREE.CylinderGeometry(33, 35, 58, compact ? 10 : 16)
+  const baseGeom = new THREE.CylinderGeometry(35, 54, 640, compact ? 10 : 16)
+  const rimGeom = new THREE.CylinderGeometry(40, 40, 18, compact ? 10 : 16)
+  const bandMats = [new THREE.MeshLambertMaterial({ color: '#d34b2f' }), new THREE.MeshLambertMaterial({ color: '#ffdfab' })]
+  bandMats[0].userData.outline = bandMats[1].userData.outline = true
+  const rimMat = new THREE.MeshLambertMaterial({ color: chimneyRim })
+  rimMat.userData.outline = true
   for (const side of [-1, 1]) {
     // Steel lip with an orange running light, and railings at the back.
     box([20, 23, 1066], INK, [side * 444, 5, 0])
@@ -172,11 +189,10 @@ export function rooftop(scene: THREE.Scene, compact = false) {
       const x = side * (574 + j * 130), z = -656 - j * 82
       const h = (j === 0 ? 172 : 92) + side * 16
       for (let band = 0; band < 5; band++) {
-        const color = band % 2 ? '#ffdfab' : '#d34b2f'
-        part(scene, new THREE.CylinderGeometry(33, 35, 58, 16), color, [x, h - band * 58, z])
+        part(scene, bandGeom, bandMats[band % 2], [x, h - band * 58, z])
       }
-      part(scene, new THREE.CylinderGeometry(35, 54, 640, 16), chimneyRim, [x, h - 580, z])
-      part(scene, new THREE.CylinderGeometry(40, 40, 18, 16), chimneyRim, [x, h + 33, z])
+      part(scene, baseGeom, rimMat, [x, h - 580, z])
+      part(scene, rimGeom, rimMat, [x, h + 33, z])
     }
   }
   for (const x of [-432, -215, 0, 215, 432]) box([13, 62, 14], INK, [x, 26, -521])
@@ -184,15 +200,18 @@ export function rooftop(scene: THREE.Scene, compact = false) {
   box([880, 6, 10], '#fff0ac', [0, 51, -521])
 
   // Pale steam from the nearest pair of stacks, drifting above the outer seats.
+  const steamGeom = new THREE.SphereGeometry(1, compact ? 7 : 10, compact ? 6 : 8)
   const steam = Array.from({ length: 8 }, (_, i) => {
-    const puff = part(scene, new THREE.SphereGeometry(1, 10, 8), new THREE.MeshBasicMaterial({
+    const puff = part(scene, steamGeom, new THREE.MeshBasicMaterial({
       color: '#fff7dc', transparent: true, depthWrite: false,
     }))
     return { puff, side: i % 2 ? 1 : -1 }
   })
   // Embers lift on the updraft at the two edges as the fuse burns down.
+  const emberGeom = new THREE.OctahedronGeometry(1)
+  const emberHot = basic('#ff5219'), emberGold = basic('#ffdc54')
   const embers = Array.from({ length: 20 }, (_, i) =>
-    part(scene, new THREE.OctahedronGeometry(1), new THREE.MeshBasicMaterial({ color: i % 3 ? '#ffdc54' : '#ff5219' })))
+    part(scene, emberGeom, i % 3 ? emberGold : emberHot))
   function animate(t: number, heat: number) {
     deck.color.setRGB(1, 1 - heat * 0.085, 1 - heat * 0.109)
     for (const [i, { puff, side }] of steam.entries()) {

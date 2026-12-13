@@ -28,17 +28,29 @@ export function part(parent: THREE.Object3D, geometry: THREE.BufferGeometry, fin
   return mesh
 }
 
-const sphere = new THREE.SphereGeometry(1, 24, 16)
-export function oval(parent: THREE.Object3D, finish: Finish, size: XYZ, at: XYZ, turn?: XYZ) {
-  const mesh = part(parent, sphere, finish, at, turn)
+const sharedGeometries = new Set<THREE.BufferGeometry>()
+export function keepShared<T extends THREE.BufferGeometry>(geometry: T): T {
+  sharedGeometries.add(geometry)
+  return geometry
+}
+
+let sphereFull: THREE.SphereGeometry | undefined
+let sphereCompact: THREE.SphereGeometry | undefined
+function sphereGeometry(compact: boolean) {
+  if (compact) return (sphereCompact ??= keepShared(new THREE.SphereGeometry(1, 14, 10)))
+  return (sphereFull ??= keepShared(new THREE.SphereGeometry(1, 24, 16)))
+}
+
+export function oval(parent: THREE.Object3D, finish: Finish, size: XYZ, at: XYZ, turn?: XYZ, compact = false) {
+  const mesh = part(parent, sphereGeometry(compact), finish, at, turn)
   mesh.scale.set(...size)
   return mesh
 }
 
 /** Shape the fingers and folded thumb out of the same surface. The ink pass
  * then traces the whole fist once, even when seen from the wrist. */
-function fistGeometry() {
-  const box = new THREE.BoxGeometry(2, 2, 2, 32, 24, 9)
+function fistGeometry(compact: boolean) {
+  const box = compact ? new THREE.BoxGeometry(2, 2, 2, 12, 10, 5) : new THREE.BoxGeometry(2, 2, 2, 20, 16, 6)
   box.deleteAttribute('normal')
   box.deleteAttribute('uv')
   const hand = mergeVertices(box)
@@ -74,31 +86,33 @@ function fistGeometry() {
   }
   hand.setAttribute('color', new THREE.Float32BufferAttribute(colors, 3))
   hand.computeVertexNormals()
-  return hand
+  return keepShared(hand)
 }
 
-const fist = fistGeometry()
-export function clenchedHand(parent: THREE.Group, skin: THREE.MeshLambertMaterial) {
+let fistFull: THREE.BufferGeometry | undefined
+let fistCompact: THREE.BufferGeometry | undefined
+export function clenchedHand(parent: THREE.Group, skin: THREE.MeshLambertMaterial, compact = false) {
   const finish = skin.clone()
   finish.color = skin.color // Follow skin changes when a player is knocked out.
   finish.vertexColors = true
-  return part(parent, fist, finish)
+  const geometry = compact ? (fistCompact ??= fistGeometry(true)) : (fistFull ??= fistGeometry(false))
+  return part(parent, geometry, finish)
 }
 
 export function stroke(parent: THREE.Object3D, finish: Finish, radius: number, ...points: XYZ[]) {
   const curve = new THREE.CatmullRomCurve3(points.map((p) => new THREE.Vector3(...p)))
-  return part(parent, new THREE.TubeGeometry(curve, points.length * 4, radius, 8, false), finish)
+  return part(parent, new THREE.TubeGeometry(curve, points.length * 3, radius, 6, false), finish)
 }
 
 /** Horizontal cross sections, bottom to top. A fourth value bends the spine sideways.
  * An exponent below 1 flattens the front, giving painted features room on the cheeks. */
 type Section = [width: number, height: number, depth: number, offset?: number]
-export function sculpt(sections: Section[], exponent = 1, face = false) {
-  const sides = face ? 64 : 28
+export function sculpt(sections: Section[], exponent = 1, face = false, compact = false) {
+  const sides = compact ? (face ? 36 : 16) : (face ? 64 : 28)
   // The two halves of the face texture must meet at the back without
   // interpolating across the eyes or mouth. Give each half its own UV there.
   const columns = face ? sides + 1 : sides
-  const rows = sections.length * 3
+  const rows = sections.length * (compact ? 2 : 3)
   const profile = new THREE.CatmullRomCurve3(sections.map(([x, y, z]) => new THREE.Vector3(x, y, z)))
   const position = [], uv = [], indices = []
   const round = (n: number) => Math.sign(n) * Math.pow(Math.abs(n), exponent)
@@ -137,8 +151,11 @@ export function sculpt(sections: Section[], exponent = 1, face = false) {
 }
 
 /** A die-cut shape with a rounded edge, optionally curved around the front of the head. */
-export function relief(shape: THREE.Shape, depth: number, bevel: number, curve = 0) {
-  const geometry = new THREE.ExtrudeGeometry(shape, { depth, bevelSize: bevel, bevelThickness: bevel, bevelSegments: 3, curveSegments: 8 })
+export function relief(shape: THREE.Shape, depth: number, bevel: number, curve = 0, compact = false) {
+  const geometry = new THREE.ExtrudeGeometry(shape, {
+    depth, bevelSize: bevel, bevelThickness: bevel,
+    bevelSegments: compact ? 1 : 3, curveSegments: compact ? 5 : 8,
+  })
   if (curve) {
     const pos = geometry.attributes.position
     for (let i = 0; i < pos.count; i++) pos.setZ(i, pos.getZ(i) - curve * pos.getX(i) ** 2)
@@ -157,9 +174,11 @@ export function patch(parent: THREE.Object3D, finish: Finish, at: XYZ, ...points
   return part(parent, relief(shape, 2, 1), finish, at)
 }
 
-export function shadow(parent: THREE.Object3D, radius: number, depth: number) {
+let shadowDisk: THREE.RingGeometry | undefined
+function shadowGeometry() {
+  if (shadowDisk) return shadowDisk
   // Vertex alpha gives the contact shadow a dense center and a soft outer edge.
-  const disk = new THREE.RingGeometry(0, 1, 40, 8)
+  const disk = new THREE.RingGeometry(0, 1, 24, 4)
   const points = disk.attributes.position
   const colors = []
   for (let i = 0; i < points.count; i++) {
@@ -167,8 +186,12 @@ export function shadow(parent: THREE.Object3D, radius: number, depth: number) {
     colors.push(1, 1, 1, 1 - THREE.MathUtils.smoothstep(r, 0.28, 1))
   }
   disk.setAttribute('color', new THREE.Float32BufferAttribute(colors, 4))
+  return (shadowDisk = keepShared(disk))
+}
+
+export function shadow(parent: THREE.Object3D, radius: number, depth: number) {
   const shade = new THREE.MeshBasicMaterial({ color: INK, vertexColors: true, transparent: true, opacity: 0.32, depthWrite: false })
-  const mesh = part(parent, disk, shade, [0, 0.6, 0], [-Math.PI / 2, 0, 0])
+  const mesh = part(parent, shadowGeometry(), shade, [0, 0.6, 0], [-Math.PI / 2, 0, 0])
   mesh.scale.set(radius, depth, 1)
   return mesh
 }
@@ -178,7 +201,7 @@ export function disposeModel(root: THREE.Object3D) {
   const materials = new Set<THREE.Material>()
   root.traverse((object) => {
     if (!(object instanceof THREE.Mesh || object instanceof THREE.Line)) return
-    if (object.geometry !== sphere && object.geometry !== fist) geometries.add(object.geometry)
+    if (!sharedGeometries.has(object.geometry)) geometries.add(object.geometry)
     materials.add(object.material)
   })
   for (const geometry of geometries) geometry.dispose()

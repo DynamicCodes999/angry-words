@@ -183,13 +183,14 @@ test('everyone watching hears each change, and each letter whoever has Norm type
 
   const started = await act({ type: 'start', code, token: made.seat!.token })
   const [holder, other] = started.view.holder === made.seat!.id ? [made.seat!, joined.seat!] : [joined.seat!, made.seat!]
-  await act({ type: 'draft', code, token: holder.token, letters: 'cr' })
+  const draftReply = await act({ type: 'draft', code, token: holder.token, letters: 'cr' })
+  assert.equal('view' in draftReply, false, 'drafts skip rebuilding the full room snapshot')
   await assert.rejects(act({ type: 'draft', code, token: other.token, letters: 'cr' }), Nope, 'only the holder can show letters')
   done.abort()
   await listening
 
   assert.ok(isChange(heard[0]))
-  assert.deepEqual(JSON.parse(heard[1]), { by: holder.id, letters: 'cr' })
+  assert.deepEqual(JSON.parse(heard[1]), { by: holder.id, letters: 'cr', round: 1, row: 0 })
   assert.equal(heard.length, 2)
 })
 
@@ -371,6 +372,7 @@ test('a default preview yields to an occupied style, but a chosen outfit stays p
   const { code } = (await act({ type: 'create', name: 'Host', outfit })).view
   const auto = parsePartyMove(JSON.stringify({ type: 'join', code, name: 'Auto', outfit, auto: true }))!
   const { view } = await act(auto)
+  assert.ok(view)
   assert.notEqual(view.players[1].outfit.style, 4)
   const chosen = await act({ type: 'join', code, name: 'Chosen', outfit })
   assert.deepEqual(chosen.view.players[2].outfit, outfit)

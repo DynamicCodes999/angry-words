@@ -2,6 +2,7 @@ import '../scripts/in-memory.ts'
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
 import { partyLine } from '../lib/copy.ts'
+import { candidates } from '../lib/directory.ts'
 import { Nope } from '../lib/game.ts'
 import { parsePartyMove } from '../lib/guard.ts'
 import { act, applyMove, catchUp, toPartyView, wakeAt, type Room } from '../lib/party.ts'
@@ -20,7 +21,7 @@ test('settings require the full set of supported choices and valid host credenti
       assert.deepEqual(parse(edit(settings)), lives <= heartCap ? edit(settings) : null)
     }
   }
-  const create = { type: 'create', name: 'Kim', outfit: { style: 3, tone: 3, shirt: 2 }, settings: rules }
+  const create = { type: 'create', name: 'Kim', outfit: { style: 3, tone: 3, shirt: 2 } }
   assert.deepEqual(parse(create), create)
   assert.deepEqual(readRoomSettings(DEFAULT_SETTINGS), DEFAULT_SETTINGS)
   for (const settings of [
@@ -35,6 +36,26 @@ test('settings require the full set of supported choices and valid host credenti
   assert.equal(parse({ ...edit(rules), token: 'fake' }), null)
   assert.equal(parse({ ...edit(rules), code: '1' }), null)
   assert.equal(parse({ type: 'join', name: 'Kim', code, settings: rules }), null)
+})
+
+test('legacy create requests keep the outfit but cannot publish a room or choose rules', async () => {
+  const create = { type: 'create', name: 'Kim', outfit: { style: 3, tone: 3, shirt: 2 } }
+  const settings = { ...rules, public: true }
+  const move = parse({ ...create, settings })
+  assert.ok(move)
+  assert.deepEqual(move, create)
+  const { view, seat } = await act(move)
+  assert.ok(seat && view)
+  assert.deepEqual(view.settings, DEFAULT_SETTINGS)
+  assert.deepEqual(view.players[0].outfit, create.outfit)
+  assert.deepEqual(await candidates(Date.now()), [])
+
+  const guest = (await act({ type: 'join', code: seat.code, name: 'Sam' })).seat!
+  await assert.rejects(act({ type: 'settings', ...guest, settings }), /host/)
+  assert.deepEqual(await candidates(Date.now()), [])
+  const updated = await act({ type: 'settings', ...seat, settings })
+  assert.deepEqual(updated.view.settings, settings)
+  assert.deepEqual((await candidates(Date.now())).map(room => room.code), [seat.code])
 })
 
 test('public joins require an opaque listing and use the same name and outfit validation as Quickplay', () => {
@@ -52,7 +73,8 @@ test('public joins require an opaque listing and use the same name and outfit va
 })
 
 test('only the lobby host can edit, and a smaller room cannot displace a seated player', async () => {
-  const host = (await act({ type: 'create', name: 'Kim', settings: rules })).seat!
+  const host = (await act({ type: 'create', name: 'Kim' })).seat!
+  await act({ type: 'settings', ...host, settings: rules })
   const { code } = host
   const guest = (await act({ type: 'join', code, name: 'Sam' })).seat!
   const settings = { ...rules, seats: 2, lives: 3 }

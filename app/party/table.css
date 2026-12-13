@@ -246,6 +246,19 @@
 }
 .heckles button:disabled { opacity: 1; color: #746c61; background: #ece5db }
 .heckles button:disabled svg { filter: grayscale(.85) }
+.heckles .duck-trap:not(:disabled) { background: #ffdb51 }
+.play-area[data-duck="armed"] .duck-trap:disabled { color: var(--ink); background: #ffedb1 }
+.play-area[data-duck="armed"] .duck-trap svg { filter: none }
+.play-area .duck-warning { font-weight: 750; color: #972619 }
+/* Rotate the letter faces in place. The hit areas, Enter and Delete stay put. */
+.play-area[data-duck="bounced"] .key:not([data-wide]) span {
+  display: inline-block;
+  rotate: 180deg;
+}
+@media (prefers-reduced-motion: no-preference) {
+  .play-area[data-duck="bounced"] .key:not([data-wide]) span { animation: duck-flip 320ms ease-out }
+  @keyframes duck-flip { from { rotate: 0deg } }
+}
 .heckles svg { height: clamp(40px, 7svh, 68px); transition: transform 160ms ease-out }
 @media (hover: hover) {
   .heckles button:hover:not(:disabled) { background: #ffe587 }

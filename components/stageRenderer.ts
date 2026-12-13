@@ -3,14 +3,14 @@ import { INK } from './normArt'
 import { canvas3d } from './canvas3d'
 
 /** Prefer the phone's GPU, but don't require a multisampled framebuffer. */
-function webgl(compact: boolean) {
+function webgl(compact: boolean, alpha: boolean) {
   for (const antialias of compact ? [false] : [true, false]) {
     const canvas = document.createElement('canvas')
     let context: WebGL2RenderingContext | null = null
     try {
-      context = canvas.getContext('webgl2', { alpha: true, antialias, stencil: false })
+      context = canvas.getContext('webgl2', { alpha, antialias, stencil: false })
       if (!context) continue
-      return new THREE.WebGLRenderer({ canvas, context, alpha: true, antialias })
+      return new THREE.WebGLRenderer({ canvas, context, alpha, antialias })
     } catch {
       context?.getExtension('WEBGL_lose_context')?.loseContext()
     }
@@ -19,7 +19,9 @@ function webgl(compact: boolean) {
 }
 
 export function stageRenderer(compact: boolean, solo: boolean, software: boolean, onFailure: () => void) {
-  const gl = software ? null : webgl(compact)
+  // The rooftop paints an opaque sky behind the scene, so skipping canvas alpha
+  // avoids blending the full WebGL buffer against the page on every frame.
+  const gl = software ? null : webgl(compact, solo)
   const cpu = gl ? null : canvas3d()
   const canvas = gl?.domElement ?? cpu!.canvas
   canvas.setAttribute('aria-hidden', 'true')
@@ -51,15 +53,19 @@ export function stageRenderer(compact: boolean, solo: boolean, software: boolean
       }`,
   })
 
+  let lastW = 0, lastH = 0
   function resize(width: number, height: number) {
     // Set both dimensions together to avoid allocating an intermediate
     // full-size back buffer on every orientation change.
-    const budget = cpu ? (solo ? 150_000 : 400_000) : compact ? 920_000 : 2_600_000
-    const cap = cpu && !solo ? 1.2 : compact && !solo ? 1.6 : 2
+    const budget = cpu ? (solo ? 150_000 : 400_000) : compact ? 600_000 : 2_600_000
+    const cap = cpu && !solo ? 1.2 : compact && !solo ? 1.3 : 2
     // Tiny un-antialiased previews need enough samples for the eyes and glasses.
     const density = solo && (cpu || compact) ? 2 : devicePixelRatio
     const ratio = Math.min(density, cap, Math.sqrt(budget / (width * height)))
     const w = Math.max(1, Math.round(width * ratio)), h = Math.max(1, Math.round(height * ratio))
+    if (w === lastW && h === lastH) return
+    lastW = w
+    lastH = h
     if (gl) gl.setSize(w, h, false)
     else cpu!.resize(w, h)
   }

@@ -43,10 +43,13 @@ export async function GET(request: Request) {
       let online: string | undefined
       let authorized = false
       let pulse: (() => Promise<boolean>) | undefined
+      let pulsedAt = 0
+      const ownDraft = watcher ? `{"by":"${watcher.id}"` : ''
 
       async function refresh() {
         const mine = ++asked
-        const seen = await lookAt(code!, Date.now(), watcher)
+        const now = Date.now()
+        const seen = await lookAt(code!, now, watcher)
         // A newer look is already on its way.
         if (mine !== asked || done.signal.aborted) return
         if (online && !seen?.online) void endPresence(online)
@@ -58,7 +61,11 @@ export async function GET(request: Request) {
         authorized = true
         online = seen.online
         pulse = seen.pulse
-        void pulse?.().catch(() => {})
+        if (!pulse) pulsedAt = 0
+        else if (now - pulsedAt >= 10_000) {
+          pulsedAt = now
+          void pulse().catch(() => {})
+        }
         write(`data: ${JSON.stringify(seen.view)}\n\n`)
         clearTimeout(wake)
         if (seen.wakeAt) wake = setTimeout(() => refresh().catch(stop), seen.wakeAt - Date.now() + 30)
@@ -66,8 +73,10 @@ export async function GET(request: Request) {
 
       async function pingHost() {
         const current = pulse
+        if (!current) return
+        pulsedAt = Date.now()
         // A missed subscription update must not leave a host watching an old lobby.
-        if (current && !await current() && pulse === current && !done.signal.aborted) await refresh()
+        if (!await current() && pulse === current && !done.signal.aborted) await refresh()
       }
 
       const ping = setInterval(() => {
@@ -90,7 +99,10 @@ export async function GET(request: Request) {
       }
       request.signal.addEventListener('abort', () => stop())
 
-      listen(code!, (message) => (isChange(message) ? refresh().catch(stop) : authorized && write(`event: draft\ndata: ${message}\n\n`)), done.signal)
+      listen(code!, (message) => {
+        if (isChange(message)) return refresh().catch(stop)
+        if (authorized && (!ownDraft || !message.startsWith(ownDraft))) write(`event: draft\ndata: ${message}\n\n`)
+      }, done.signal)
         .catch(() => {})
         .finally(() => stop())
       // How long the browser waits before reconnecting once this stream ends.

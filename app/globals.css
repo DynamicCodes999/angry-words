@@ -498,6 +498,20 @@ header > span {
 
 [data-call="caught"] .call-mark { color: white; background: var(--hit) }
 [data-call="missed"] .call-mark { color: white; background: var(--red) }
+.results .wild-reveal {
+  font-size: 15px;
+  font-weight: 700;
+}
+.results .wild-reveal strong {
+  display: inline-grid;
+  place-items: center;
+  min-width: 1.55em;
+  padding: 1px 4px;
+  border-radius: 5px;
+  background: var(--miss);
+  color: var(--paper);
+  font-weight: 800;
+}
 .results .bluff-record {
   justify-self: center;
   padding-inline: 5px;
@@ -564,7 +578,8 @@ header > span {
   text-transform: uppercase;
 }
 
-.key[data-wide] {
+.key[data-wide],
+.key[data-wide]:hover:not(:disabled) {
   flex: 1.7;
   max-width: 70px;
   font-size: clamp(10px, 3vw, 13px);
@@ -996,6 +1011,11 @@ body:has(.fire[data-rage~='6']) { background-color: #ffc6a3 }
 }
 
 .game[data-prank='ink'] .tile:nth-child(even) { --ink-angle: 16deg }
+.game[data-prank='wingdings'] .row[data-typing] .tile[data-filled],
+.keyboard[data-cipher] .key:not([data-wide]) span {
+  font-family: 'Apple Symbols', 'Segoe UI Symbol', 'Noto Sans Symbols', sans-serif;
+  text-transform: none;
+}
 .game[data-bluff='quit'] .norm .face { visibility: hidden }
 .game[data-bluff='tax'] .score { text-decoration: line-through 3px var(--red) }
 

@@ -7,6 +7,15 @@ import { DEFAULT_SETTINGS } from '../lib/roomSettings.ts'
 import type { Seat } from '../lib/types.ts'
 
 const open = { ...DEFAULT_SETTINGS, public: true }
+
+async function openLobby(name: string, now: number, settings = open) {
+  const { seat, view } = await act({ type: 'create', name }, now)
+  assert.ok(seat)
+  assert.deepEqual(view.settings, DEFAULT_SETTINGS)
+  await act({ type: 'settings', ...seat, settings }, now)
+  return seat
+}
+
 function watch(seat: Seat, time: number) {
   return lookAt(seat.code, time, { id: seat.id, proofs: new Set([seat.token]) })
 }
@@ -35,18 +44,16 @@ test('private by default, never silently creates a Quickplay room and revokes st
 
 test('Quickplay favors a fuller room, skips a name clash and keeps game and rematch listings separate', async () => {
   const now = 200_000
-  const { seat } = await act({ type: 'create', name: 'River', settings: open }, now)
-  assert.ok(seat)
-  const { code, token } = seat
+  const { code, token } = await openLobby('River', now)
   const [{ listing }] = await candidates(now)
   await act({ type: 'publicJoin', name: 'Jude', listing }, now)
-  const other = await act({ type: 'create', name: 'Kim', settings: open }, now + 1)
+  const other = await openLobby('Kim', now + 1)
   await assert.rejects(act({ type: 'quickplay', name: 'fuck' }, now + 2), NicknameError)
   await assert.rejects(act({ type: 'publicJoin', name: 'JUDE', listing }, now + 2), NicknameError)
   assert.equal((await act({ type: 'quickplay', name: 'Robin' }, now + 3)).view.code, code)
-  assert.equal((await act({ type: 'quickplay', name: 'Jude' }, now + 2)).view.code, other.view.code)
+  assert.equal((await act({ type: 'quickplay', name: 'Jude' }, now + 3)).view.code, other.code)
   await act({ type: 'start', code, token }, now + 4)
-  assert.deepEqual((await candidates(now + 5)).map(c => c.code), [other.view.code])
+  assert.deepEqual((await candidates(now + 5)).map(c => c.code), [other.code])
   await assert.rejects(act({ type: 'publicJoin', name: 'Sam', listing }, now + 5), /no longer open/)
   const rematch = await act({ type: 'again', code, token }, now + 70_000)
   assert.equal(rematch.view.status, 'lobby')
@@ -57,8 +64,7 @@ test('Quickplay favors a fuller room, skips a name clash and keeps game and rema
 
 test('a public listing expires without a verified host, even while a guest is watching', async () => {
   const now = 400_000
-  const { seat } = await act({ type: 'create', name: 'Ash', settings: open }, now)
-  assert.ok(seat)
+  const seat = await openLobby('Ash', now)
   const { code } = seat
   const guest = (await act({ type: 'quickplay', name: 'Sky' }, now + 5000)).seat!
   const fake = await watch({ ...seat, token: guest.token }, now)
@@ -81,8 +87,7 @@ test('a public listing expires without a verified host, even while a guest is wa
 
 test('64 simultaneous joins cannot overbook a final seat, which reopens on leave', async () => {
   const now = 600_000
-  const { view } = await act({ type: 'create', name: 'Max', settings: { ...open, seats: 2 } }, now)
-  const { code } = view
+  const { code } = await openLobby('Max', now, { ...open, seats: 2 })
   const [{ listing }] = await candidates(now)
   const attempts = await Promise.allSettled(Array.from({ length: 64 }, (_, i) =>
     act(i % 2 ? { type: 'quickplay', name: 'P' + i } : { type: 'publicJoin', listing, name: 'P' + i }, now)))
@@ -98,7 +103,7 @@ test('64 simultaneous joins cannot overbook a final seat, which reopens on leave
 
 test('an eight-seat room accepts seven concurrent arrivals and rejects moves after leaving', async () => {
   const now = 800_000
-  const host = (await act({ type: 'create', name: 'Miles', settings: open }, now)).seat!
+  const host = await openLobby('Miles', now)
   const { code } = host
   const guests = await Promise.all(Array.from({ length: 7 }, (_, i) =>
     act({ type: 'quickplay', name: 'Seat' + i }, now)))
@@ -111,12 +116,12 @@ test('an eight-seat room accepts seven concurrent arrivals and rejects moves aft
 
 test('a direct click still joins the selected lobby after 40 newer rooms appear', async () => {
   const now = 1_000_000
-  const first = await act({ type: 'create', name: 'Alex', settings: open }, now)
+  const first = await openLobby('Alex', now)
   const [{ listing }] = await candidates(now)
-  for (let i = 1; i <= 40; i++) await act({ type: 'create', name: 'Host' + i, settings: open }, now + i)
+  for (let i = 1; i <= 40; i++) await openLobby('Host' + i, now + i)
   const page = await candidates(now + 41)
   assert.equal(page.length, 32)
   assert.ok(!page.some(c => c.listing === listing))
   const joined = await act({ type: 'publicJoin', listing, name: 'Lee' }, now + 42)
-  assert.equal(joined.view.code, first.view.code)
+  assert.equal(joined.view.code, first.code)
 })

@@ -12,9 +12,12 @@ type Props = { resume: string | null; day: string; tally: Tally | null; onPlay: 
 
 export function Welcome({ day, tally, onPlay, resume }: Props) {
   const greeting = !resume && tally ? welcomeBack(tally, day) : null
-  const intro = eventOn(day)?.weekday === 0
+  const event = eventOn(day)
+  const intro = event?.weekday === 0
     ? 'Six tries. Only angry words count. Today you can trust the colors.'
-    : 'Six tries. Only angry words count. Watch out for Norm’s fake colors.'
+    : event?.wild
+      ? 'Six tries. Only angry words count. Watch out for your secret wild letter.'
+      : 'Six tries. Only angry words count. Watch out for Norm’s fake colors.'
   return (
     <main className="game welcome cover-menu daily-menu">
       <SettingsButton />

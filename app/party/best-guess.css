@@ -1,0 +1,44 @@
+.best-guess {
+  container-type: inline-size;
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto auto;
+  align-items: center;
+  gap: 6px;
+  padding: 3px 6px 5px;
+  margin-bottom: 3px;
+  background: #fff0b5;
+  border-radius: var(--wobble-small);
+  font-size: clamp(12px, 1.15vw, 15px);
+  line-height: 1.1;
+  font-weight: 700;
+}
+.best-guess strong { display: flex; align-items: center; gap: 3px; font-weight: 800 }
+.best-guess svg { width: 1.25em; rotate: -9deg }
+.best-author { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; text-align: left }
+.best-letters {
+  --tile: clamp(19px, min(7cqi, 3.4svh), 28px);
+  display: flex;
+  gap: 3px;
+}
+.best-letters .tile {
+  width: var(--tile);
+  border-radius: 4px 3px 5px 3px;
+  box-shadow: 0 2px color-mix(in srgb, var(--face) 60%, var(--ink));
+  font-size: calc(var(--tile) * .64);
+}
+.best-greens {
+  color: #155e2a;
+  font-weight: 800;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+/* The pinned strip takes the place of the oldest visible row. Keep the
+   current guess and draft together except on the shortest screens. */
+@media (min-width: 1050px) {
+  .best-guess + .history { --rows: 2 }
+}
+@media (max-height: 370px) and (orientation: landscape) {
+  .best-guess + .history { --rows: 1 }
+  .best-guess { padding-block: 1px 3px; margin-bottom: 1px }
+}
