@@ -3,6 +3,7 @@
 import Script from 'next/script'
 import { useEffect, useRef, useState } from 'react'
 import { chooseRail, type Units } from '@/lib/ads'
+import { usePrivacy } from './Privacy'
 
 declare global {
   interface Window {
@@ -13,12 +14,31 @@ declare global {
 type Props = { client: string; units: Units; nonce?: string }
 
 /** Keep the assignment through turns, practice games and rematches. */
-export function AdSlots({ client, units, nonce }: Props) {
+export function AdSlots(props: Props) {
+  const { choices, availability } = usePrivacy()
+  return choices.ads && availability === 'available' ? <ApprovedSlots {...props} /> : null
+}
+
+function ApprovedSlots({ client, units, nonce }: Props) {
   const [failed, setFailed] = useState(false)
+  const [safeTab, setSafeTab] = useState(false)
   const [draw, setDraw] = useState<number>()
-  useEffect(() => setDraw(Math.random()), [])
+  useEffect(() => {
+    // Keep ads out of a room tab even when the player goes back to Daily.
+    function checkSeat() {
+      let safe = false
+      try { safe = !sessionStorage.getItem('hot-head-seat') } catch { /* Stay off if storage is blocked. */ }
+      setSafeTab(safe)
+      // Back can restore a document whose ad script was loaded before joining.
+      if (!safe && document.querySelector('script[src*="pagead2.googlesyndication.com/"]')) location.reload()
+    }
+    checkSeat()
+    setDraw(Math.random())
+    window.addEventListener('pageshow', checkSeat)
+    return () => window.removeEventListener('pageshow', checkSeat)
+  }, [])
   const rail = draw === undefined ? undefined : chooseRail(units, draw)
-  if (failed) return null
+  if (failed || !safeTab) return null
   const common = { client, nonce, onFailure: () => setFailed(true) }
   return <>
     {units.top && <AdSlot {...common} place="top" unit={units.top} />}
@@ -67,6 +87,7 @@ function AdSlot({ client, unit, place, nonce, onFailure }: SlotProps) {
         <Script
           src={`https://pagead2.googlesyndication.com/pagead/js/adsbygoogle.js?client=${client}`}
           crossOrigin="anonymous"
+          data-privacy-treatments="disablePersonalization"
           nonce={nonce}
           onError={onFailure}
         />

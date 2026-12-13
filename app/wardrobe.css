@@ -1,0 +1,112 @@
+.gear-badge { display: block; width: 100%; aspect-ratio: 1; color: var(--ink) }
+
+/* Seven slots, including a way to take off the current accessory. */
+.streak-gear {
+  min-width: 0;
+  margin: 8px 0 0;
+  padding: 0;
+  border: 0;
+  line-height: 1.3;
+}
+.streak-gear legend {
+  width: 100%;
+  padding: 0;
+  font-size: 16px;
+  font-weight: 750;
+}
+.streak-gear legend span { float: right; font-size: 14px; font-weight: 600; color: #6b4632 }
+.gear-options {
+  display: grid;
+  grid-template-columns: repeat(7, minmax(0, 1fr));
+  margin: 6px -2px;
+}
+.gear-options label { position: relative; display: grid; justify-items: center; gap: 5px; cursor: pointer }
+.gear-options label input {
+  position: absolute;
+  appearance: none;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  margin: 0;
+  border: 0;
+  padding: 0;
+  opacity: 0;
+  cursor: pointer;
+}
+.gear-options label span {
+  display: grid;
+  place-items: center;
+  width: min(90%, 44px);
+  aspect-ratio: 1;
+  padding: 2px;
+  border: 2px solid var(--ink);
+  border-radius: var(--wobble-small);
+  box-shadow: 0 2px var(--ink);
+  background: #fff;
+}
+.gear-options label[data-locked] span { background: #efeae2; box-shadow: none; border-color: #796d65 }
+.gear-options label:hover span { background: #fff1b2 }
+.gear-options label input:checked + span {
+  background: #ffda54;
+  border-color: var(--ink);
+  box-shadow: 0 3px var(--ink);
+  translate: 0 -2px;
+  rotate: -5deg;
+}
+.gear-options label input:focus-visible + span { outline: 3px solid #2f6fd0; outline-offset: 2px }
+.gear-options small { display: flex; align-items: center; gap: 2px; font-size: 12px; font-weight: 750 }
+.gear-options small svg { width: 10px; height: 12px }
+.streak-gear p { text-align: center; font-size: 14px }
+.streak-gear p span { display: block; color: #694d39; margin-top: 2px }
+.game.party .closet button.command:disabled { opacity: 1; background: #e7e1d8; color: #594c43 }
+
+/* Let the dialog scroll on short screens, including landscape phones. */
+dialog.closet { overflow: auto; scroll-padding-block: 12px }
+@media (max-height: 760px) {
+  .game.party .closet .fitting .stage[data-preview] { height: clamp(126px, 22svh, 166px) }
+  .closet .palette, .closet .streak-gear { margin-block: 2px }
+  .closet .palette label { height: 40px }
+  .closet .gear-options { margin-block: 4px }
+}
+@media (max-width: 370px) {
+  .gear-options label span { padding: 1px }
+  .gear-options small { font-size: 11px }
+  .streak-gear p { font-size: 13px }
+}
+@media (forced-colors: active) {
+  .gear-options label input:checked + span { outline: 2px solid Highlight }
+}
+
+/* The same artwork marks the next milestone on a Daily receipt. */
+.daily-reward {
+  display: grid;
+  grid-template-columns: clamp(36px, 11vw, 48px) 1fr;
+  gap: 10px;
+  align-items: center;
+  width: min(100%, 338px);
+  margin: 3px auto 0;
+  padding: 9px 12px;
+  text-align: left;
+  font-size: 14px;
+  line-height: 1.3;
+  border-block: 2px dashed #dcc8aa;
+  background: #fff8e4;
+}
+.daily-reward[data-earned] { background: #ffe283; border-color: #ad7928 }
+.daily-reward b { font-size: 16px; font-weight: 800 }
+.daily-reward p { margin-top: 2px }
+.daily-reward a { font-weight: 650; text-underline-offset: 3px }
+.daily-reward progress {
+  display: block;
+  width: 100%;
+  height: 9px;
+  margin: 5px 0 2px;
+  appearance: none;
+  border: 1.5px solid var(--ink);
+  border-radius: 5px;
+  overflow: hidden;
+  background: var(--paper);
+}
+.daily-reward progress::-webkit-progress-bar { background: var(--paper) }
+.daily-reward progress::-webkit-progress-value { background: var(--hit) }
+.daily-reward progress::-moz-progress-bar { background: var(--hit) }

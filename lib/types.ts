@@ -17,6 +17,8 @@ export type Row = {
   lies: Lie[]
   /** A themed guess earns points in solo play and a hot pass in a room. */
   angry: boolean
+  /** English subtitle frequency of a submitted Daily guess. */
+  rarity?: 'Common' | 'Uncommon' | 'Rare' | 'Epic' | 'Legendary'
   /** Who typed it, in Hot Head. */
   by?: string
 }
@@ -55,6 +57,8 @@ export type PartyView = {
   rows: Row[]
   /** Who has Norm right now. Null between rounds. */
   holder: string | null
+  /** Remaining server time on this turn, refreshed on each update. */
+  turnMs: number | null
   /** How close he is to blowing up, from 0 to 6. */
   rage: number
   /** He is pretending to blow up. */
@@ -65,6 +69,8 @@ export type PartyView = {
   dropped: boolean
   /** What the word means. He lets it slip once he's mad enough. */
   clue: string | null
+  /** Also revealed when a departure ends a match before the fuse blows. */
+  finalWord?: string
   /** How the last round ended, and its word. */
   ended: { how: 'boom' | 'solved'; who: string; answer: string } | null
   /** Only the public break between rounds has a countdown. */
@@ -74,7 +80,7 @@ export type PartyView = {
   winner: string | null
 }
 
-/** Proof of which seat in which room is yours. Kept per tab, so each tab can be a different player. */
+/** The HTTP layer substitutes a per-tab cookie handle for the private room token. */
 export type Seat = { code: string; id: string; token: string }
 
 /** What whoever has Norm has typed so far. */
@@ -82,7 +88,7 @@ export type Draft = { by: string; letters: string }
 
 export type PartyMove =
   | { type: 'create'; name: string; outfit?: Outfit }
-  | { type: 'join'; code: string; name: string; outfit?: Outfit }
+  | { type: 'join'; code: string; name: string; outfit?: Outfit; auto?: boolean }
   | { type: 'outfit'; code: string; token: string; outfit: Outfit }
   | { type: 'start' | 'again' | 'leave'; code: string; token: string }
   | { type: 'guess'; code: string; token: string; word: string }

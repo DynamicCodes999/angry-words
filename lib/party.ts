@@ -1,8 +1,10 @@
 import 'server-only'
-import { randomBytes, randomInt, randomUUID } from 'node:crypto'
+import { createHash, randomBytes, randomInt, randomUUID } from 'node:crypto'
 import { EventEmitter } from 'node:events'
+import type { PartyActivity } from './activity.ts'
 import { DICTIONARY } from './dictionary.ts'
 import { markRow, Nope } from './game.ts'
+import { blockedNickname, displayNickname } from './nickname.ts'
 import { preset, type Outfit } from './outfit.ts'
 import { hasRedis, redis, redisOrDev, subscribe } from './redis.ts'
 import { roll } from './secret.ts'
@@ -12,14 +14,15 @@ import { ANGRY_WORDS, CLUES, deck } from './words.ts'
 export const partyOn = redisOrDev
 
 const MAX_PLAYERS = 8
-const SHORTEST_FUSE = 35_000
-const LONGEST_FUSE = 60_000
-const MIN_TURN = 8_000
+const TURN_MS = 20_000
+// Heat, hints and fake-outs build across the whole round, independent of the turn clock.
+const HEAT_MIN = 35_000
+const HEAT_MAX = 60_000
 /** How long everyone gets to look at the word before the next round. */
 const BREAK = 6_000
 const FAKE_OUT = 2_500
 const HECKLE_SHOWS = 3_000
-const ROOM_LASTS = 2 * 3_600
+export const ROOM_LASTS = 2 * 3_600
 // No vowels, so a code can't spell anything.
 const CODE_LETTERS = 'BCDFGHJKLMNPQRSTVWXZ'
 
@@ -39,7 +42,8 @@ export type Room = {
   direction: 1 | -1
   reversed: boolean
   fuseLit: number
-  /** Only a real handoff can move the elimination deadline. */
+  turnEndsAt?: number
+  /** Compatibility with seats saved before the 20-second clock. */
   safeUntil?: number
   ended: (NonNullable<PartyView['ended']> & { at: number }) | null
   heckle: PartyView['heckle']
@@ -47,15 +51,20 @@ export type Room = {
 }
 
 /** What everyone in the room sees right now, and when that changes next on its own. Null if there is no such room. */
-export async function lookAt(code: string, now = Date.now()) {
+export async function lookAt(code: string, now = Date.now(), watcher?: { id: string; proofs: Set<string> }) {
   const saved = await load(code)
   if (!saved) return null
   const room = catchUp(JSON.parse(saved), now)
-  return { view: toPartyView(room, now), wakeAt: wakeAt(room, now) }
+  // The stream is public to the room, but only a seated player contributes
+  // to presence. Never send the fingerprint or cookie values in the view.
+  const seat = watcher && room.status !== 'over' &&
+    room.players.find(p => p.id === watcher.id && !p.left && watcher.proofs.has(p.token))
+  const online = seat ? createHash('sha256').update(seat.token).digest('base64url') : undefined
+  return { view: toPartyView(room, now), wakeAt: wakeAt(room, now), online }
 }
 
 /** Makes a move and saves it. A new player also gets back their seat. */
-export async function act(move: PartyMove, now = Date.now()): Promise<{ view: PartyView; seat?: Seat }> {
+export async function act(move: PartyMove, now = Date.now()): Promise<{ view: PartyView; seat?: Seat; activity?: PartyActivity }> {
   if (move.type === 'create') {
     for (let tries = 0; tries < 5; tries++) {
       const player = newPlayer(move.name, [], move.outfit)
@@ -71,15 +80,21 @@ export async function act(move: PartyMove, now = Date.now()): Promise<{ view: Pa
     const saved = await load(move.code)
     if (!saved) throw new Nope("that room's gone. start a new one")
     const room = catchUp(JSON.parse(saved), now)
-    const player = move.type === 'join' ? newPlayer(move.name, room.players, move.outfit) : room.players.find((p) => p.token === move.token)
+    const player = move.type === 'join' ? newPlayer(move.name, room.players, move.outfit, move.auto) : room.players.find((p) => p.token === move.token)
     if (!player) throw new Nope("you're not in this room. join it again")
+    const wasLobby = room.status === 'lobby'
     applyMove(room, player, move, now)
     // Losing a race to throw shouldn't broadcast a duplicate or compete with a pass.
     const after = JSON.stringify(room)
     if (after === saved) return { view: toPartyView(room, now) }
     if (await save(room.code, saved, after)) {
       await tell(room.code, CHANGED)
-      return { view: toPartyView(room, now), seat: move.type === 'join' ? seatOf(room, player) : undefined }
+      // A race can retry the move, and a second start can be a no-op.
+      // Report only the transition that actually committed.
+      const activity: PartyActivity | undefined = move.type === 'guess'
+        ? { type: 'guess', word: move.word, solved: room.answer === move.word }
+        : move.type === 'start' && wasLobby && room.status === 'playing' ? { type: 'start' } : undefined
+      return { view: toPartyView(room, now), seat: move.type === 'join' ? seatOf(room, player) : undefined, activity }
     }
   }
   throw new Nope('too much going on. try that again')
@@ -157,10 +172,7 @@ function guess(room: Room, player: Player, word: string, now: number) {
 function passToNext(room: Room, from: string, now: number) {
   room.holder = nextAfter(room, from)
   if (!room.holder) return
-  // Preserve the shared heat and hidden fuse. Even at full heat, give the
-  // recipient time to react, with a small unpredictable tail on close passes.
-  const extra = roll(room.seed, room.round, room.guesses.length, room.holder, 'grace') % 2001
-  room.safeUntil = Math.max(room.safeUntil ?? 0, now + MIN_TURN + extra)
+  room.turnEndsAt = now + TURN_MS
 }
 
 function leave(room: Room, player: Player, now: number) {
@@ -204,7 +216,7 @@ function startRound(room: Room, at: number, holder: string | null) {
     reversed: false,
     heckle: null,
     fuseLit: at,
-    safeUntil: 0,
+    turnEndsAt: at + TURN_MS,
     ended: null,
   })
 }
@@ -233,10 +245,10 @@ export function wakeAt(room: Room, now: number): number | null {
   const times = room.heckle ? [room.heckle.at + HECKLE_SHOWS] : []
   if (room.status === 'playing' && room.ended) times.push(room.ended.at + BREAK)
   if (room.status === 'playing' && !room.ended) {
-    const fuse = fuseOf(room)
+    const fuse = heatSpan(room)
     // Heat stays at five during a late handoff, right up to the actual boom.
     for (let step = 1; step <= 5; step++) times.push(room.fuseLit + (fuse * step) / 6)
-    times.push(boomAt(room, fuse))
+    times.push(boomAt(room))
     const fake = fakeOutAt(room)
     if (fake !== null) times.push(fake, fake + FAKE_OUT)
   }
@@ -244,18 +256,18 @@ export function wakeAt(room: Room, now: number): number | null {
   return later.length ? Math.min(...later) : null
 }
 
-const fuseOf = (room: Room) => SHORTEST_FUSE + (roll(room.seed, room.round, 'fuse') % (LONGEST_FUSE - SHORTEST_FUSE))
-const boomAt = (room: Room, fuse = fuseOf(room)) => Math.max(room.fuseLit + fuse, room.safeUntil ?? 0)
+const heatSpan = (room: Room) => HEAT_MIN + (roll(room.seed, room.round, 'fuse') % (HEAT_MAX - HEAT_MIN))
+const boomAt = (room: Room) => room.turnEndsAt ?? Math.max(room.fuseLit + TURN_MS, room.safeUntil ?? 0)
 
 /** About half the rounds, Norm fakes blowing up somewhere in the middle. */
 function fakeOutAt(room: Room) {
   if (roll(room.seed, room.round, 'fake') % 2) return null
-  return room.fuseLit + fuseOf(room) * (0.3 + (roll(room.seed, room.round, 'fake at') % 30) / 100)
+  return room.fuseLit + heatSpan(room) * (0.3 + (roll(room.seed, room.round, 'fake at') % 30) / 100)
 }
 
 export function toPartyView(room: Room, now: number): PartyView {
   const playing = room.status === 'playing' && !room.ended
-  const fuse = fuseOf(room)
+  const fuse = heatSpan(room)
   const burnt = playing ? Math.min(5, Math.floor((6 * (now - room.fuseLit)) / fuse)) : 0
   const fakeAt = playing ? fakeOutAt(room) : null
   const marking = { id: `${room.seed}:${room.round}`, answer: room.answer, guesses: room.guesses.map((g) => g.word) }
@@ -271,11 +283,13 @@ export function toPartyView(room: Room, now: number): PartyView {
     // Keep the angry flag for the hot-pass animation. Hot Head has no point awards.
     rows: room.guesses.map((g, row) => ({ ...markRow(marking, row, row ? 1 : 0, playing && row === last), by: g.by })),
     holder: room.holder,
+    turnMs: playing ? Math.max(0, boomAt(room) - now) : null,
     rage: room.ended?.how === 'boom' ? 6 : room.status === 'lobby' ? 2 : burnt,
     faking: fakeAt !== null && now >= fakeAt && now < fakeAt + FAKE_OUT,
     reversed: playing && room.reversed,
     dropped: playing && last >= 0 && (ANGRY_WORDS.has(room.guesses[last].word) || roll(room.seed, room.round, last, 'drop') % 100 < 12),
-    clue: room.ended || burnt >= 3 ? CLUES[room.answer] : null,
+    ...(room.status === 'over' ? { finalWord: room.answer } : {}),
+    clue: room.status === 'over' || room.ended || burnt >= 3 ? CLUES[room.answer] : null,
     ended: room.ended && { how: room.ended.how, who: room.ended.who, answer: room.ended.answer },
     nextRound: room.status === 'playing' && room.ended ? {
       inMs: Math.max(0, room.ended.at + BREAK - now),
@@ -306,15 +320,22 @@ function newRoom(code: string, host: Player): Room {
   }
 }
 
-function newPlayer(typed: string, others: Player[], outfit?: Outfit): Player {
-  const name = typed.normalize('NFKC').replace(/[^\p{L}\p{N} '._-]/gu, '').replace(/\s+/g, ' ').trim().slice(0, 12)
-  if (!name) throw new Nope('put a name in first')
-  if (others.some((p) => p.name.toLowerCase() === name.toLowerCase())) throw new Nope('somebody already took that name')
+export class NicknameError extends Nope {}
+
+function newPlayer(typed: string, others: Player[], outfit?: Outfit, auto = false): Player {
+  const name = displayNickname(typed)
+  // Filtering both forms catches substitutions stripped by cleanup and words exposed by truncation.
+  if (blockedNickname(typed) || (typed !== name && blockedNickname(name))) {
+    throw new NicknameError('Choose a different nickname. Keep it friendly.')
+  }
+  if (!name) throw new NicknameError('put a name in first')
+  if (others.some((p) => p.name.toLowerCase() === name.toLowerCase())) throw new NicknameError('somebody already took that name')
   // Players who skip customization get a distinct available silhouette.
   const used = new Set(others.map((p, i) => p.outfit?.style ?? preset(i).style))
   let next = 0
   while (used.has(next)) next++
-  return { outfit: outfit ?? preset(next), id: randomBytes(4).toString('hex'), token: randomBytes(16).toString('hex'), name, out: false, left: false, solves: 0 }
+  const look = outfit && !(auto && used.has(outfit.style)) ? outfit : preset(next)
+  return { outfit: look, id: randomBytes(4).toString('hex'), token: randomBytes(16).toString('hex'), name, out: false, left: false, solves: 0 }
 }
 
 const newCode = () => Array.from({ length: 4 }, () => CODE_LETTERS[randomInt(CODE_LETTERS.length)]).join('')

@@ -11,7 +11,7 @@ export type Stamp = { text: string; happy: boolean; key: string }
  * One scene per visible stage, shared by the covers, player preview and rooftop.
  * The 3D code loads after the page, and if the browser can't do WebGL he stays a drawing.
  */
-export function Stage({ stamp, typing, ...cue }: Cue & { stamp?: Stamp | null; typing?: string }) {
+export function Stage({ stamp, ...cue }: Cue & { stamp?: Stamp | null }) {
   const box = useRef<HTMLDivElement>(null)
   const world = useRef<World | null>(null)
   const latest = useRef(cue)
@@ -36,11 +36,11 @@ export function Stage({ stamp, typing, ...cue }: Cue & { stamp?: Stamp | null; t
     }
   }, [])
 
-  const { rage, look, says, view, me, outfit, back, companion } = cue
+  const { rage, look, says, view, me, outfit, angle } = cue
   useEffect(() => {
-    latest.current = { rage, look, says, view, me, outfit, back, companion }
+    latest.current = { rage, look, says, view, me, outfit, angle }
     world.current?.show(latest.current)
-  }, [rage, look, says, view, me, outfit, back, companion])
+  }, [rage, look, says, view, me, outfit, angle])
 
   return (
     <div className="stage" data-solo={cue.view ? undefined : ''} data-preview={outfit ? '' : undefined}>
@@ -53,9 +53,6 @@ export function Stage({ stamp, typing, ...cue }: Cue & { stamp?: Stamp | null; t
             <Norm rage={cue.rage} look={cue.look} says={cue.says} />}
           {cue.view && <p>{cue.view.players.map((p) => p.name + (p.id === cue.me ? ' (you)' : '') + (p.out ? ' (out)' : '')).join(', ')}</p>}
         </div>
-      )}
-      {typing && cue.view?.holder !== cue.me && !cue.view?.ended && (
-        <p className="typed" aria-hidden="true">{typing.toUpperCase().padEnd(5, '·')}</p>
       )}
       {stamp && (
         <p className="stamp" key={stamp.key} data-happy={stamp.happy ? '' : undefined} aria-hidden="true">

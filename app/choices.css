@@ -1,0 +1,223 @@
+/* Quiet links below the board. Nothing floats over keys, tiles or the arena. */
+.privacy-links {
+  grid-area: privacy;
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  align-items: center;
+  gap: 0 clamp(14px, 5vw, 26px);
+  color: #584941;
+  font-size: 14px;
+  line-height: 1.3;
+  padding-bottom: env(safe-area-inset-bottom);
+}
+.privacy-links > a, button.link.privacy-button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 40px;
+  color: inherit;
+  font-size: inherit;
+  font-weight: 600;
+  gap: 5px;
+  text-underline-offset: 3px;
+}
+.privacy-links > a:hover, button.link.privacy-button:hover:not(:disabled) { color: #991e14 }
+.privacy-links > a, .privacy-links > button { padding: 4px 2px }
+.page:has(.fire:not([data-rage=""])) .privacy-links {
+  background: #fffbef;
+  padding-inline: 10px;
+  color: var(--ink);
+  border: 2px solid;
+  border-radius: var(--wobble-small);
+}
+button.settings-button {
+  display: inline-grid;
+  place-items: center;
+  flex: none;
+  width: 44px;
+  height: 44px;
+  padding: 0;
+  background: #fffbee;
+  color: var(--ink);
+  border: 2.5px solid;
+  border-radius: 15px 11px 13px 10px / 10px 14px 10px 16px;
+}
+button.settings-button:hover:not(:disabled) { background: #fff1b2 }
+.settings-button svg { width: 28px; height: 28px }
+/* Keep the full touch target even when a compact header shrinks the drawing. */
+header .settings-button { position: relative }
+header .settings-button::after {
+  content: '';
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  translate: -50% -50%;
+  width: 44px;
+  height: 44px;
+}
+.privacy-button svg, .privacy-dialog .close svg {
+  display: inline-block;
+  width: 1.25em;
+  height: 1.25em;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 2.1;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+.privacy-dialog {
+  width: min(480px, calc(100vw - 30px));
+  max-width: none;
+  max-height: calc(100dvh - 36px);
+  overflow: auto;
+  overscroll-behavior: contain;
+  scroll-padding-bottom: 80px;
+  padding: clamp(16px, 4vw, 24px);
+  font-size: 15px;
+  line-height: 1.4;
+  background-color: #fffdf6;
+}
+.privacy-dialog::backdrop { background: #291f1b88 }
+.privacy-dialog h2 {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  font-size: clamp(26px, 6vw, 31px);
+  margin-right: 33px;
+  margin-top: 0;
+}
+.privacy-dialog h2 svg { flex: none; width: 1.12em; height: 1.12em; rotate: -9deg }
+.privacy-dialog button.close { width: 44px; height: 44px }
+.privacy-dialog .close svg { width: 22px; height: 22px }
+.privacy-options { border-block: 2px dashed #d8c9ae }
+.privacy-options label {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: 3px 18px;
+  padding: 12px 0;
+  cursor: pointer;
+}
+.privacy-options label:has(:disabled) { cursor: default }
+.privacy-options label + label { border-top: 1px dashed #d8c9ae }
+.privacy-options b { align-self: end; font-size: 17px; font-weight: 750; line-height: 1.2 }
+.privacy-options small { font-size: 14px; color: #584941 }
+.switch-control {
+  position: relative;
+  grid-area: 1 / 2 / 3 / 3;
+  align-self: center;
+  display: grid;
+  align-items: center;
+  min-height: 44px;
+}
+.switch-control input {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  margin: 0;
+  opacity: 0;
+  cursor: inherit;
+}
+.switch-track {
+  position: relative;
+  pointer-events: none;
+  width: 72px;
+  height: 34px;
+  padding-inline: 28px 0;
+  color: var(--ink);
+  background: #eee5d0;
+  border: 2px solid var(--ink);
+  border-radius: 18px 16px 19px 16px;
+  box-shadow: 0 2px var(--ink);
+  text-align: center;
+  font-size: 15px;
+  font-weight: 800;
+  line-height: 30px;
+}
+.switch-track::before {
+  content: '';
+  position: absolute;
+  inset: 3px auto auto 3px;
+  box-sizing: border-box;
+  width: 24px;
+  height: 24px;
+  background: #fffdf6;
+  border: 2px solid var(--ink);
+  border-radius: 52% 48% 46% 54%;
+}
+.switch-control input:checked + .switch-track {
+  padding-inline: 0 28px;
+  color: white;
+  background: #25723b;
+}
+.switch-control input:checked + .switch-track::before { translate: 38px 0 }
+.switch-control input:disabled + .switch-track {
+  color: #665b4f;
+  border-color: currentColor;
+  border-style: dashed;
+  background: #f4efe4;
+  box-shadow: none;
+}
+.switch-control input:disabled + .switch-track::before { border-color: currentColor }
+.switch-control input:focus-visible + .switch-track { outline: 3px solid #2f6fd0; outline-offset: 3px }
+@media (hover: hover) {
+  .privacy-options label:hover input:enabled + .switch-track::before { background: #ffdf78 }
+}
+@media (prefers-reduced-motion: no-preference) {
+  .switch-track::before { transition: translate 130ms ease-out }
+  .settings-button svg { transition: rotate 180ms ease-out }
+  .settings-button:hover svg { rotate: 24deg }
+}
+@media (forced-colors: active) {
+  .switch-control input { position: static; opacity: 1; width: 28px; height: 28px }
+  .switch-track { display: none }
+}
+.privacy-note { font-size: 14px; color: #5e4f44 }
+.privacy-actions {
+  display: flex;
+  gap: 10px;
+  position: sticky;
+  bottom: -1px;
+  background: #fffdf6;
+  box-shadow: 0 9px 0 8px #fffdf6;
+  padding: 8px 0;
+  margin-top: 6px;
+}
+.privacy-actions button { font-size: 16px; padding-inline: 10px; min-height: 45px }
+.privacy-actions .primary { flex: 1 }
+.privacy-dialog > a {
+  display: block;
+  width: fit-content;
+  margin: 6px auto 0;
+  font-weight: 600;
+  font-size: 14px;
+  padding: 9px 0;
+  text-underline-offset: 3px;
+}
+.remember, .game button.link:is(.remember, .ad-invitation) {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  font-size: 14px;
+  line-height: 1.35;
+  font-weight: 600;
+  min-height: 40px;
+  color: #47392d;
+}
+.game button.link:is(.remember, .ad-invitation):hover { color: #991e14 }
+.remember svg, .ad-invitation svg { flex: none; width: 18px; height: 18px }
+.results .remember { margin-inline: auto }
+@media (max-width: 430px) {
+  .privacy-options label { gap: 2px 10px; align-items: center; padding-block: 8px 10px }
+  .privacy-options b { align-self: center }
+  .privacy-options small { grid-column: 1 / -1 }
+  .switch-control { grid-row: 1 }
+}
+@media (max-height: 660px) {
+  .privacy-options label { padding-block: 7px; column-gap: 10px }
+  .privacy-dialog { padding-block: 16px 9px }
+  .privacy-options b { font-size: 16px }
+  .privacy-actions { margin-top: 0; bottom: -6px }
+}

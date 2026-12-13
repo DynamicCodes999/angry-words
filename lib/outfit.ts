@@ -15,7 +15,17 @@ export const SHIRTS = [
 ] as const
 export const TONES = ['#ffdac1', '#efb47f', '#d18b59', '#a9613e', '#804830', '#543122']
 
-export type Outfit = { style: number; shirt: number; tone: number }
+// Keep the IDs stable. Only the equipped item travels to a room, never the streak.
+export const REWARDS = [
+  { id: 1, days: 3, name: 'Lightning cuffs' },
+  { id: 2, days: 5, name: 'Rocket scarf' },
+  { id: 3, days: 7, name: 'Ember cape' },
+  { id: 4, days: 14, name: 'Comet wings' },
+  { id: 5, days: 30, name: 'Frost spikes' },
+  { id: 6, days: 60, name: 'Solar flare' },
+] as const
+
+export type Outfit = { style: number; shirt: number; tone: number; reward?: number }
 
 export function preset(index: number): Outfit {
   const style = index % STYLES.length
@@ -24,8 +34,30 @@ export function preset(index: number): Outfit {
 
 export function readOutfit(input: unknown): Outfit | null {
   if (!input || typeof input !== 'object') return null
-  const { style, shirt, tone } = input as Outfit
+  const { style, shirt, tone, reward } = input as Outfit
   const valid = (value: number, size: number) => Number.isInteger(value) && value >= 0 && value < size
   if (!valid(style, STYLES.length) || !valid(shirt, SHIRTS.length) || !valid(tone, TONES.length)) return null
-  return { style, shirt, tone }
+  if (reward !== undefined && reward !== 0 && !REWARDS.some(item => item.id === reward)) return null
+  return reward ? { style, shirt, tone, reward } : { style, shirt, tone }
+}
+
+export const validStreak = (days: number) => Number.isSafeInteger(days) && days > 0 ? days : 0
+
+/** Apply the local best only to this player's look. Other players have their own records. */
+export function unlockedOutfit(outfit: Outfit, best: number): Outfit {
+  if (outfit.reward === undefined) return outfit
+  const item = REWARDS.find(item => item.id === outfit.reward)
+  if (item && validStreak(best) >= item.days) return outfit
+  return { style: outfit.style, shirt: outfit.shirt, tone: outfit.tone }
+}
+
+/** A broken streak resets the run toward the next item. Earned gear stays available. */
+export function rewardProgress(best: number, streak: number) {
+  const record = validStreak(best)
+  const current = Math.min(validStreak(streak), record)
+  return {
+    current,
+    milestone: REWARDS.find(item => item.days === current && current === record),
+    next: REWARDS.find(item => item.days > record),
+  }
 }

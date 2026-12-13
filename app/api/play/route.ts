@@ -1,3 +1,7 @@
+import { after } from 'next/server'
+import { getAccount } from '@/lib/auth'
+import { recordSolo } from '@/lib/activity'
+import { saveFinish } from '@/lib/social'
 import { applyMove, Nope, toView } from '@/lib/game'
 import { ipOf, isFlooding, isSameOrigin, parseMove } from '@/lib/guard'
 import { countFinish, leaderboardOn } from '@/lib/leaderboard'
@@ -18,6 +22,19 @@ export async function POST(request: Request) {
     const game = applyMove(current, move)
     await saveGame(game)
     const view = toView(game)
+
+    if (move.type === 'guess') {
+      const acceptedAt = Date.now()
+      after(() => recordSolo(view, acceptedAt))
+    }
+    if (move.type === 'guess' && game.daily && view.status !== 'playing') {
+      // Auth can refresh its cookies here. Never turn a successful move
+      // into a rejected guess if an optional service goes offline.
+      try {
+        const account = await getAccount()
+        if (account) await saveFinish(account.id, view)
+      } catch { console.warn('Daily account result could not be saved.') }
+    }
 
     // Only a guess can end a game, so this runs once per finished daily word.
     if (move.type === 'guess' && game.daily && view.status !== 'playing' && leaderboardOn) {

@@ -24,7 +24,7 @@ export function HowToPlay({ menu = false, party = false }: { menu?: boolean; par
           <ol className="rules">
             <li>Everyone shares one secret word. When Norm lands on you, enter a new five-letter word to pass him on.</li>
             <li>Play an angry word like WRATH to put the next player’s keys in ABC order. With three or more players left, it also reverses direction.</li>
-            <li>Each pass gives you at least eight seconds. Norm stays hot, and his fuse is hidden. If he blows up on you, you’re out.</li>
+            <li>Every turn lasts 20 seconds. Pass Norm before the timer hits zero or you’re out. A rejected guess won’t restart the clock.</li>
             <li>Waiting or out? Toss something at Norm. Everyone gets one shared throw every three seconds.</li>
             <li>Solve the word to save everyone this round. The last player standing wins.</li>
           </ol>
@@ -41,6 +41,14 @@ export function HowToPlay({ menu = false, party = false }: { menu?: boolean; par
         </ul>
         {party ? <p>Keep an eye on Norm. When he gets angry enough, he’ll give you a clue.</p> : <>
           <p>Norm changes his tricks with the daily word at midnight UTC. His fake-outs never cost you extra guesses or points.</p>
+          <h3>Word rarity</h3>
+          <p>Each Daily guess gets a gem. Words heard less often in English subtitles earn rarer gems. Your score stays the same.</p>
+          <div className="rarity-scale">
+            {['Common', 'Uncommon', 'Rare', 'Epic', 'Legendary'].map(name =>
+              <b key={name} data-rarity={name}>{name}</b>)}
+          </div>
+          <h3>Streak rewards</h3>
+          <p>Turn on Save my stats in Settings to keep your Daily wins on this device. Win three days in a row for Lightning cuffs. In Hot Head, open Customize player to wear them and see the next unlock.</p>
           <h3>Points</h3>
           <p>A first-try win earns 600 points. Each extra guess knocks off 100. Every angry word adds 50, even on a miss. A real hint costs 50 if you win.</p>
           <h3>Friday through Sunday</h3>
@@ -56,6 +64,9 @@ export function HowToPlay({ menu = false, party = false }: { menu?: boolean; par
           <p>
             My father came up with this idea when Wordle first came out. He turned it into a game that tries to make you
             rage, where every answer is an angry word.
+          </p>
+          <p>
+            Word rarity uses counts adapted from <a href="https://github.com/hermitdave/FrequencyWords" rel="noreferrer">FrequencyWords by Hermit Dave</a>, based on <a href="https://opus.nlpl.eu/datasets/OpenSubtitles/v2018" rel="noreferrer">OpenSubtitles 2018</a>. The frequency data and adapted bands are licensed under <a href="https://creativecommons.org/licenses/by-sa/4.0/" rel="noreferrer">CC BY-SA 4.0</a>.
           </p>
         </details>}
       </dialog>

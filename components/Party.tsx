@@ -1,12 +1,14 @@
 'use client'
 
 import Link from 'next/link'
+import { useRouter } from 'next/navigation'
 import { useEffect, useLayoutEffect, useRef, useState, type SyntheticEvent } from 'react'
+import { SettingsButton, usePrivacy } from '@/components/Privacy'
 import { HECKLES, NO_WIFI, partyLine, TOO_SHORT, type Line } from '@/lib/copy'
 import type { Draft, PartyMove, PartyView, Seat } from '@/lib/types'
 import { AnswerTiles, Cover, GameTitle, Mark } from './Menu'
-import { readOutfit, type Outfit } from '@/lib/outfit'
-import { Customize, SAVED_OUTFIT } from './Customize'
+import { preset, readOutfit, STYLES, unlockedOutfit, type Outfit } from '@/lib/outfit'
+import { Customize, SAVED_OUTFIT, useBestStreak } from './Customize'
 import { Board } from './Board'
 import { Heckles } from './Heckles'
 import { HowToPlay } from './HowToPlay'
@@ -16,13 +18,30 @@ import { Stage, type Stamp } from './Stage'
 
 const SEAT = 'hot-head-seat'
 const NAME = 'hot-head-name'
+type RoomError = Line & { field?: 'nickname' }
+
+// A browser can report cookie support while blocking this site. Check before
+// requesting a seat so a blocked browser can't become an unreachable host.
+function canKeepSeat() {
+  const flag = 'hh-check=1'
+  const path = 'Path=/party; SameSite=Strict'
+  try {
+    document.cookie = `${flag}; Max-Age=5; ${path}`
+    const available = document.cookie.split(';').some(value => value.trim() === flag)
+    document.cookie = `hh-check=; Max-Age=0; ${path}`
+    return available
+  } catch {
+    return false
+  }
+}
 
 /** Hot Head: pass Norm around a room of friends before he blows up on you. */
 export function Party({ code }: { code: string | null }) {
+  const player = usePlayerPreferences()
   const [seat, setSeat] = useState<Seat | null>(null)
   const [view, setView] = useState<PartyView | null>(null)
   const [typing, setTyping] = useState<Draft | null>(null)
-  const [oops, setOops] = useState<Line | null>(null)
+  const [oops, setOops] = useState<RoomError | null>(null)
   const [busy, setBusy] = useState(false)
   const [reconnect, setReconnect] = useState(0)
 
@@ -47,10 +66,18 @@ export function Party({ code }: { code: string | null }) {
   // The server streams the room: every change, and every letter whoever has Norm types.
   useEffect(() => {
     if (!seat) return
-    const room = new EventSource(`/api/party?code=${seat.code}`)
-    room.onmessage = (event) => show(JSON.parse(event.data))
+    const room = new EventSource(`/api/party?code=${seat.code}&player=${encodeURIComponent(seat.id)}`)
+    room.onmessage = (event) => {
+      const next: PartyView = JSON.parse(event.data)
+      // A copied tab can still have the seat handle after the original tab leaves.
+      if (!next.players.some(p => p.id === seat.id && !p.left)) {
+        leaveSeat(null)
+        return
+      }
+      show(next)
+    }
     room.addEventListener('draft', (event) => setTyping(JSON.parse(event.data)))
-    room.addEventListener('gone', () => leaveSeat({ says: "that room's gone. start a new one", means: 'Rooms close two hours after they open.' }))
+    room.addEventListener('gone', () => leaveSeat({ says: "that room's gone. start a new one", means: 'Rooms close two hours after the last saved change.' }))
     // The browser reconnects by itself after a dropped stream, but not after an error status like 429.
     let retry: ReturnType<typeof setTimeout> | undefined
     room.onerror = () => {
@@ -73,6 +100,10 @@ export function Party({ code }: { code: string | null }) {
 
   /** Sends a move. Complains and returns false if it didn't work. */
   async function send(move: PartyMove) {
+    if ((move.type === 'create' || move.type === 'join') && !canKeepSeat()) {
+      setOops({ says: 'Allow cookies for this site so Hot Head can hold your seat.' })
+      return false
+    }
     setBusy(true)
     try {
       const response = await fetch('/api/party', {
@@ -81,13 +112,19 @@ export function Party({ code }: { code: string | null }) {
         body: JSON.stringify(move),
       })
       const result = await response.json()
+      if (response.status === 401) {
+        leaveSeat({ says: result.error })
+        return false
+      }
       if (!response.ok) {
-        setOops({ says: result.error })
+        setOops({ says: result.error, field: result.field })
         return false
       }
       show(result.view)
       setOops(null)
       if (result.seat) {
+        const joined = (result.view as PartyView).players.find(p => p.id === result.seat.id)
+        if (joined) player.submitName(joined.name)
         try { sessionStorage.setItem(SEAT, JSON.stringify(result.seat)) } catch { /* This seat lasts until reload. */ }
         setSeat(result.seat)
       }
@@ -101,10 +138,10 @@ export function Party({ code }: { code: string | null }) {
   }
 
   async function changeOutfit(outfit: Outfit) {
-    if (seat && await send({ type: 'outfit', code: seat.code, token: seat.token, outfit })) remember(outfit)
+    if (seat && await send({ type: 'outfit', code: seat.code, token: seat.token, outfit })) player.setOutfit(outfit)
   }
 
-  if (!seat) return <Door key={code} clearError={() => setOops(null)} code={code} oops={oops} busy={busy} send={send} />
+  if (!seat) return <Door key={code} player={player} clearError={() => setOops(null)} code={code} oops={oops} busy={busy} send={send} />
   if (!view) {
     return (
       <main className="game welcome party">
@@ -119,8 +156,7 @@ export function Party({ code }: { code: string | null }) {
   const onType = (letters: string) =>
     fetch('/api/party', { method: 'POST', body: JSON.stringify({ type: 'draft', ...signed, letters }) }).catch(() => {})
   const leave = async () => {
-    await send({ type: 'leave', ...signed })
-    leaveSeat(null)
+    if (await send({ type: 'leave', ...signed })) leaveSeat(null)
   }
 
   return (
@@ -142,28 +178,75 @@ export function Party({ code }: { code: string | null }) {
   )
 }
 
-function remember(outfit: Outfit) {
-  try { localStorage.setItem(SAVED_OUTFIT, JSON.stringify(outfit)) } catch { /* In-memory choices still work. */ }
+/** Keep edits separate from saved defaults so a change of preference never replaces an edit. */
+function usePlayerPreferences() {
+  const { choices, ready, storageAvailable } = usePrivacy()
+  const best = useBestStreak()
+  const remember = ready && storageAvailable && choices.player
+  const [saved, setSaved] = useState<{ name?: string; outfit?: Outfit }>({})
+  const [name, setName] = useState<string>()
+  const [outfit, setOutfit] = useState<Outfit>()
+  const [starter, setStarter] = useState(preset(0))
+  useEffect(() => setStarter(preset(Math.floor(Math.random() * STYLES.length))), [])
+
+  useEffect(() => {
+    if (!remember) return setSaved({})
+    try {
+      setSaved({
+        name: localStorage.getItem(NAME) ?? '',
+        outfit: readOutfit(JSON.parse(localStorage.getItem(SAVED_OUTFIT) ?? 'null')) ?? undefined,
+      })
+    } catch { /* Local storage can be blocked. */ }
+  }, [remember])
+
+  useEffect(() => {
+    if (!remember || !outfit) return
+    try { localStorage.setItem(SAVED_OUTFIT, JSON.stringify(outfit)) } catch { /* Keep the look in memory. */ }
+  }, [remember, outfit])
+
+  useEffect(() => {
+    if (!remember || !name) return
+    try { localStorage.setItem(NAME, name) } catch { /* Keep the name in memory. */ }
+  }, [remember, name])
+
+  const selected = outfit ?? saved.outfit
+  return {
+    name: name ?? saved.name ?? '',
+    outfit: unlockedOutfit(selected ?? starter, best),
+    auto: !selected,
+    setOutfit,
+    submitName: setName,
+  }
 }
 
-type DoorProps = { clearError: () => void; code: string | null; oops: Line | null; busy: boolean; send: (move: PartyMove) => Promise<boolean> }
+function DailyButton() {
+  return <a className="daily-return" href="/?menu=1" referrerPolicy="no-referrer"><Mark name="back" />Back to Daily</a>
+}
+
+type DoorProps = {
+  player: ReturnType<typeof usePlayerPreferences>
+  clearError: () => void
+  code: string | null
+  oops: RoomError | null
+  busy: boolean
+  send: (move: PartyMove) => Promise<boolean>
+}
 
 /** Pick a name, then start a room or join one. */
-function Door({ clearError, code, oops, busy, send }: DoorProps) {
-  const [name, setName] = useState('')
-  const [outfit, setOutfit] = useState<Outfit>()
+function Door({ player, clearError, code, oops, busy, send }: DoorProps) {
+  const router = useRouter()
+  const [editedName, setEditedName] = useState<string>()
+  const name = editedName ?? player.name
   const [joining, setJoining] = useState('')
   const [missing, setMissing] = useState(false)
   const [usingCode, setUsingCode] = useState(false)
   const field = useRef<HTMLInputElement>(null)
-
+  const nameProblem = missing || oops?.field === 'nickname'
   useEffect(() => {
-    try {
-      const savedName = localStorage.getItem(NAME) ?? ''
-      setName((current) => current || savedName)
-      setOutfit(readOutfit(JSON.parse(localStorage.getItem(SAVED_OUTFIT) ?? 'null')) ?? undefined)
-    } catch { /* Local storage can be blocked. */ }
-  }, [])
+    if (busy || oops?.field !== 'nickname') return
+    field.current?.focus()
+    field.current?.select()
+  }, [busy, oops])
 
   function go(event: SyntheticEvent, move: Extract<PartyMove, { type: 'create' | 'join' }>) {
     event.preventDefault()
@@ -175,21 +258,28 @@ function Door({ clearError, code, oops, busy, send }: DoorProps) {
       field.current?.focus()
       return
     }
-    try { localStorage.setItem(NAME, name) } catch { /* Keep the name in this tab. */ }
-    send({ ...move, outfit })
+    send(move.type === 'join'
+      ? { ...move, outfit: player.outfit, auto: player.auto }
+      : { ...move, outfit: player.outfit })
   }
 
   const error = missing ? 'Enter your name first.' : oops?.says
   const message = error && <p className="oops" id="room-error" role="alert">{error}</p>
   return (
     <main className="game welcome party cover-menu">
-      <Cover party complaint={oops?.says} companion={outfit} />
+      <SettingsButton />
+      <Cover party complaint={oops?.says} />
       <div className="choices">
-        <GameTitle party />
+        <GameTitle party onMenu={() => {
+          clearError()
+          setMissing(false)
+          setJoining('')
+          if (code) router.replace('/party')
+        }} />
         <p className="intro">Pass Norm before he blows up!<br />2–8 players. One device each.</p>
         <div className="room-form">
-          <Customize disabled={busy} outfit={outfit} onSave={(value) => { setOutfit(value); remember(value) }} />
           <form onSubmit={(e) => go(e, code ? { type: 'join', code, name } : { type: 'create', name })}>
+            <Customize showPlayer disabled={busy} outfit={player.outfit} onSave={player.setOutfit} />
             <label className="field">
               Your name
               <span>
@@ -198,19 +288,19 @@ function Door({ clearError, code, oops, busy, send }: DoorProps) {
                   ref={field}
                   value={name}
                   disabled={busy}
-                  onChange={(e) => { setName(e.target.value); setMissing(false); clearError() }}
+                  onChange={(e) => { setEditedName(e.target.value); setMissing(false); clearError() }}
                   onKeyDown={(e) => {
                     if (e.key === 'Enter' && !e.nativeEvent.isComposing && joining.length === 4) go(e, { type: 'join', code: joining, name })
                   }}
                   maxLength={12}
                   autoComplete="nickname"
                   placeholder="Nickname"
-                  aria-invalid={missing}
-                  aria-describedby={missing ? 'room-error' : undefined}
+                  aria-invalid={nameProblem}
+                  aria-describedby={nameProblem ? 'room-error' : undefined}
                 />
               </span>
             </label>
-            {(missing || !usingCode) && message}
+            {(nameProblem || !usingCode) && message}
             <button className="primary command" disabled={busy}>
               <Mark name="people" />
               {busy && !usingCode ? (code ? 'Joining…' : 'Starting…') : code ? `Join room ${code}` : 'Start a room'}
@@ -225,7 +315,7 @@ function Door({ clearError, code, oops, busy, send }: DoorProps) {
                   aria-label="Room code"
                   value={joining}
                   disabled={busy}
-                  aria-describedby={usingCode && oops ? 'room-error' : undefined}
+                  aria-describedby={!nameProblem && usingCode && oops ? 'room-error' : undefined}
                   onChange={(e) => {
                     clearError()
                     setJoining(e.target.value.toUpperCase().replace(/[^A-Z]/g, '').slice(0, 4))
@@ -237,12 +327,12 @@ function Door({ clearError, code, oops, busy, send }: DoorProps) {
                 />
                 <button disabled={busy || joining.length !== 4}>{busy && usingCode ? 'Joining…' : <>Join <Mark name="arrow" /></>}</button>
               </form>
-              {!missing && usingCode && message}
+              {!nameProblem && usingCode && message}
             </>
           )}
         </div>
         <div className="menu-links">
-          <a href="/"><Mark name="back" />Daily word</a>
+          <DailyButton />
           <HowToPlay menu party />
         </div>
       </div>
@@ -285,16 +375,18 @@ function LobbyControls({ onCustomize, view, me, busy, onStart }: LobbyProps) {
         </button>
         {manual && <p role="status">Share the four letters above to invite your friends.</p>}
       </div>
-      {view.host === me ? (
-        <button type="button" className="primary start" onClick={onStart} disabled={busy || view.players.length < 2}>
-          {view.players.length < 2 ? 'Waiting for friends…' : <>Start game <Mark name="arrow" /></>}
-        </button>
-      ) : (
-        <p className="waiting">Waiting for {host?.name} to start.</p>
-      )}
-      <div className="lobby-links">
-        <Customize disabled={busy} outfit={view.players.find((p) => p.id === me)?.outfit} onSave={onCustomize} />
-        <HowToPlay menu party />
+      <div className="lobby-controls">
+        {view.host === me ? (
+          <button type="button" className="primary start" onClick={onStart} disabled={busy || view.players.length < 2}>
+            {view.players.length < 2 ? 'Waiting for friends…' : <>Start game <Mark name="arrow" /></>}
+          </button>
+        ) : (
+          <p className="waiting">Waiting for {host?.name} to start.</p>
+        )}
+        <div className="lobby-links">
+          <Customize disabled={busy} outfit={view.players.find((p) => p.id === me)?.outfit} onSave={onCustomize} />
+          <HowToPlay menu party />
+        </div>
       </div>
     </div>
   )
@@ -319,12 +411,15 @@ type TableProps = {
 
 /** The game itself, from one player's seat. */
 function Table({ view, me, onStart, onCustomize, oops, setOops, busy, typing, onType, onGuess, onHeckle, onAgain, onLeave }: TableProps) {
+  const [menu, setMenu] = useState(false)
+  const seconds = useCountdown(view.nextRound?.inMs, view.round)
   const [draft, setDraft] = useState('')
   const [invalid, setInvalid] = useState(0)
   const [stamp, setStamp] = useState<Stamp | null>(null)
   const screen = useRef<HTMLElement>(null)
   const seen = useRef(view)
 
+  const over = view.status === 'over'
   const lobby = view.status === 'lobby'
   const mine = view.status === 'playing' && !view.ended && view.holder === me
   const out = view.players.find((p) => p.id === me)?.out
@@ -342,7 +437,7 @@ function Table({ view, me, onStart, onCustomize, oops, setOops, busy, typing, on
     const observer = new ResizeObserver(latest)
     observer.observe(panel)
     return () => observer.disconnect()
-  }, [lobby, view.rows.length, view.round, mine, !!draft, !!view.ended])
+  }, [menu, lobby, view.rows.length, view.round, mine, !!draft, !!view.ended])
 
   // Big moments: a pass to you, a blow-up, a solve, a fake-out.
   useEffect(() => {
@@ -354,6 +449,9 @@ function Table({ view, me, onStart, onCustomize, oops, setOops, busy, typing, on
       setOops(null)
       if (view.holder === me && !view.ended) navigator.vibrate?.(80)
     }
+    // Keep the turn in sync while the title is open, without queueing a
+    // celebration or a fake-out to replay when the stage remounts.
+    if (menu) return
     if (lobby && was.status !== 'lobby') setStamp(null)
     if (view.ended && !(was.ended && was.round === view.round)) {
       const boom = view.ended.how === 'boom'
@@ -364,7 +462,7 @@ function Table({ view, me, onStart, onCustomize, oops, setOops, busy, typing, on
       setStamp({ text: 'BOOM', happy: false, key: `fake${view.round}` })
       slam(screen.current, 4)
     }
-  }, [view, lobby, me, setOops])
+  }, [view, lobby, me, menu, setOops])
 
   // Everyone watches you type.
   useEffect(() => {
@@ -375,7 +473,7 @@ function Table({ view, me, onStart, onCustomize, oops, setOops, busy, typing, on
   useGameKeys(press)
 
   async function press(key: string) {
-    if (!mine || busy || out) return
+    if (menu || !mine || busy || out) return
     if (key !== 'enter') {
       if (oops) setOops(null)
       setInvalid(0)
@@ -389,89 +487,113 @@ function Table({ view, me, onStart, onCustomize, oops, setOops, busy, typing, on
     else setInvalid((n) => n + 1)
   }
 
+  // Opening the title screen must never surrender a seat or pause the room clock.
+  if (menu) return (
+    <main className="game welcome party cover-menu">
+      <SettingsButton />
+      <Cover party />
+      <div className="choices">
+        <GameTitle party />
+        <p className="intro">{view.status === 'playing' ? 'The game is still running!' : 'You’re in a room.'}</p>
+        <div className="menu">
+          <button className="primary command" onClick={() => setMenu(false)}>
+            <Mark name="play" />Return to {view.code}<Mark name="arrow" />
+          </button>
+          <button disabled={busy} onClick={onLeave}>Leave room</button>
+          {oops && <p role="alert">{oops.says}</p>}
+        </div>
+        <DailyButton />
+      </div>
+    </main>
+  )
+
   const turn = view.status === 'over' ? 'Game over' : view.ended ? 'Round over' : mine ? 'Your turn!' : `${nameOf(view.holder)} has Norm`
   const alive = view.players.filter(p => !p.out).length
   const first = view.nextRound?.first === me ? 'You’re up' : `${nameOf(view.nextRound?.first ?? null)} starts`
   const thrower = view.heckle && nameOf(view.heckle.from)
   const heckle = view.heckle && HECKLES[view.heckle.line]
   return (
-    <>
-      <main className={lobby ? "game party lobby" : "game party match"} ref={screen} data-rage={lobby ? undefined : levelsUpTo(view.rage)}>
-        <header>
-          <button type="button" className="link" onClick={onLeave}>
-            <Mark name="back" /> Leave
-          </button>
-          <GameTitle party />
+    <main className={lobby ? "game party lobby" : "game party match"} data-over={over || undefined} ref={screen} data-rage={lobby ? undefined : levelsUpTo(view.rage)}>
+      <header>
+        <button type="button" className="leave" disabled={busy} onClick={onLeave}>
+          <Mark name="back" /> Leave
+        </button>
+        <GameTitle party onMenu={() => { setStamp(null); setMenu(true) }} />
+        <div className="room-tools">
           <span>{lobby ? view.players.length + ' of 8' : 'Round ' + view.round}</span>
-        </header>
+          <SettingsButton />
+        </div>
+      </header>
 
-        <div className="arena">
-          {!lobby && <div className="turn" data-mine={mine || undefined}>
-            <strong role="status">
-              <Mark name="bolt" />{turn}
-              {view.nextRound && <span className="sr-only">. {first} next.</span>}
-            </strong>
-            {view.ended || view.status === 'over' ? <span className="survivors">{alive} left</span> : (
+      <div className="arena">
+        {!lobby && <div className="turn" data-mine={mine || undefined}>
+          <strong role="status">
+            <Mark name="bolt" />{turn}
+            {view.nextRound && <span className="sr-only">. {first} next.</span>}
+          </strong>
+          {view.ended || view.status === 'over' ? <span className="survivors">{alive} left</span> : (
+            <>
+              <TurnClock view={view} />
               <div className="temper" role="meter" aria-label="Norm’s temper" aria-valuemin={0} aria-valuemax={6} aria-valuenow={view.rage}>
                 <span>Heat</span>
                 {[0, 1, 2, 3, 4, 5].map((n) => <i key={n} data-lit={view.rage > n || undefined} />)}
               </div>
-            )}
-          </div>}
-          <Stage rage={view.rage} look={line.look} says={line.says} view={view} me={me} typing={typing} stamp={stamp} />
-          <Speech line={line} complaint={Boolean(oops)}>
-            {heckle && <p className="heckle" key={view.heckle?.at}>{thrower} threw a {heckle.item.toLowerCase()}! “{heckle.shout}”</p>}
-            {view.clue && !view.ended && <p className="hint"><b>Clue</b> {view.clue}</p>}
-          </Speech>
-        </div>
-        {lobby ? (
-          <LobbyControls {...{ view, me, busy, onStart, onCustomize }} />
-        ) : (
-          <div className="play-area">
-            <div className="table" ref={history}>
-              <Board rows={rows} draft={mine ? draft : typing} room active={mine} invalid={mine ? invalid : 0} size={view.ended || view.status === 'over' ? rows.length : Math.max(5, rows.length + 1)} />
-            </div>
-            {view.status === 'over' ? (
-              <Standings view={view} me={me} busy={busy} onAgain={onAgain} />
-            ) : view.ended ? (
-              <div className="intermission">
-                <AnswerTiles word={view.ended.answer} />
-                <p>{view.clue}</p>
-                {view.nextRound && <RoundCountdown
-                  key={view.round}
-                  inMs={view.nextRound.inMs}
-                  first={first}
-                />}
-              </div>
-            ) : mine ? (
-              <Keyboard rows={view.rows} disabled={busy} ready={draft.length === 5} dropped={view.dropped} onPress={press} />
-            ) : (
-              <Heckles view={view} out={!!out} busy={busy} onThrow={onHeckle} />
-            )}
+            </>
+          )}
+        </div>}
+        <div className="sightline">
+          <div className="quip" role="status" hidden={over} data-complaint={oops ? '' : undefined}>
+            <span className="sr-only">Norm says </span>
+            <p key={line.says}>{line.says}</p>
           </div>
-        )}
-      </main>
-      {!lobby && <div className="fire" data-rage={levelsUpTo(view.rage)} />}
-    </>
+        </div>
+        <Stage rage={view.rage} look={line.look} says={line.says} view={view} me={me} stamp={stamp} />
+      </div>
+      {lobby ? (
+        <LobbyControls {...{ view, me, busy, onStart, onCustomize }} />
+      ) : over ? (
+        <Standings view={view} me={me} busy={busy} onAgain={onAgain} error={oops?.says} />
+      ) : (
+        <div className="play-area">
+          <div className="table">
+            {!view.ended && <div className="round-help" role="status">
+              {view.clue && <p><b>Clue</b> {view.clue}</p>}
+              {heckle && !oops
+                ? <p key={view.heckle?.at}>{thrower} threw a {heckle.item.toLowerCase()}! “{heckle.shout}”</p>
+                : (!view.clue || oops) && line.means && <p>{line.means}</p>}
+            </div>}
+            <div className="history" ref={history}>
+              <Board rows={rows} draft={mine ? draft : typing} room active={mine} invalid={mine ? invalid : 0} size={view.ended ? rows.length : rows.length + 1} />
+            </div>
+          </div>
+          {view.ended ? (
+            <div className="intermission">
+              <AnswerTiles word={view.ended.answer} />
+              <p>{view.clue}</p>
+              {view.nextRound && <p className="next-round">
+                <Mark name="bolt" /> {seconds ? `${first} in ${seconds}s` : 'Starting…'}
+              </p>}
+            </div>
+          ) : mine ? (
+            <Keyboard rows={view.rows} disabled={busy} ready={draft.length === 5} dropped={view.dropped} onPress={press} />
+          ) : (
+            <Heckles view={view} out={!!out} busy={busy} onThrow={onHeckle} />
+          )}
+        </div>
+      )}
+    </main>
   )
 }
 
-/** What Norm says, under the table, pointing up at him. */
-function Speech({ line, complaint, children }: { line: Line; complaint: boolean; children?: React.ReactNode }) {
-  return (
-    <div className="speech below" role="status">
-      <p className="says" key={line.says} data-complaint={complaint ? '' : undefined}>
-        {line.says}
-      </p>
-      {line.means && <p className="means">{line.means}</p>}
-      {children}
-    </div>
-  )
+function TurnClock({ view }: { view: PartyView }) {
+  const left = useCountdown(view.turnMs ?? undefined, view.round + '/' + view.holder + '/' + view.rows.length)
+  return <span className="turn-clock" role="timer" data-low={left <= 5 || undefined}>{left}s</span>
 }
 
-function RoundCountdown({ inMs, first }: { inMs: number; first: string }) {
-  const [seconds, setSeconds] = useState(Math.ceil(inMs / 1000))
+function useCountdown(inMs: number | undefined, turn: string | number) {
+  const [seconds, setSeconds] = useState(Math.ceil((inMs ?? 0) / 1000))
   useEffect(() => {
+    if (!inMs) return setSeconds(0)
     const end = performance.now() + inMs
     function tick() {
       const remaining = Math.max(0, end - performance.now())
@@ -481,38 +603,48 @@ function RoundCountdown({ inMs, first }: { inMs: number; first: string }) {
     let timer: ReturnType<typeof setTimeout>
     tick()
     return () => clearTimeout(timer)
-  }, [inMs])
-  return <p className="next-round"><Mark name="bolt" /> {seconds ? `${first} in ${seconds}s` : 'Starting…'}</p>
+  }, [inMs, turn])
+  return seconds
 }
 
-type StandingsProps = { view: PartyView; me: string; busy: boolean; onAgain: () => void }
+type StandingsProps = { error?: string; view: PartyView; me: string; busy: boolean; onAgain: () => void }
 
-function Standings({ view, me, busy, onAgain }: StandingsProps) {
+function Standings({ view, me, busy, onAgain, error }: StandingsProps) {
   const winner = view.players.find((p) => p.id === view.winner)
   const host = view.players.find((p) => p.id === view.host)
   return (
-    <div className="results">
-      <strong>{winner ? `${winner.name} wins` : 'Nobody wins'}</strong>
-      <table className="standings" aria-label="Final standings">
-        <thead><tr><th>Player</th><th>Passes</th><th>Solves</th></tr></thead>
-        <tbody>
-          {view.players.toSorted((a, b) => Number(b.id === view.winner) - Number(a.id === view.winner)
-            || b.solves - a.solves || b.passes - a.passes).map(p => (
-            <tr key={p.id} data-winner={p.id === view.winner || undefined}>
-              <th scope="row">{p.id === view.winner && <Mark name="bolt" />}{p.name}{p.id === me && ' (you)'}</th>
-              <td>{p.passes}</td><td>{p.solves}</td>
-            </tr>
-          ))}
-        </tbody>
-      </table>
-      {view.host === me ? (
-        <button type="button" className="primary" onClick={onAgain} disabled={busy}>
-          Play again
-        </button>
-      ) : (
-        <p className="waiting">{host?.name} can start another one.</p>
-      )}
-      <a href="/">Back to the daily word</a>
+    <div className="final-panel">
+      <div className="reveal" role="status">
+        <strong>{winner ? winner.id === me ? 'You win!' : `${winner.name} wins!` : 'Nobody wins'}</strong>
+        {error && <p role="alert">{error}</p>}
+        <p>The word was</p>
+        {view.finalWord && <AnswerTiles word={view.finalWord} />}
+        <p>{view.clue}</p>
+      </div>
+      <div className="scores">
+        <table className="standings" aria-label="Final standings">
+          <thead><tr><th>Player</th><th>Passes</th><th>Solves</th></tr></thead>
+          <tbody>
+            {view.players.toSorted((a, b) => Number(b.id === view.winner) - Number(a.id === view.winner)
+              || b.solves - a.solves || b.passes - a.passes).map(p => (
+              <tr key={p.id} data-winner={p.id === view.winner || undefined}>
+                <th scope="row">{p.id === view.winner && <Mark name="bolt" />}{p.name}{p.id === me && ' (you)'}</th>
+                <td>{p.passes}</td><td>{p.solves}</td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </div>
+      <div className="rematch">
+        {view.host === me ? (
+          <button type="button" className="primary" onClick={onAgain} disabled={busy}>
+            Play again
+          </button>
+        ) : (
+          <p className="waiting">{host?.name} can start another one.</p>
+        )}
+        <DailyButton />
+      </div>
     </div>
   )
 }

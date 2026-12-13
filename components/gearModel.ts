@@ -1,0 +1,320 @@
+import * as THREE from 'three'
+import { INK } from './normArt'
+import { group, oval, paint, part, patch, relief, sculpt, type XYZ } from './sculpt'
+
+type Limbs = { arm: THREE.Group }[]
+
+// Mirror the mount, retaining one set of geometries and materials per player.
+function pair(mount: THREE.Group, build: (side: THREE.Group) => void) {
+  const right = group(mount)
+  build(right)
+  const left = right.clone()
+  left.scale.x = -1
+  mount.add(left)
+  return [right, left]
+}
+
+// Bend both sides of a piece together so the border stays on the cloth.
+function bend(geometry: THREE.BufferGeometry, depth: (x: number, y: number) => number) {
+  const p = geometry.attributes.position
+  for (let i = 0; i < p.count; i++) p.setZ(i, p.getZ(i) + depth(p.getX(i), p.getY(i)))
+  geometry.computeVertexNormals()
+  return geometry
+}
+
+// The straps follow the rounded jersey and meet under the clasp.
+function harness(person: THREE.Group, color: string, trim: string) {
+  const strap = paint(color), edging = paint(trim, false)
+  const front = group(person, [0, 42, 21])
+  const wrap = (x: number, y: number) => -0.018 * x * x - Math.max(0, y) * 0.23
+  pair(front, side => {
+    const belt = new THREE.Shape()
+    belt.moveTo(0, -4)
+    belt.quadraticCurveTo(17, -3, 25, 10)
+    belt.lineTo(19, 18)
+    belt.quadraticCurveTo(14, 11, 0, 6)
+    part(side, bend(relief(belt, 3, 1), wrap), strap)
+    const stripe = new THREE.Shape()
+    stripe.moveTo(0, -1)
+    stripe.quadraticCurveTo(14, 0, 23, 12)
+    stripe.lineTo(22, 14)
+    stripe.quadraticCurveTo(14, 4, 0, 2)
+    part(side, bend(relief(stripe, 0.8, 0.25), wrap), edging, [0, 0, 3.25])
+  })
+  return front
+}
+
+function bolt(parent: THREE.Group, at: XYZ, scale: number) {
+  const mark = group(parent, at)
+  mark.scale.setScalar(scale)
+  patch(mark, paint(INK, false), [0, 0, 0], [0, 15], [-12, -2], [-3, -2], [-7, -15], [12, 3], [3, 3], [8, 15])
+  patch(mark, paint('#ffcf30', false), [0, 0, 2.8], [1, 12], [-8, 0], [0, 0], [-3, -9], [8, 1], [0, 1], [5, 12])
+}
+
+function lightning(person: THREE.Group, back: THREE.Group, limbs: Limbs) {
+  // A flared, ribbed gauntlet with conductive trim set into the turned ends.
+  const guard = sculpt([[9, -20, 10], [13, -18, 14], [13, -15, 14], [12, -7, 13], [13, -5, 14], [12, -3, 13], [8, -2, 9]])
+  const blue = paint('#2749ad'), piping = paint('#64efff', false)
+  const band = new THREE.TorusGeometry(12.65, 1.6, 6, 24)
+  const sleeve = new THREE.Group()
+  part(sleeve, guard, blue)
+  for (const y of [-16.5, -5]) part(sleeve, band, piping, [0, y, 0], [Math.PI / 2, 0, 0]).scale.y = 1.08
+  for (const angle of [0, Math.PI]) {
+    const plate = group(sleeve)
+    plate.rotation.y = angle
+    bolt(plate, [0, -11, 12.8], 0.64)
+  }
+  for (const { arm } of limbs) arm.add(sleeve.clone())
+  for (const [mount, z] of [[person, 21], [back, -3]] as const) {
+    oval(mount, blue, [15, 15, 3], [0, 41, z])
+    part(mount, new THREE.TorusGeometry(13, 1.45, 6, 28), piping, [0, 41, z + 1.5])
+    bolt(mount, [0, 41, z + 3], 1)
+  }
+}
+
+function rocket(person: THREE.Group, back: THREE.Group) {
+  const red = paint('#f02c33'), cream = paint('#fff2bb', false), seam = paint('#af1531', false)
+  // Forked scarf tails curl back into the wind. The twin bands follow the wave.
+  const shape = new THREE.Shape()
+  shape.moveTo(-3, 6)
+  shape.bezierCurveTo(16, 14, 31, 1, 58, 12)
+  shape.lineTo(50, 0)
+  shape.lineTo(59, -7)
+  shape.bezierCurveTo(34, -15, 17, 0, -3, -6)
+  const wave = (x: number) => 1.3 * Math.sin(x * 0.11) + x * 0.22
+  const ribbon = bend(relief(shape, 4, 1.2), wave)
+  const stripes = [33, 40].map(x => {
+    const band = new THREE.Shape()
+    band.moveTo(x, 7)
+    band.lineTo(x + 3, 7)
+    band.lineTo(x + 5, -8)
+    band.lineTo(x + 2, -8)
+    return bend(relief(band, 8, 0.45), wave)
+  })
+  const tails = [true, false].map(upper => {
+    const tail = group(back, [14, 50, upper ? -4 : 0])
+    tail.rotation.z = upper ? 0.29 : -0.38
+    if (!upper) tail.scale.x = 0.86
+    part(tail, ribbon, red)
+    for (const band of stripes) part(tail, band, cream, [0, 0, -2])
+    return tail
+  })
+  const scarf = group(person, [0, 54, 0])
+  scarf.rotation.z = 0.1
+  part(scarf, sculpt([[20, -10, 18], [30, -7, 25], [31, -1, 26], [29, 7, 21], [0, 7, 0]]), red)
+  oval(scarf, seam, [31.5, 4, 26.7], [0, -3, 0])
+  oval(scarf, red, [31, 6.5, 27], [0, 2, 0])
+  for (const theta of [0.42, 0.6]) {
+    const stripe = group(scarf, [31 * Math.sin(theta), -2, 26 * Math.cos(theta)])
+    stripe.rotation.y = theta
+    oval(stripe, cream, [1.45, 6.5, 1.5], [0, 0, 0], [0, 0, -0.21])
+  }
+  const fold = group(scarf, [-9, -6, 23])
+  fold.rotation.z = 0.23
+  patch(fold, red, [0, 0, 0], [-7, 4], [6, 3], [9, -18], [1, -16], [-6, -21])
+  for (const y of [-7, -12]) patch(fold, cream, [0, y, 2], [-6, 0], [7, 1], [7, -0.2], [-6, -1])
+  oval(fold, red, [10, 8, 6], [0, 1, 2], [0, 0, -0.48])
+  oval(back, red, [10, 8, 7], [14, 50, -1])
+  bolt(back, [0, 33, -3], 0.63)
+  return (t: number, lift: number) => {
+    tails[0].rotation.z = 0.29 + Math.sin(t * 5) * 0.08 + lift * 0.17
+    tails[1].rotation.z = -0.38 + Math.sin(t * 5 - 0.8) * 0.11 + lift * 0.21
+  }
+}
+
+function ember(person: THREE.Group, back: THREE.Group) {
+  const crimson = paint('#9c1740'), orange = paint('#ff6328', false), gold = paint('#ffcd38', false)
+  const cloak = group(back, [0, 55, -6])
+  cloak.scale.y = 0.93
+  const drape = (x: number, y: number) => -y * 0.53 - x * x * 0.0015
+  const shape = new THREE.Shape()
+  shape.moveTo(-24, 2)
+  shape.quadraticCurveTo(0, 8, 24, 2)
+  shape.bezierCurveTo(30, -15, 48, -27, 61, -40)
+  shape.quadraticCurveTo(47, -37, 34, -45)
+  shape.quadraticCurveTo(20, -42, 0, -49)
+  shape.quadraticCurveTo(-20, -42, -34, -45)
+  shape.quadraticCurveTo(-47, -37, -61, -40)
+  shape.bezierCurveTo(-48, -27, -30, -15, -24, 2)
+  part(cloak, bend(relief(shape, 3, 1.4), drape), crimson)
+  pair(cloak, side => {
+    // A gathered fold at each shoulder opens out into the fire pattern.
+    const crease = new THREE.Shape()
+    crease.moveTo(15, 1)
+    crease.quadraticCurveTo(18, -7, 31, -21)
+    crease.lineTo(23, -16)
+    crease.lineTo(24, -23)
+    crease.quadraticCurveTo(18, -18, 15, 1)
+    part(side, bend(relief(crease, 1, 0.4), drape), paint('#670e32', false), [0, 0, 3.4])
+    const fire = new THREE.Shape()
+    fire.moveTo(0, -47)
+    fire.lineTo(0, -16)
+    fire.quadraticCurveTo(10, -22, 10, -33)
+    fire.quadraticCurveTo(19, -31, 20, -18)
+    fire.bezierCurveTo(30, -26, 23, -29, 35, -34)
+    fire.lineTo(34, -24)
+    fire.lineTo(55, -38)
+    fire.quadraticCurveTo(44, -37, 34, -43)
+    fire.quadraticCurveTo(19, -40, 0, -47)
+    part(side, bend(relief(fire, 6, 0.6), drape), orange, [0, 0, -1.5])
+    const spark = new THREE.Shape()
+    spark.moveTo(0, -46)
+    spark.lineTo(0, -28)
+    spark.lineTo(8, -38)
+    spark.lineTo(15, -32)
+    spark.lineTo(19, -42)
+    part(side, bend(relief(spark, 1, 0.5), drape), gold, [0, 0, 5])
+  })
+  const collar = harness(person, '#9c1740', '#ff6328')
+  pair(person, side => {
+    oval(side, crimson, [10, 4, 13], [18, 55, 9], [0.22, 0, 0.24])
+  })
+  oval(collar, crimson, [14, 12, 5], [0, 1, 2])
+  oval(collar, gold, [10, 10, 4], [0, 2, 5])
+  patch(collar, orange, [0, 2, 8], [-5, 3], [-2, 0], [0, 7], [5, 0], [3, -5], [-2, -5])
+  return (t: number, lift: number) => {
+    cloak.rotation.x = -0.06 - 0.055 * Math.sin(t * 3.3) - 0.23 * lift
+    cloak.rotation.y = Math.sin(t * 2.9) * 0.045
+  }
+}
+
+function comet(person: THREE.Group, back: THREE.Group) {
+  const violet = paint('#633cd0'), sky = paint('#54e6ff', false), lilac = paint('#c7a9ff', false)
+  const chest = harness(person, '#41228a', '#c7a9ff')
+  oval(back, violet, [21, 17, 11], [0, 39, 0])
+  const [right, left] = pair(back, wing => {
+    // Swept leading edges and layered, broad tips. The strips are inlaid on
+    // both faces, so the comet trails stay visible as the wearer turns.
+    for (const [i, color] of [sky, lilac, sky].entries()) {
+      const feather = group(wing, [7, 39 - 3 * i, i * 4 - 1])
+      feather.rotation.z = 0.57 - i * 0.42
+      const length = 83 - i * 9
+      const shape = new THREE.Shape()
+      shape.moveTo(0, -5)
+      shape.bezierCurveTo(length * 0.58, -23, length * 0.85, -4, length, 15)
+      shape.bezierCurveTo(length * 0.68, 9, length * 0.31, 20, 0, 5)
+      shape.closePath()
+      const trim = new THREE.Shape()
+      trim.moveTo(5, -2)
+      trim.quadraticCurveTo(length * 0.54, -12, length - 8, 10)
+      trim.quadraticCurveTo(length * 0.68, 5, length * 0.53, 5)
+      trim.quadraticCurveTo(length * 0.29, 6, 5, -2)
+      const curve = (x: number) => x * x * 0.002
+      part(feather, bend(relief(shape, 5, 1.5), curve), violet)
+      part(feather, bend(relief(trim, 9, 0.6), curve), color, [0, 0, -2])
+    }
+  })
+  const star = new THREE.Shape()
+  for (let i = 0; i < 10; i++) {
+    const a = Math.PI * i / 5, r = i % 2 ? 6.6 : 14
+    if (i) star.lineTo(Math.sin(a) * r, Math.cos(a) * r)
+    else star.moveTo(0, r)
+  }
+  const glint = relief(star, 2, 1.2)
+  for (const [mount, y, z, scale] of [[chest, 0, 2, 0.8], [back, 38, 10, 1.16]] as const) {
+    const clasp = group(mount, [0, y, z])
+    clasp.scale.setScalar(scale)
+    oval(clasp, violet, [16, 16, 6], [0, 0, 0])
+    part(clasp, glint, '#fff2bb', [0, 0, 5])
+  }
+  return (t: number, lift: number) => {
+    const flex = 0.08 * Math.sin(t * 3.8) - 0.29 * lift
+    right.rotation.y = flex
+    left.rotation.y = -flex
+  }
+}
+
+/** A six-sided prism, with a long beveled tip and differently lit faces.
+ * The blue edges and slivers of white are part of the crystal itself. */
+function icePrism() {
+  const positions = [-0.21, 1, 0, 0, 0, 0], indices = [], colors = []
+  const faces = ['#279fe2', '#1864c5', '#42b9fa', '#1a80df', '#257ccd', '#84e9ff']
+  const tips = ['#a1f3ff', '#2586e7', '#e8ffff', '#59cdff', '#58caff', '#ffffff']
+  for (let i = 0; i < 6; i++) {
+    const angle = Math.PI * i / 3, x = Math.sin(angle), z = Math.cos(angle)
+    positions.push(x * 0.54, 0, z * 0.54, x, i % 2 ? 0.52 : 0.65, z)
+    const a = 2 + 2 * i, b = 2 + 2 * ((i + 1) % 6)
+    indices.push(a, b, a + 1, a + 1, b, b + 1, a + 1, b + 1, 0, 1, b, a)
+    for (const color of [faces[i], faces[i], tips[i], '#1d58b5']) {
+      const rgb = new THREE.Color(color).toArray()
+      colors.push(...rgb, ...rgb, ...rgb)
+    }
+  }
+  // Share the normals for a continuous ink outline, then split for crisp colors.
+  const mesh = new THREE.BufferGeometry()
+  mesh.setAttribute('position', new THREE.Float32BufferAttribute(positions, 3))
+  mesh.setIndex(indices)
+  mesh.computeVertexNormals()
+  const crystal = mesh.toNonIndexed()
+  crystal.setAttribute('color', new THREE.Float32BufferAttribute(colors, 3))
+  return crystal
+}
+
+function frost(person: THREE.Group, back: THREE.Group) {
+  const socket = paint('#144c9f'), prism = paint('#ffffff')
+  prism.vertexColors = true
+  const shard = icePrism()
+  const chest = harness(person, '#1747a0', '#6ad8ff')
+  oval(back, socket, [21, 16, 10], [0, 37, 0])
+  pair(back, shoulder => {
+    // Seat all three crystals inside the same socket. Splay the tall one
+    // beyond the cheek, then bring each shorter point further down and back.
+    oval(shoulder, socket, [21, 14, 12], [19, 38, -1], [0, 0, 0.5])
+    part(shoulder, shard, prism, [19, 41, -4], [0.12, 0, -0.65]).scale.set(13, 67, 12)
+    part(shoulder, shard, prism, [24, 38, -2], [0.28, 0, -1.1]).scale.set(13, 56, 13)
+    part(shoulder, shard, prism, [19, 33, 5], [0.24, 0, -1.65]).scale.set(12, 49, 11)
+  })
+  // A miniature of the three-point ice crest on the reward badge.
+  for (const [mount, y, z, scale] of [[chest, -1, 3, 0.66], [back, 37, 12, 1.12]] as const) {
+    const crest = group(mount, [0, y, z])
+    crest.scale.setScalar(scale)
+    oval(crest, socket, [17, 16, 6], [0, 0, 0])
+    pair(crest, side => part(side, shard, prism, [4, -10, 3], [0, 0, -0.6]).scale.set(8, 26, 7))
+    part(crest, shard, prism, [0, -13, 6]).scale.set(10, 33, 8)
+  }
+}
+
+function solar(person: THREE.Group, back: THREE.Group) {
+  const orange = paint('#fb7121'), gold = paint('#ffd027', false)
+  const glow = paint('#fff2bb', false), ruby = paint('#ed2d2d')
+  const chest = harness(person, '#d34314', '#ffda4a')
+  const sun = group(back, [0, 43, -3])
+  // Sweep each ray into the next in a single piece, curled towards the rear.
+  // Shorten the vertical rays to clear the hair and the heels.
+  const burst = new THREE.Shape()
+  for (let i = 0; i < 12; i++) {
+    const t = i * Math.PI / 6
+    const x = Math.cos(t), y = Math.sin(t)
+    const reach = i % 2 ? 0.95 : 1
+    const tipX = (y > 0.8 ? 112 : 74) * x * reach
+    const tipY = i === 3 ? 20 : (y > 0 ? 49 : 36) * y * reach
+    const baseX = Math.cos(t - Math.PI / 12) * 38, baseY = Math.sin(t - Math.PI / 12) * 23
+    if (!i) burst.moveTo(baseX, baseY)
+    burst.quadraticCurveTo((baseX + tipX) / 2 + y * 4, (baseY + tipY) / 2 - x * 4, tipX, tipY)
+    burst.quadraticCurveTo(x * (y > 0.8 ? 58 : 44) + y * 2, y * 29 - x * 2, 38 * Math.cos(t + Math.PI / 12), 23 * Math.sin(t + Math.PI / 12))
+  }
+  const curve = (x: number, y: number) => x * x * 0.0016 + Math.max(0, y - 18) * 0.33
+  part(sun, bend(relief(burst, 5, 1), curve), orange)
+  part(sun, bend(relief(burst, 9, 0.75), curve), gold, [0, 0, -2]).scale.set(0.84, 0.85, 1)
+  oval(sun, orange, [29, 27, 11], [0, 0, 7])
+  oval(sun, gold, [25, 23, 8], [0, 0, 13])
+  for (const [mount, y, z, scale] of [[chest, 0, 2, 0.73], [sun, 0, 17, 1]] as const) {
+    const clasp = group(mount, [0, y, z])
+    clasp.scale.setScalar(scale)
+    oval(clasp, gold, [16, 17, 6], [0, 0, 0])
+    part(clasp, new THREE.OctahedronGeometry(1), glow, [0, 0, 4]).scale.set(14, 17, 7)
+    part(clasp, new THREE.OctahedronGeometry(1), ruby, [0, 0, 7]).scale.set(11, 14, 7)
+    oval(clasp, glow, [1.8, 3.2, 1.5], [-3, 4, 10.5], [0, 0, -0.4])
+  }
+}
+
+export function dressReward(person: THREE.Group, limbs: Limbs, reward: number) {
+  const back = group(person, [0, 0, -24])
+  back.rotation.y = Math.PI
+  if (reward === 1) lightning(person, back, limbs)
+  if (reward === 2) return rocket(person, back)
+  if (reward === 3) return ember(person, back)
+  if (reward === 4) return comet(person, back)
+  if (reward === 5) frost(person, back)
+  if (reward === 6) solar(person, back)
+}

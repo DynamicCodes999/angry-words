@@ -1,3 +1,4 @@
+import '../scripts/in-memory.ts'
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
 import { Nope } from '../lib/game.ts'
@@ -39,8 +40,7 @@ test('only whoever has Norm can pass him, and only with a real word', () => {
   assert.throws(() => guess(r, r.holder!, 'crane'), Nope, 'a word only counts once a round')
 })
 
-// Derive the actual deadline from the room clock so these tests also work
-// when a different server secret changes the seeded fuse.
+// Simulate the live room through intermediate heat changes and fake-outs.
 function deadline(r: Room) {
   const simulation = structuredClone(r)
   let at = r.fuseLit
@@ -92,16 +92,16 @@ test('a pass one millisecond before the boom protects each recipient, even throu
     const r = room()
     r.seed = 'room-' + n
     let boom = deadline(r)
-    assert.ok(boom >= 35_000 && boom <= 60_000)
+    assert.equal(boom, 20_000)
     for (const word of ['anger', 'irate', 'brawl', 'apple']) {
-      const passed = boom - 1
+      const passed: number = boom - 1
       const previous = r.holder!
       guess(r, previous, word, passed)
       assert.notEqual(r.holder, previous)
-      assert.equal(toPartyView(catchUp(r, boom), boom).rage, 5)
+      assert.equal(toPartyView(catchUp(r, boom), boom).turnMs, 19_999)
       assert.ok(r.players.every(p => !p.out))
-      boom = wakeAt(r, passed)!
-      assert.ok(boom >= passed + 8000 && boom <= passed + 10_000)
+      boom = deadline(r)
+      assert.equal(boom, passed + 20_000)
       assert.equal(catchUp(r, boom - 1).ended, null)
       assert.throws(() => guess(r, r.holder!, word, boom - 1), Nope)
       assert.equal(wakeAt(r, boom - 1), boom)
@@ -113,21 +113,22 @@ test('a pass one millisecond before the boom protects each recipient, even throu
     assert.equal(wakeAt(r, boom), boom + 6000)
     catchUp(r, boom + 6000)
     assert.equal(r.round, 2)
-    assert.equal(r.safeUntil, 0)
+    assert.equal(toPartyView(r, boom + 6000).turnMs, 20_000)
     assert.notEqual(r.holder, last)
   }
 })
 
-test('early passes preserve the shared fuse and a last-second departure gives the next player time', () => {
+test('early passes and last-second departures each grant exactly 20 seconds', () => {
   const r = room()
   const boom = deadline(r)
   guess(r, 'a', 'crane', 1000)
-  assert.equal(deadline(r), boom)
+  assert.equal(deadline(r), boom + 1000)
   const holder = r.players.find(p => p.id === r.holder)!
   applyMove(r, holder, { type: 'leave', code: r.code, token: holder.token }, boom - 1)
   assert.notEqual(r.holder, holder.id)
-  assert.equal(catchUp(r, boom + 7998).status, 'playing')
-  guess(r, r.holder!, 'wrath', boom + 7998)
+  assert.equal(deadline(r), boom - 1 + 20_000)
+  assert.equal(toPartyView(catchUp(r, boom + 19_998), boom + 19_998).turnMs, 1)
+  guess(r, r.holder!, 'wrath', boom + 19_998)
   assert.equal(r.ended?.how, 'solved')
 })
 
@@ -345,4 +346,32 @@ test('new players cannot change the final standings before the host reopens the 
   assert.equal(r.status, 'over')
   assert.throws(() => applyMove(r, player('c'), { type: 'join', code: r.code, name: 'c' }, end + 1000), Nope)
   assert.equal(r.players.length, 2)
+})
+
+test('only the final screen reveals the last word, even if a departure ends the match', () => {
+  for (const leave of [false, true]) {
+    const r = room(['a', 'b'])
+    assert.ok(!('finalWord' in toPartyView(r, 0)))
+    if (leave) applyMove(r, r.players[1], { type: 'leave', code: r.code, token: 'b' }, 1)
+    else catchUp(r, 120_000)
+    const end = toPartyView(r, 120_000)
+    assert.equal(end.status, 'over')
+    assert.equal(end.finalWord, 'wrath')
+    assert.ok(end.clue)
+    applyMove(r, r.players[0], { type: 'again', code: r.code, token: 'a' }, 120_001)
+    const lobby = toPartyView(r, 120_001)
+    assert.ok(!('finalWord' in lobby))
+    assert.equal(lobby.clue, null)
+    assert.equal(lobby.ended, null)
+  }
+})
+
+test('a default preview yields to an occupied style, but a chosen outfit stays put', async () => {
+  const outfit = { style: 4, shirt: 4, tone: 4 }
+  const { code } = (await act({ type: 'create', name: 'Host', outfit })).view
+  const auto = parsePartyMove(JSON.stringify({ type: 'join', code, name: 'Auto', outfit, auto: true }))!
+  const { view } = await act(auto)
+  assert.notEqual(view.players[1].outfit.style, 4)
+  const chosen = await act({ type: 'join', code, name: 'Chosen', outfit })
+  assert.deepEqual(chosen.view.players[2].outfit, outfit)
 })

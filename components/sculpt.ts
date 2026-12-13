@@ -35,6 +35,56 @@ export function oval(parent: THREE.Object3D, finish: Finish, size: XYZ, at: XYZ,
   return mesh
 }
 
+/** Shape the fingers and folded thumb out of the same surface. The ink pass
+ * then traces the whole fist once, even when seen from the wrist. */
+function fistGeometry() {
+  const box = new THREE.BoxGeometry(2, 2, 2, 32, 24, 9)
+  box.deleteAttribute('normal')
+  box.deleteAttribute('uv')
+  const hand = mergeVertices(box)
+  const pos = hand.attributes.position
+  const colors = []
+  const { smoothstep } = THREE.MathUtils
+  for (let i = 0; i < pos.count; i++) {
+    const u = pos.getX(i), v = pos.getY(i), w = pos.getZ(i)
+    // Narrow the heel of the palm. The middle knuckle is highest and the
+    // outermost knuckle drops away toward the little finger.
+    const r = Math.cbrt(Math.abs(u ** 3) + Math.abs(v ** 3) + Math.abs(w ** 3))
+    const x = 17 * u / r * (0.76 + 0.24 * smoothstep(v, -1, 0.3))
+    const y = 15.2 * v / r, z = 13 * w / r
+    const fingers = smoothstep(y, -3, 7) * smoothstep(z, -10, 3)
+    const divide = Math.abs(x + 0.09 * y - 1.3) - 5.6
+    const seam = Math.exp(-((divide / 1.35) ** 2)) * fingers
+    const ridge = (0.9 + Math.sin(divide * Math.PI / 11.2) ** 2) * fingers
+    const drop = (0.9 * smoothstep(-x, 2, 15) + 2.3 * smoothstep(x, 2, 15)) * fingers
+
+    // A raised pad wraps from the inner edge across the curled fingers.
+    // Concentrate the dark crease at its tip and underside.
+    const front = smoothstep(z, 0, 10)
+    const across = (x + 8) / 11.8
+    const along = (y + 3.3 - x * 0.29) / 6.4
+    const arc = Math.hypot(across, along)
+    const thumb = (1 - smoothstep(arc, 0.22, 1.1)) * front
+    const fold = Math.exp(-(((arc - 1) / 0.16) ** 2)) * front * smoothstep(x, -15, -9)
+    const bump = ridge - 2.6 * seam
+    pos.setXYZ(i, x - 3.1 * thumb, y + bump * smoothstep(y, 6, 15) - drop,
+      z + bump * front + 6.9 * thumb - 1.1 * fold)
+    const crease = Math.min(0.88, 0.79 * seam + 0.83 * fold)
+    colors.push(1 - crease * 0.87, 1 - crease, 1 - crease)
+  }
+  hand.setAttribute('color', new THREE.Float32BufferAttribute(colors, 3))
+  hand.computeVertexNormals()
+  return hand
+}
+
+const fist = fistGeometry()
+export function clenchedHand(parent: THREE.Group, skin: THREE.MeshLambertMaterial) {
+  const finish = skin.clone()
+  finish.color = skin.color // Follow skin changes when a player is knocked out.
+  finish.vertexColors = true
+  return part(parent, fist, finish)
+}
+
 export function stroke(parent: THREE.Object3D, finish: Finish, radius: number, ...points: XYZ[]) {
   const curve = new THREE.CatmullRomCurve3(points.map((p) => new THREE.Vector3(...p)))
   return part(parent, new THREE.TubeGeometry(curve, points.length * 4, radius, 8, false), finish)
@@ -128,7 +178,7 @@ export function disposeModel(root: THREE.Object3D) {
   const materials = new Set<THREE.Material>()
   root.traverse((object) => {
     if (!(object instanceof THREE.Mesh || object instanceof THREE.Line)) return
-    if (object.geometry !== sphere) geometries.add(object.geometry)
+    if (object.geometry !== sphere && object.geometry !== fist) geometries.add(object.geometry)
     materials.add(object.material)
   })
   for (const geometry of geometries) geometry.dispose()

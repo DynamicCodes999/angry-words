@@ -1,0 +1,40 @@
+import 'server-only'
+import { randomBytes } from 'node:crypto'
+import { act, ROOM_LASTS } from './party.ts'
+import type { PartyMove } from './types.ts'
+
+const production = process.env.NODE_ENV === 'production'
+const cookieName = (handle: string) => (production ? '__Secure-' : '') + 'hh-seat-' + handle
+const options = { path: '/api/party', httpOnly: true, secure: production, sameSite: 'strict' as const }
+type Jar = {
+  get: (name: string) => { value: string } | undefined
+  set: (name: string, value: string, flags: typeof options & { maxAge: number }) => unknown
+}
+
+/** A tab selects its public seat ID. Only the matching HTTP-only cookie can
+ * vouch for it, including when the browser holds several seats in one room. */
+export function roomWatcher(id: string | null, cookies: { name: string; value: string }[]) {
+  if (!id || !/^[0-9a-f]{8}$/.test(id)) return
+  const proofs = new Set(cookies.filter(c => c.name.startsWith(cookieName(''))).map(c => c.value))
+  return { id, proofs }
+}
+
+/** The per-tab handle selects a cookie. Neither the response JSON nor tab storage
+ * contains the room credential, even if a previous Daily document is restored. */
+export async function roomMove(move: PartyMove, jar: Jar) {
+  if ('token' in move) {
+    const name = cookieName(move.token)
+    const secret = jar.get(name)?.value
+    if (!secret) return null
+    const { view, activity } = await act({ ...move, token: secret })
+    if (move.type === 'leave') jar.set(name, '', { ...options, maxAge: 0 })
+    else if (move.type !== 'draft') jar.set(name, secret, { ...options, maxAge: ROOM_LASTS })
+    return { view, activity }
+  }
+
+  const { view, seat } = await act(move)
+  if (!seat) throw new Error('Missing room seat')
+  const handle = randomBytes(16).toString('hex')
+  jar.set(cookieName(handle), seat.token, { ...options, maxAge: ROOM_LASTS })
+  return { view, seat: { code: seat.code, id: seat.id, token: handle } }
+}

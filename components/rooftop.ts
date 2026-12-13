@@ -206,5 +206,10 @@ export function rooftop(scene: THREE.Scene) {
       bit.scale.set(width, width * 2, width)
     }
   }
-  return { animate, dispose: () => sky.dispose() }
+  function frame(aspect: number) {
+    // Crop instead of stretching the painted sun into an oval.
+    sky.repeat.set(Math.min(1, aspect / 1.5), Math.min(1, 1.5 / aspect))
+    sky.offset.set((1 - sky.repeat.x) / 2, (1 - sky.repeat.y) * .75)
+  }
+  return { animate, frame, dispose: () => sky.dispose() }
 }

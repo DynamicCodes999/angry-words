@@ -1,0 +1,92 @@
+.policy-page {
+  min-height: 100svh;
+  padding: clamp(12px, 4vw, 50px) clamp(10px, 3vw, 32px) max(40px, env(safe-area-inset-bottom));
+  background-color: #fffbef;
+  background-image: radial-gradient(#dbbd8a63 1px, transparent 1.3px);
+  background-size: 14px 14px;
+}
+
+.policy-sheet {
+  width: min(100%, 780px);
+  margin: 0 auto;
+  padding: 14px clamp(16px, 6vw, 68px) clamp(30px, 6vw, 64px);
+  border: 2px solid var(--ink);
+  border-radius: 22px 14px 25px 10px / 12px 24px 16px 27px;
+  box-shadow: 4px 5px var(--ink);
+  background: #fffefa;
+  overflow-wrap: anywhere;
+}
+
+.policy-tools {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 8px;
+  padding-bottom: 12px;
+  border-bottom: 2px dashed #dacdb6;
+}
+
+.policy-tools > a,
+.policy-sheet button.privacy-button {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 42px;
+  color: var(--ink);
+  font-size: clamp(13px, 3.5vw, 16px);
+  font-weight: 700;
+  text-underline-offset: 4px;
+}
+
+.policy-tools > a svg { width: 1.2em }
+.policy-sheet .privacy-button svg { width: 1.2em; height: 1.2em; fill: none; stroke: currentColor; stroke-width: 2 }
+.policy-tools > a:hover { color: var(--red) }
+.policy-sheet button.privacy-button,
+.policy-sheet button.privacy-button:hover:not(:disabled) {
+  padding: 6px clamp(8px, 2vw, 16px);
+  border: 2px solid var(--ink);
+  border-radius: var(--wobble-small);
+  background: #ffd34b;
+  box-shadow: 1px 3px var(--ink);
+  text-decoration: none;
+}
+.policy-sheet button.privacy-button:hover:not(:disabled) { background: #ffe687 }
+
+.policy-sheet article {
+  font-size: clamp(16px, 2.1vw, 18px);
+  line-height: 1.55;
+}
+
+.policy-title {
+  display: grid;
+  grid-template-columns: 1fr auto;
+  align-items: center;
+  gap: 9px 6px;
+  margin: clamp(24px, 5vw, 45px) 0 19px;
+}
+
+.policy-title h1 {
+  width: fit-content;
+  font-size: clamp(25px, 8vw, 54px);
+  letter-spacing: -.04em;
+  background: linear-gradient(transparent 68%, #ffdf78 68% 93%, transparent 93%);
+  rotate: -1deg;
+}
+
+.policy-title p { font-size: clamp(12px, 3.5vw, 15px); color: #675649 }
+.policy-title svg { grid-area: 1 / 2 / 3; width: clamp(48px, 17vw, 108px) }
+.policy-intro { font-weight: 600; font-size: 1.08em }
+.policy-sheet section { margin-top: 1.75em }
+.policy-sheet h2 { color: #ae2219; font-size: 1.38em; line-height: 1.2; text-wrap: balance }
+.policy-sheet section > * + * { margin-top: .65em }
+.policy-sheet ul { padding-left: 1.25em }
+.policy-sheet li + li { margin-top: .4em }
+.policy-sheet li::marker { color: var(--red) }
+.policy-sheet code { font-family: inherit; display: inline-block; max-width: 100%; font-size: .92em; background: #fff2c9; padding: 1px 4px; border-radius: 4px }
+.policy-sheet article a { text-underline-offset: 3px; font-weight: 650 }
+.policy-sheet article a:hover { color: #ae2219 }
+
+@media (max-width: 350px) {
+  .policy-tools .privacy-button svg { display: none }
+}

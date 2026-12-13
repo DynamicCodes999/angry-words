@@ -7,7 +7,10 @@ const MONTH = 30 * 86_400
 
 export const leaderboardOn = redisOrDev
 
-const memory = { players: new Set<string>(), days: new Map<string, number[]>() }
+type LocalFinishes = { players: Set<string>; days: Map<string, number[]> }
+const memory = (globalThis as { angryFinishes?: LocalFinishes }).angryFinishes ??= {
+  players: new Set(), days: new Map(),
+}
 
 /**
  * Counts one finished daily word. `finish` is 0 to 5 for a win in 1 to 6 guesses, and 6 for a loss.

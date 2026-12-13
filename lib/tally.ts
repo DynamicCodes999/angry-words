@@ -11,16 +11,18 @@ export type Tally = {
   /** The last daily word this browser finished. */
   lastDay: string
   lastWon: boolean
+  /** Stops a restored practice result from being scored a second time. */
+  lastPractice?: string
 }
 
 const KEY = 'angry-words'
-const EMPTY: Tally = { total: 0, played: 0, won: 0, streak: 0, best: 0, lastDay: '', lastWon: false }
+export const EMPTY_TALLY: Tally = { total: 0, played: 0, won: 0, streak: 0, best: 0, lastDay: '', lastWon: false }
 
 export function readTally(): Tally {
   try {
-    return { ...EMPTY, ...JSON.parse(localStorage.getItem(KEY) ?? '{}') }
+    return { ...EMPTY_TALLY, ...JSON.parse(localStorage.getItem(KEY) ?? '{}') }
   } catch {
-    return EMPTY
+    return EMPTY_TALLY
   }
 }
 
@@ -35,7 +37,8 @@ export function saveTally(tally: Tally) {
 /** Counts a finished game. Practice words only add points, and a daily word only counts once. */
 export function addGame(tally: Tally, view: View, points: number): Tally {
   const total = tally.total + points
-  if (!view.daily || tally.lastDay === view.day) return { ...tally, total }
+  if (!view.daily) return tally.lastPractice === view.id ? tally : { ...tally, total, lastPractice: view.id }
+  if (tally.lastDay === view.day) return { ...tally, total }
   const won = view.status === 'won'
   const keptGoing = tally.lastWon && tally.lastDay === addDays(view.day, -1)
   const streak = won ? (keptGoing ? tally.streak + 1 : 1) : 0
@@ -47,6 +50,7 @@ export function addGame(tally: Tally, view: View, points: number): Tally {
     best: Math.max(tally.best, streak),
     lastDay: view.day,
     lastWon: won,
+    lastPractice: tally.lastPractice ?? '',
   }
 }
 

@@ -6,9 +6,23 @@ Angry Words has 1,000 five-letter answers about anger, violence and conflict. Ea
 
 See the [Vercel and AdSense launch guide](LAUNCH.md) for setup, placement testing and the notes on the video.
 
+## Privacy
+
+Open the **Settings** gear in either game to change what this browser saves. Only the current puzzle and room seat use essential game storage by default. Local stats and Hot Head profiles are opt-in. Signing in separately saves Daily results to your account. The [privacy page](app/privacy/page.tsx) explains how the game uses cookies, room data and the leaderboard. For the public contact fields and optional ad controls see [launch setup](LAUNCH.md#3-set-up-privacy).
+
+## Accounts, friends and game stats
+
+See [Google sign-in and admin setup](ACCOUNTS.md). Guest games work without Supabase. The menu shows live Hot Head seats and a $5 ad removal preview. Payments are off. See [post ideas](social/IDEAS.md) and the [Instagram avatar](social/norm-instagram.png).
+
 ## How to play
 
 You have six tries. In Daily, every guess has to fit the theme. Try WRATH, BRAWL or TAUNT. If Norm rejects a word, you keep the try. Type to replace it or use Backspace to fix a letter. Practice accepts any five-letter word in the dictionary.
+
+Each Daily guess gets a rarity gem based on its spelling's frequency in English subtitles. Common, Uncommon, Rare and Epic begin at 3, 0.5, 0.1 and 0.01 occurrences per million words respectively. Legendary covers the rest, including words missing from the sample. This is an estimate of everyday usage. Rarity does not affect points or reveal any player activity.
+
+The frequency bands in `lib/frequency.ts` are adapted from [Hermit Dave’s FrequencyWords](https://github.com/hermitdave/FrequencyWords) using [OpenSubtitles 2018 via OPUS](https://opus.nlpl.eu/datasets/OpenSubtitles/v2018). The data and derived bands are licensed under [CC BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0/). After changing dictionary order or membership, regenerate the lookup with `node --conditions=react-server scripts/generate-frequency.ts`.
+
+Turn on **Save my stats** to earn Hot Head accessories at best Daily win streaks of 3, 5, 7, 14, 30 and 60 days. Open **Customize player** in Hot Head to preview or equip one. Missing a day keeps earned items available. Clearing saved stats resets the unlocks. Only the selected look is shared with a room. Unlocks use the local best streak and are not verified by a server.
 
 The tiles change color after each guess.
 
@@ -59,14 +73,14 @@ Fridays and weekends change the rules:
 
 ## Hot Head
 
-Hot Head is the party mode, for 2 to 8 people on their own phones or computers. One person starts a room and sends the others the link or the four-letter room code. You see the rooftop from behind your own character. The other players line the edges in passing order.
+Hot Head is the party mode, for 2 to 8 people on their own phones or computers. One person starts a room and sends the others the link or the four-letter room code. You see the rooftop from behind your own character. The other players line the edges in passing order. The server checks nicknames for common profanity when players create or join a room. With **Remember my player** enabled, only an accepted nickname gets saved.
 
-Choose **Customize player** beside your name or in the lobby to try eight styles, six skin tones and eight jersey colors. You can turn around in the preview. Saving remembers your pick on this device. If you skip it, the room assigns an available style. Looks lock when play starts.
+Choose **Customize player** beside your name or in the lobby to try eight styles, six skin tones and eight jersey colors. You can turn around in the preview. Turn on **Remember my player** in Settings to keep your pick on this device. If you skip it, the room assigns an available style. Looks lock when play starts.
 
 - Everyone shares one board and one secret angry word.
 - Whoever has Norm can pass him with any five-letter word in the dictionary that nobody has tried this round. The whole room sees each letter as it's typed.
 - An angry guess that misses sends a hot pass. The next player’s on-screen keyboard switches to ABC order for one turn. With three or more players left, Norm also reverses direction.
-- Norm’s hidden fuse starts at 35–60 seconds. Every handoff gives the next player at least eight seconds, even at full heat. If Norm blows up while you have him, you're out.
+- Every turn gives the holder 20 seconds. The clock resets on a pass, a new round or a handoff when the holder leaves. Heat builds across the round, independently of the clock. If Norm blows up while you have him, you're out.
 - If someone guesses the secret word, nobody goes out that round.
 - Tiles still lie, one per row after the first. Once Norm is mad enough, he lets the meaning slip.
 - He also fakes blowing up, sometimes turns around and goes the other way, and now and then drops your keyboard into ABC order.

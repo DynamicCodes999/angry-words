@@ -5,13 +5,14 @@ import { useEffect, useMemo, useRef, useState } from 'react'
 import * as copy from '@/lib/copy'
 import { normSays, points, rageOf, totalOf, type Line } from '@/lib/copy'
 import { today, untilNextWord } from '@/lib/days'
-import { addGame, readTally, saveTally, streakOn, type Tally } from '@/lib/tally'
+import { SettingsButton, usePrivacy } from '@/components/Privacy'
+import { addGame, EMPTY_TALLY, readTally, saveTally, streakOn, type Tally } from '@/lib/tally'
 import { beatsAfter, dealTricks, type Beat, type Prank } from '@/lib/tricks'
 import type { Mark, Move, Row, View } from '@/lib/types'
 import { Board } from './Board'
 import { HowToPlay } from './HowToPlay'
 import { editDraft, Keyboard, useGameKeys } from './Keyboard'
-import { GameTitle, Mark as Icon } from './Menu'
+import { GameTitle } from './Menu'
 import { wordBonus } from '@/lib/events'
 import { Norm } from './Norm'
 import { levelsUpTo, slam } from './rage'
@@ -24,14 +25,17 @@ const SPOTLIGHT = 1800
 /** What is on screen while a guess plays out. It is not always the truth. */
 type Scene = { rows: Row[]; rage: number; effect?: Beat['effect'] }
 
-export function Game({ start }: { start: View }) {
+export function Game({ start, initialMenu }: { start: View; initialMenu?: boolean }) {
   const router = useRouter()
   const [view, setView] = useState(start)
   const [scene, setScene] = useState<Scene | null>(null)
-  const [playing, setPlaying] = useState(start.rows.length > 0)
+  const [playing, setPlaying] = useState(!initialMenu && start.rows.length > 0)
   const [draft, setDraft] = useState('')
   const [busy, setBusy] = useState(false)
   const [tally, setTally] = useState<Tally | null>(null)
+  const session = useRef(EMPTY_TALLY)
+  const { choices, ready, storageAvailable } = usePrivacy()
+  const rememberStats = ready && storageAvailable && choices.stats
 
   // Norm
   const [line, setLine] = useState<Line>(() => normSays(start))
@@ -54,6 +58,7 @@ export function Game({ start }: { start: View }) {
   const screen = useRef<HTMLElement>(null)
 
   const guesses = view.rows.length
+  const lastGuess = view.rows.at(-1)
   const over = !scene && view.status !== 'playing'
   const pranked = pulled?.guess === guesses
   const prank = !scene && pranked ? pulled.prank : undefined
@@ -63,8 +68,32 @@ export function Game({ start }: { start: View }) {
     rage: view.status === 'playing' ? Math.min(5, rageOf(view) + complaints) : rageOf(view),
   }
 
-  // Saved stats live in this browser, so they can only be read once the page is running.
-  useEffect(() => setTally(readTally()), [])
+  // A result can arrive after a long animation, or be on screen when the player opts in.
+  // Count it once in the selected store, never copying a revoked history back from memory.
+  const result = view.status === 'playing' ? null : view
+  useEffect(() => {
+    if (!ready) return
+    if (rememberStats) session.current = EMPTY_TALLY
+    const before = rememberStats ? readTally() : session.current
+    if (!result || (result.daily ? before.lastDay >= result.day : before.lastPractice === result.id)) {
+      setTally(before)
+      return
+    }
+
+    // Older builds automatically saved completed practice scores without a round ID.
+    // Migrate a pre-existing total when this browser reopens that results screen.
+    const legacy = rememberStats && result === start && !result.daily && before.total > 0 && before.lastPractice === undefined
+    const after = addGame(before, result, legacy ? 0 : totalOf(result))
+    if (rememberStats) saveTally(after)
+    else session.current = after
+    setTally(after)
+
+    if (!result.daily) return
+    const lost = streakOn(before, result.day)
+    if (result.status === 'won' && after.streak > 1) setLine(copy.wonStreak(after.streak))
+    else if (result.status === 'lost' && lost > 1) setLine(copy.lostStreak(lost, result.answer!))
+    else setLine(normSays(result))
+  }, [ready, rememberStats, result, start])
 
   useGameKeys(press)
 
@@ -209,25 +238,13 @@ export function Game({ start }: { start: View }) {
     setView(next)
     setLine(normSays(next))
     setStamp('')
-    if (next.status !== 'playing') return finish(next)
+    if (next.status !== 'playing') return
 
     // Point at the tiles that just got caught lying.
     if (!next.rows.at(-2)?.lies.length) return
     setSpotlight('lie')
     await wait(SPOTLIGHT)
     setSpotlight('')
-  }
-
-  function finish(next: View) {
-    const before = readTally()
-    const after = addGame(before, next, totalOf(next))
-    saveTally(after)
-    setTally(after)
-    setDraft('')
-    if (after.played === before.played) return
-    const lost = streakOn(before, next.day)
-    if (next.status === 'won' && after.streak > 1) setLine(copy.wonStreak(after.streak))
-    if (next.status === 'lost' && lost > 1) setLine(copy.lostStreak(lost, next.answer!))
   }
 
   // Pranks. There is at most one per guess, and Norm always says what he did.
@@ -303,7 +320,7 @@ export function Game({ start }: { start: View }) {
 
   if (!playing) {
     const resume = over ? 'View results' : !view.daily ? 'Resume practice' : guesses || draft || trolled || view.clue ? 'Resume daily' : null
-    return <Welcome day={view.day} resume={resume} tally={tally} onPlay={() => setPlaying(true)} />
+    return <Welcome day={view.day} resume={resume} tally={tally} onPlay={() => { setPlaying(true); window.scrollTo(0, 0) }} />
   }
 
   return (
@@ -311,12 +328,10 @@ export function Game({ start }: { start: View }) {
       <main className="game" ref={screen} data-rage={levelsUpTo(rage)} data-prank={prank} data-bluff={scene?.effect} data-spotlight={spotlight || undefined}>
         <header>
           <div className="game-tools">
-            <button className="link" type="button" aria-label="Main menu" disabled={busy || !!scene} onClick={() => { setPlaying(false); window.scrollTo(0, 0) }}>
-              <Icon name="back" />
-            </button>
+            <SettingsButton />
             <HowToPlay />
           </div>
-          <GameTitle />
+          <GameTitle disabled={busy || !!scene} onMenu={() => setPlaying(false)} />
           <span className="score">{points(scene?.effect === 'tax' ? 0 : totalOf(view))} <span>points</span></span>
         </header>
 
@@ -347,7 +362,8 @@ export function Game({ start }: { start: View }) {
           </div>
         </section>
 
-        <div className="table">
+        <div className="table" data-daily={view.daily || undefined}>
+          <span role="status" className="sr-only">{lastGuess?.rarity && `${lastGuess.word}, ${lastGuess.rarity}`}</span>
           <Board rows={rows} draft={draft} bonus={wordBonus(view.day)} active={!scene && !over} invalid={invalid} echo={prank === 'echo'} />
           {prank === 'timer' && seconds > 0 && (
             <p className="timer" key={seconds} aria-hidden="true">

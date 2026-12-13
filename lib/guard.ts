@@ -48,13 +48,13 @@ export const isRoomCode = (code: unknown): code is string => typeof code === 'st
 export function parsePartyMove(text: string): PartyMove | null {
   if (text.length > 300) return null
   try {
-    const { type, code, token, name, word, line, letters, outfit: raw } = JSON.parse(text)
+    const { type, code, token, name, word, line, letters, auto, outfit: raw } = JSON.parse(text)
     const outfit = readOutfit(raw)
     if (raw !== undefined && !outfit) return null
     const customization = outfit ? { outfit } : {}
     if (type === 'create' && typeof name === 'string' && name.length <= 40) return { type, name, ...customization }
     if (!isRoomCode(code)) return null
-    if (type === 'join' && typeof name === 'string' && name.length <= 40) return { type, code, name, ...customization }
+    if (type === 'join' && typeof name === 'string' && name.length <= 40) return { type, code, name, ...customization, ...(auto === true && { auto }) }
     if (typeof token !== 'string' || !/^[0-9a-f]{32}$/.test(token)) return null
     if (type === 'outfit' && outfit) return { type, code, token, outfit }
     if (type === 'start' || type === 'again' || type === 'leave') return { type, code, token }

@@ -59,6 +59,14 @@ export function Board({ rows, draft, size = 6, bonus = 0, active = true, invalid
                 {row.hiddenLies > 0 && <span>{row.hiddenLies === 1 ? '1 lie' : `${row.hiddenLies} lies`}</span>}
               </div>
             )}
+            {!room && row?.rarity && <span className="rarity" data-rarity={row.rarity}>
+              <svg aria-hidden="true" viewBox="0 0 32 24" fill="currentColor" stroke="var(--ink)" strokeWidth="1.7" strokeLinejoin="round">
+                <path d="M3 8L9 2H23L29 8L16 22Z" />
+                <path fill="none" strokeWidth="1.2" d="M3 8H29M9 2L12 8L16 22L21 8L23 2M12 8L16 2L21 8" />
+                <path fill="white" stroke="none" d="M5 7L9 3L10.5 7Z" />
+              </svg>
+              <b>{row.rarity}</b>
+            </span>}
             {row?.by && <div className="by" title={row.by}>{row.by}</div>}
           </div>
         )

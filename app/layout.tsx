@@ -1,8 +1,12 @@
 import { adSettings } from '@/lib/ads'
+import { adRegion } from '@/lib/adRegion'
+import { PrivacyProvider } from '@/components/Privacy'
+import { headers } from 'next/headers'
 import type { Metadata } from 'next'
 import { Shantell_Sans } from 'next/font/google'
 import './globals.css'
 import './menu.css'
+import './choices.css'
 
 const handwritten = Shantell_Sans({ subsets: ['latin'], variable: '--handwritten' })
 
@@ -18,10 +22,15 @@ export const metadata: Metadata = {
   description: 'A five-letter word game where every answer is an angry word and the game lies to you.',
 }
 
-export default function Layout({ children }: { children: React.ReactNode }) {
+export default async function Layout({ children }: { children: React.ReactNode }) {
+  const eligibility = adRegion(await headers(), process.env.VERCEL === '1')
   return (
     <html lang="en" className={handwritten.variable}>
-      <body>{children}</body>
+      <body>
+        <PrivacyProvider availability={eligibility === 'signal' || ads.enabled ? eligibility : 'off'}>
+          {children}
+        </PrivacyProvider>
+      </body>
     </html>
   )
 }

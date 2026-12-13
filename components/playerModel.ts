@@ -1,37 +1,59 @@
 import * as THREE from 'three'
 import { SHIRTS, STYLES, TONES, type Outfit } from '@/lib/outfit'
 import { INK } from './normArt'
-import { group, oval, paint, part, patch, sculpt, shadow, stroke } from './sculpt'
+import { clenchedHand, group, oval, paint, part, patch, sculpt, shadow, stroke, type XYZ } from './sculpt'
+import { dressReward } from './gearModel'
 
 type Style = typeof STYLES[number]['id']
 
-function hairstyle(head: THREE.Group, style: Style, hair: THREE.Material, fabric: THREE.MeshLambertMaterial) {
+function hairstyle(head: THREE.Group, style: Style, hair: THREE.MeshLambertMaterial, fabric: THREE.MeshLambertMaterial) {
   const white = paint('#fff7e7')
   const trim = paint('#fff4d8', false)
   const gold = paint('#ffce44', false)
   const band = paint('#2c2636')
   const hairBase = oval(head, hair, [45, 40, 42], [0, 10, -7])
+  // Paint a glint along the curve of a lock. Local coordinates
+  // keep the highlight attached when the lock is tilted or stretched.
+  const light = paint(hair.color.clone().lerp(new THREE.Color('#ffc470'), 0.11), false)
+  function glint(lock: THREE.Mesh, back = false) {
+    const side = back ? -1 : 1
+    oval(lock, light, [0.32, 0.057, 0.078], [-0.21, 0.48, side * 0.835], [-side * 0.56, -side * 0.25, 0.09])
+    oval(lock, light, [0.082, 0.05, 0.064], [0.26, 0.5, side * 0.816])
+  }
   if (style === 'cap') {
     hairBase.scale.set(44, 33, 41)
     oval(head, fabric, [47, 27, 45], [0, 31, -4])
-    oval(head, fabric, [42, 4, 24], [9, 24, 31], [-0.08, -0.25, 0])
+    const bill = oval(head, fabric, [43, 4, 26], [9, 24, 31], [-0.08, -0.25, 0])
+    oval(bill, band, [0.965, 0.48, 0.97], [0, -0.57, 0])
     oval(head, white, [6, 4, 6], [0, 58, -4])
     oval(head, trim, [11, 10, 3], [-4, 39, 39], [-0.27, 0, 0])
     // Snap and two embroidered seams are visible over the player's shoulder.
     oval(head, hair, [16, 8, 2.5], [0, 22, -47])
     oval(head, trim, [14, 2.4, 2], [0, 18, -48])
-    for (const side of [-1, 1]) stroke(head, trim, 1.1, [0, 58, -5], [side*14, 53, -26], [side*23, 43, -38], [side*27, 27, -40])
+    for (const x of [-5, 0, 5]) oval(head, band, [1.2, 1.2, 0.85], [x, 18, -49.8])
+    for (const side of [-1, 1]) {
+      // Trace the cap's ellipsoid so both seams meet the button.
+      const seams: [number, number, number][] = []
+      for (let i = 0; i <= 8; i++) {
+        const a = 0.212 * i
+        seams.push([side * 28.2 * Math.sin(a), 31 + 27 * Math.cos(a), -4 - 36 * Math.sin(a)])
+      }
+      stroke(head, trim, 1.08, ...seams)
+      oval(head, trim, [2.1, 2.1, 1.9], [side * 26, 44, 26])
+    }
     patch(head, paint(fabric.color, false), [-4, 39, 42],
       [1, 6], [-5, -1], [-1, -1], [-2, -6], [5, 1], [1, 1]).rotation.x = -0.27
   } else if (style === 'puffs') {
     for (const side of [-1, 1]) {
       oval(head, fabric, [19, 12, 20], [side * 31, 33, 0], [0, 0, -side * 0.7])
-      oval(head, hair, [25, 24, 24], [side * 39, 41, -3])
+      const puff = oval(head, hair, [24, 23, 24], [side * 39, 41, -3])
+      glint(puff, true)
       for (let i = 0; i < 5; i++) {
         const a = i * Math.PI * 0.4
-        oval(head, hair, [13, 13, 13], [side * 39 + Math.sin(a) * 15, 41 + Math.cos(a) * 15, 4])
+        const curl = oval(head, hair, [13, 13, 13], [side * 39 + Math.sin(a) * 16, 41 + Math.cos(a) * 16, 4])
+        if (i === 0 || i === 4) glint(curl)
       }
-      oval(head, hair, [22, 12, 17], [side * 18, 29, 23], [0, 0, -side * 0.45])
+      glint(oval(head, hair, [22, 12, 17], [side * 18, 29, 23], [0, 0, -side * 0.45]))
     }
   } else if (style === 'quiff') {
     oval(head, hair, [43, 23, 26], [3, 39, 12], [0, 0, 0.18])
@@ -43,7 +65,8 @@ function hairstyle(head: THREE.Group, style: Style, hair: THREE.Material, fabric
     hairBase.scale.set(51, 52, 45)
     hairBase.position.set(0, 1, -15)
     for (const side of [-1, 1]) oval(head, hair, [11, 36, 23], [side * 41, -1, 8], [0, 0, 0.13 * side])
-    oval(head, hair, [40, 14, 20], [0, 30, 24])
+    glint(oval(head, hair, [40, 14, 20], [0, 30, 24]))
+    glint(hairBase, true)
     stroke(head, fabric, 4, [-46, 7, 4], [-36, 36, 13], [0, 51, 11], [36, 36, 13], [46, 7, 4])
     // A daisy clip on the band.
     for (let i = 0; i < 5; i++) {
@@ -57,7 +80,14 @@ function hairstyle(head: THREE.Group, style: Style, hair: THREE.Material, fabric
     part(head, sculpt([[44, 22, 41], [50, 25, 46], [49, 36, 46], [45, 39, 42]]), fabric)
     for (let i = -3; i <= 3; i++) {
       const a = i * 0.35
-      stroke(head, trim, 1.3, [47*Math.sin(a), 36, -47*Math.cos(a)-5], [33*Math.sin(a), 55, -33*Math.cos(a)-6], [0, 67, -6])
+      const rib = [0.18, 0.53, 0.88, 1.23, 1.57].map((t): XYZ => [
+        47 * Math.cos(t) * Math.sin(a), 33 + 33 * Math.sin(t), -46 * Math.cos(t) * Math.cos(a) - 6,
+      ])
+      stroke(head, trim, 1.2, ...rib)
+    }
+    for (const x of [-28, -18, -8]) {
+      const z = 46 * Math.sqrt(1 - x * x / 2500)
+      stroke(head, trim, 1.15, [x, 27, z], [x, 32, z], [x, 36, z - 1])
     }
     patch(head, trim, [11, 31, 45], [-7, -6], [7, -6], [7, 6], [-7, 6])
     patch(head, fabric, [11, 31, 48], [-3, 0], [0, 3], [3, 0], [0, -3])
@@ -68,14 +98,19 @@ function hairstyle(head: THREE.Group, style: Style, hair: THREE.Material, fabric
       oval(head, fabric, [10, 16, 17], [s * 52, 0, 2])
       oval(head, trim, [3, 9, 10], [s * 60, 1, 2])
     }
-    oval(head, hair, [36, 16, 19], [-7, 32, 23], [0, 0, 0.32])
+    glint(oval(head, hair, [36, 16, 19], [-7, 32, 23], [0, 0, 0.32]))
+    glint(hairBase, true)
   } else if (style === 'spikes') {
     const spike = sculpt([[0, 0, 0], [15, 8, 14], [11, 20, 10, 3], [0, 35, 0, 10]])
-    for (let i = -2; i <= 2; i++) part(head, spike, hair, [i * 15, 34 - i * i * 3, 6], [0, 0, -i * 0.36])
+    for (let i = -2; i <= 2; i++) {
+      const lock = part(head, spike, hair, [i * 15, 34 - i * i * 3, 6], [0, 0, -i * 0.36])
+      oval(lock, light, [1.8, 7.5, 2], [-2, 17, 10.7], [-0.35, 0, -0.24])
+    }
+    glint(hairBase, true)
   } else {
-    oval(head, hair, [22, 42, 24], [31, 15, -29], [0, 0, 0.68])
+    glint(oval(head, hair, [22, 42, 24], [31, 15, -29], [0, 0, 0.68]), true)
     oval(head, fabric, [19, 15, 18], [22, 42, -17])
-    oval(head, hair, [32, 13, 16], [12, 30, 25], [0, 0, -0.47])
+    glint(oval(head, hair, [32, 13, 16], [12, 30, 25], [0, 0, -0.47]))
     oval(head, hair, [20, 12, 14], [-23, 27, 20], [0, 0, 0.59])
   }
 }
@@ -140,6 +175,7 @@ function portrait(skin: string, style: Style) {
   const glasses = style === 'quiff'
   const bold = style === 'spikes' || style === 'cap'
   const grin = style === 'puffs' || style === 'pony'
+  const dark = new THREE.Color(skin).g < 0.14
   function dot(x: number, y: number, rx: number, ry: number, color: string) {
     ctx.beginPath()
     ctx.ellipse(x, y, rx, ry, 0, 0, 2 * Math.PI)
@@ -165,29 +201,35 @@ function portrait(skin: string, style: Style) {
     for (const s of [-1, 1]) {
       ctx.save()
       ctx.scale(s, 1)
-      ctx.lineWidth = 4
-      dot(26, 11, 9, 5, '#eb604a70')
+      ctx.lineWidth = 4.5
+      dot(26, 11, 9, 5, dark ? '#ff916c80' : '#ff624a69')
       if (style === 'cap' || style === 'pony' || glasses) {
-        for (const [x, y] of [[20, 10], [27, 9], [24, 14]]) dot(x, y, 1.35, 1.35, '#572a1ca0')
+        for (const [x, y] of [[20, 10], [27, 9], [24, 14]]) dot(x, y, 1.35, 1.35, dark ? '#361917' : '#572a1ca0')
+      } else {
+        dot(28, 10, 2.5, 1, '#fff2bf88')
       }
       if (state === 'out') {
-        ctx.stroke(new Path2D('M10 -10L22 2 M10 2L22 -10'))
+        ctx.stroke(new Path2D('M9 -10L22 3 M9 3L22 -10'))
+        ctx.lineWidth = 3.1
+        ctx.stroke(new Path2D('M9 -17Q15 -13 22 -17'))
       } else if (blink && state === 'calm') {
-        ctx.stroke(new Path2D('M9 -2Q15 2 21 -2'))
+        ctx.stroke(new Path2D('M8 -2Q15 4 22 -2'))
       } else if (state === 'won') {
-        ctx.stroke(new Path2D('M8 -3Q15 -15 23 -3'))
+        ctx.stroke(new Path2D('M7 -1Q15 -18 23 -1'))
       } else {
-        if (state === 'panic') {
-          dot(15, -3, 11, 13, 'white')
-          ctx.lineWidth = 2.5
-          ctx.stroke()
-        }
-        dot(15, -3, 5.5, state === 'panic' ? 7 : bold ? 6 : 8, '#1f1616')
-        dot(13, -6, 2.25, 2.25, 'white')
-        ctx.lineWidth = bold ? 4.5 : 3
-        const brow = bold ? 'M8 -13Q18 -20 23 -18' : 'M9 -16Q15 -20 22 -16'
-        ctx.stroke(new Path2D(state === 'panic' ? 'M8 -20L21 -16' : brow))
-        if (grin && state === 'calm') ctx.stroke(new Path2D('M19 -6l4 -3'))
+        const panic = state === 'panic'
+        const x = panic ? 14 : 15
+        dot(15.5, -3, panic ? 11 : 8.2, panic ? 12 : bold ? 8.2 : 9.4, '#fffdf2')
+        ctx.lineWidth = panic ? 2.7 : 2
+        ctx.stroke()
+        dot(x, -3, panic ? 4.4 : 5.9, panic ? 5.4 : bold ? 6.6 : 7.8, '#22151a')
+        dot(x - s * 1.9, -6, 2.2, 2.2, 'white')
+        if (grin && !panic) ctx.stroke(new Path2D('M21 -7l4 -4 M22 -4l4 -2'))
+      }
+      if (state === 'panic' || state === 'calm') {
+        ctx.lineWidth = bold ? 4.5 : 3.3
+        const brow = bold ? 'M7 -13Q16 -20 24 -18' : 'M9 -16Q16 -21 23 -16'
+        ctx.stroke(new Path2D(state === 'panic' ? 'M6 -21Q16 -21 24 -14' : brow))
       }
       if (glasses) {
         ctx.beginPath()
@@ -196,9 +238,16 @@ function portrait(skin: string, style: Style) {
         ctx.lineTo(2, -3)
         ctx.lineWidth = 3
         ctx.stroke()
+        ctx.strokeStyle = '#fff7e39c'
+        ctx.lineWidth = 2.2
+        ctx.stroke(new Path2D('M19 -13Q24 -12 26 -7'))
       }
       ctx.restore()
     }
+    ctx.strokeStyle = dark ? '#ffb07b88' : '#8b3d2380'
+    ctx.lineWidth = 2.2
+    ctx.stroke(new Path2D('M-2 7Q0 9 2 7'))
+    ctx.strokeStyle = INK
     ctx.lineWidth = 4
     if (state === 'panic') {
       if (bold || glasses) {
@@ -206,7 +255,15 @@ function portrait(skin: string, style: Style) {
         ctx.fillStyle = '#fff9e9'
         ctx.fill(teeth)
         ctx.stroke(teeth)
-      } else dot(0, 18, 7, 9, INK)
+      } else {
+        dot(0, 20, 8, 9, INK)
+        dot(0, 25, 5, 2.8, '#ff7360')
+      }
+      const sweat = new Path2D('M31 -13 Q42 1 32 2 Q24 1 31 -13Z')
+      ctx.fillStyle = '#a9f2ff'
+      ctx.fill(sweat)
+      ctx.lineWidth = 1.8
+      ctx.stroke(sweat)
     } else if (state === 'out') {
       ctx.stroke(new Path2D('M-8 20Q0 14 8 20'))
     } else if (state === 'won' || grin) {
@@ -240,39 +297,59 @@ export function buildPlayer(scene: THREE.Scene, index: number, outfit: Outfit) {
   const denim = paint('#30334b')
   shadow(root, 51, 31)
   const trim = paint('#fff4db', false)
+  const ribbing = paint(fabric.color.clone().multiplyScalar(0.6), false)
+  // The same shoe fits either foot. Run the sculpt's bend axis heel to
+  // toe, so the high collar can sit behind the lower, wider toe box.
+  const sole = sculpt([[0, -8, 0], [16, -7.9, 12], [18, -6, 13.5], [18, -4, 13.5]], 0.78)
+  const trainer = sculpt([[17.8, -5, 13.4], [18.2, -2, 13.4], [17, 2, 13],
+    [14, 5, 12, -2], [10, 9, 10, -6], [0, 10, 0, -6]], 0.79)
+  const sleeve = sculpt([[9, -16, 10], [10.5, -13, 11], [10.2, 0, 11], [8, 5, 9], [0, 8, 0]])
+  const cuff = sculpt([[8, -18, 9], [10.7, -17, 11], [10.7, -13, 11.3], [10, -12, 10]])
   const limbs = [-1, 1].map((side) => {
     const leg = group(person, [side * 13, 27, 0])
-    oval(leg, denim, [12, 15, 13], [0, -9, 0])
+    oval(leg, denim, [11, 13, 11], [0, -6, 0])
     const shoe = group(leg, [side, -19, 5])
-    shoe.rotation.y = side * 0.15
-    oval(shoe, shoes, [13, 8, 17], [0, 0, 0])
-    oval(shoe, denim, [13.5, 3.1, 17.5], [0, -5, 0])
-    oval(shoe, fabric, [9, 4, 9], [0, 4, 4])
-    for (const z of [6, 10]) oval(shoe, trim, [6.4, 1.3, 1.4], [0, 7, z])
+    shoe.rotation.y = side * 0.18
+    part(shoe, sole, denim).rotation.y = -Math.PI / 2
+    part(shoe, trainer, shoes).rotation.y = -Math.PI / 2
+    oval(shoe, fabric, [7, 5.5, 2.5], [0, 2, -15.3], [0.18, 0, 0])
+    oval(shoe, trim, [4, 1.2, 1], [0, 2, -17.4])
+    oval(shoe, fabric, [10.8, 3.7, 10.5], [0, 5.1, 7], [0.43, 0, 0])
+    for (const z of [8, 12]) oval(shoe, trim, [6.5, 1.2, 1.25], [0, 13.4 - z * 0.58, z])
     const arm = group(person, [side * 24, 54, 0])
-    oval(arm, fabric, [10, 15, 11], [0, -7, 0])
-    oval(arm, trim, [10, 4, 11], [0, -15, 1])
-    oval(arm, skin, [10, 11, 11], [0, -24, 5])
-    oval(arm, skin, [5, 7, 6], [-side * 7, -22, 12])
+    part(arm, sleeve, fabric)
+    if (outfit.reward !== 1) part(arm, cuff, trim)
+    oval(arm, skin, [7.8, 9, 8], [0, -18, 2])
+    const hand = clenchedHand(arm, skin)
+    hand.position.set(0, -27, 5)
+    hand.scale.set(side * 0.64, -0.68, 0.7)
+    hand.rotation.set(-0.17, side * 0.18, side * 0.08)
     return { arm, side, leg }
   })
   part(person, sculpt([[0, 20, 0], [26, 24, 20], [26, 46, 21], [22, 59, 18], [0, 65, 0]]), fabric)
-  if (outfit.style % 2) {
-    // Two bands hug the jersey rather than intersecting it at the waist.
-    for (const y of [33, 40]) {
-      part(person, new THREE.CylinderGeometry(29.1, 29, 3, 32, 1, true), trim, [0, y, 0]).scale.z = 0.787
+  const moveGear = outfit.reward ? dressReward(person, limbs, outfit.reward) : undefined
+  if (!outfit.reward) {
+    // Fold the hood down the back, above the lightning badge.
+    oval(person, fabric, [24, 10, 13], [0, 54, -15])
+    stroke(person, ribbing, 2.1, [-19, 58, -21], [0, 52, -28], [19, 58, -21])
+    part(person, sculpt([[24, 22, 19], [27, 23, 21], [27, 26, 21], [26, 27, 20]]), ribbing)
+    if (outfit.style % 2) {
+      const stripe = new THREE.CylinderGeometry(29.1, 29, 3, 32, 1, true)
+      for (const y of [33, 40]) part(person, stripe, trim, [0, y, 0]).scale.z = 0.787
+      stroke(person, trim, 2.2, [-15, 59, 14], [0, 51, 21], [15, 59, 14])
+    } else {
+      patch(person, ribbing, [0, 32, 19], [-14, -3], [-9, 4], [9, 4], [14, -3])
+      for (const s of [-1, 1]) {
+        stroke(person, trim, 1.55, [s * 12, 57, 17], [s * 5, 53, 21], [s * 7, 46, 23], [s * 8, 41, 22])
+        oval(person, trim, [2, 2.6, 2], [s * 8, 41, 22])
+      }
     }
-  } else {
-    for (const s of [-1, 1]) {
-      stroke(person, trim, 1.6, [s * 13, 57, 17], [s * 5, 53, 21], [s * 7, 46, 23], [s * 9, 39, 22])
-      oval(person, trim, [2, 2.7, 2.5], [s * 9, 39, 22])
-    }
+    const emblem = group(person, [0, 37, -22])
+    emblem.scale.setScalar(0.77)
+    emblem.rotation.y = Math.PI
+    patch(emblem, paint(INK, false), [0, 0, 0], [-1, 15], [-12, -2], [-3, -2], [-7, -15], [12, 3], [3, 3], [8, 15])
+    patch(emblem, trim, [0, 0, 4], [0, 12], [-8, 0], [0, 0], [-3, -10], [8, 1], [0, 1], [5, 12])
   }
-
-  const emblem = group(person, [0, 40, -22])
-  emblem.rotation.y = Math.PI
-  patch(emblem, paint(INK, false), [0, 0, 0], [-1, 15], [-12, -2], [-3, -2], [-7, -15], [12, 3], [3, 3], [8, 15])
-  patch(emblem, trim, [0, 0, 4], [0, 12], [-8, 0], [0, 0], [-3, -10], [8, 1], [0, 1], [5, 12])
 
   const head = group(person, [0, 99, 0])
   const face = portrait(colors.skin, colors.style)
@@ -319,6 +396,7 @@ export function buildPlayer(scene: THREE.Scene, index: number, outfit: Outfit) {
     const toss = pulse(threw, 0.48)
     const hop = pulse(caught + 0.24, 0.41)
     const tumble = out ? pulse(knocked, 0.52) : 0
+    moveGear?.(t ? t + index * 0.42 : 0, Math.max(hop, tumble, toss * 0.4))
     const sit = out ? (t ? THREE.MathUtils.smootherstep(t - knocked, 0.22, 0.54) : 1) : 0
     ring.scale.setScalar(1 + Math.sin(t * 6) * 0.07)
     const beat = Math.sin(t * (2.6 + 0.15 * (index % 4)) + index * 2.4)

@@ -1,5 +1,6 @@
 import type { Metadata } from 'next'
 import { Party } from '@/components/Party'
+import { PrivacyLinks } from '@/components/Privacy'
 import { isRoomCode } from '@/lib/guard'
 import { partyOn } from '@/lib/party'
 import './table.css'
@@ -22,9 +23,10 @@ export default async function Page({ searchParams }: Props) {
         <main className="game welcome">
           <h1>Hot Head</h1>
           <p>Playing with friends isn&apos;t on yet. Check back soon.</p>
-          <a href="/">Back to the daily word</a>
+          <a className="daily-return" href="/?menu=1" referrerPolicy="no-referrer">Back to the daily word</a>
         </main>
       )}
+      <PrivacyLinks />
     </div>
   )
 }

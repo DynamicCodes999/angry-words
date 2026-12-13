@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from 'react'
+import { RememberChoice } from '@/components/Privacy'
 import { points, totalOf } from '@/lib/copy'
 import { today, untilNextWord, wordNumber } from '@/lib/days'
 import { eventOn } from '@/lib/events'
@@ -6,6 +7,7 @@ import { streakOn, type Tally } from '@/lib/tally'
 import type { View } from '@/lib/types'
 import { Leaderboard } from './Leaderboard'
 import { AnswerTiles, Mark } from './Menu'
+import { DailyReward } from './Rewards'
 
 const SQUARES = { hit: '🟩', near: '🟨', miss: '⬜', lie: '🟥' }
 
@@ -99,6 +101,8 @@ export function Results({ view, tally, rageQuits, onAgain, onNoApology, busy }: 
           </div>
         </dl>
       )}
+      {view.daily && tally && <DailyReward best={tally.best} streak={streakOn(tally, view.day)} />}
+      <RememberChoice kind="stats" />
       {!!view.definitions?.length && (
         <details className="word-review">
           <summary>What your guesses mean</summary>
@@ -126,6 +130,7 @@ export function Results({ view, tally, rageQuits, onAgain, onNoApology, busy }: 
           </div>
         )}
       </dl>
+      <a className="results-friends" href="/friends"><Mark name="people" /> Friends <Mark name="arrow" /></a>
     </section>
   )
 }

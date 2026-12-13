@@ -266,12 +266,12 @@ export function partyLine(view: PartyView, me: string): Line {
   if (view.status === 'lobby') {
     if (view.host === me) {
       return {
-        says: view.players.length === 1 ? 'just you and me? call for backup.' : 'everyone here? good. i’m ready.',
+        says: view.players.length === 1 ? 'Just us? Call for backup!' : 'Everyone here? Let’s go!',
         means: view.players.length === 1 ? 'Send the room link or code to a friend.' : 'Any five-letter word passes me. Angry words mess with the next player’s keys.',
         look: 'smug',
       }
     }
-    return { says: 'take a seat. mind the fuse.', means: 'Pass with any five-letter word. An angry one scrambles the next player’s keys.', look: 'smug' }
+    return { says: 'Take a seat. Mind the fuse!', means: 'Pass with any five-letter word. An angry one scrambles the next player’s keys.', look: 'smug' }
   }
 
   if (view.status === 'over') {

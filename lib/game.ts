@@ -3,6 +3,7 @@ import { randomInt, randomUUID } from 'node:crypto'
 import { today } from './days.ts'
 import { DICTIONARY } from './dictionary.ts'
 import { eventOn, WORD_VALUE } from './events.ts'
+import { rarityOf } from './rarity.ts'
 import { roll } from './secret.ts'
 import type { Lie, Mark, Move, Row, ScoreLine, View } from './types.ts'
 import { ANGRY_WORDS, ANSWERS, CLUES, dailyAnswer } from './words.ts'
@@ -44,7 +45,7 @@ export function applyMove(game: Game, move: Move): Game {
   if (move.type === 'hint') return { ...game, hinted: true }
   if (!DICTIONARY.has(move.word)) throw new Nope("that's not a word. try another.")
   if (game.daily && !ANGRY_WORDS.has(move.word)) {
-    throw new Nope("too tame. try an angry word like WRATH or BRAWL.")
+    throw new Nope("Give me a word about anger or conflict.")
   }
   if (game.guesses.includes(move.word)) throw new Nope('you already tried that one.')
   return { ...game, guesses: [...game.guesses, move.word] }
@@ -86,7 +87,9 @@ export function mark(guess: string, answer: string): Mark[] {
 
 function rowOf(game: Game, row: number): Row {
   const perRow = eventOn(game.day)?.lies ?? LIES_PER_ROW
-  return markRow(game, row, perRow[row], statusOf(game) === 'playing' && row === game.guesses.length - 1)
+  const marked = markRow(game, row, perRow[row], statusOf(game) === 'playing' && row === game.guesses.length - 1)
+  if (game.daily) marked.rarity = rarityOf(marked.word)
+  return marked
 }
 
 /** Guesses to mark, and the seed for picking which tiles lie. */

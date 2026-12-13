@@ -1,7 +1,7 @@
 import * as THREE from 'three'
 import type { Look } from '@/lib/types'
 import { expression, HAIR, hairPath, INK, mustachePath, SKIN } from './normArt'
-import { group, oval, paint, part, patch, relief, sculpt, shadow, stroke } from './sculpt'
+import { clenchedHand, group, oval, paint, part, patch, relief, sculpt, shadow, stroke } from './sculpt'
 
 const shirt = '#fffdf6'
 const slacks = '#394353'
@@ -27,10 +27,12 @@ function outfit(body: THREE.Group) {
   const skin = paint(SKIN)
   const green = paint(tie)
   const seam = paint('#98877a', false)
-  const crease = paint('#ad6144', false)
   const stripe = paint('#9ddb75', false)
   const brass = paint('#ffc441')
   const arms = []
+  const legs = []
+  const stitch = paint('#be855f', false)
+  const fold = paint('#ded2c2', false)
   oval(body, pants, [43, 20, 32], [0, 47, 0])
   part(body, sculpt([[37, 50, 29], [43, 52, 32], [43, 61, 32], [38, 63, 29]]), leather)
   patch(body, brass, [0, 55, 32], [-8, -5], [-8, 5], [8, 5], [8, -5])
@@ -47,11 +49,17 @@ function outfit(body: THREE.Group) {
     const leg = group(body, [side * 21, 39, 0])
     leg.rotation.z = side * 0.13
     part(leg, sculpt([[0, -25, 0], [19, -24, 20], [18, -6, 18], [20, 8, 19], [0, 16, 0]], 0.8), pants)
-    const foot = group(body, [side * 25, 0, 5])
+    // The shoes pivot with the leg. Counter the resting splay at the ankle
+    // so the entire sole meets the roof when he lands.
+    const foot = group(leg, [0, -39, 5])
+    foot.rotation.order = 'ZXY'
+    foot.rotation.z = -side * 0.13
     foot.rotation.y = side * 0.25
-    oval(foot, sole, [21, 5, 30], [0, 5, 3])
-    oval(foot, shoe, [20, 11, 29], [0, 11, 3])
-    stroke(foot, paint('#ac7452', false), 1.15, [-9, 18, 19], [-4, 18, 23], [2, 18, 24])
+    part(foot, sculpt([[0, 0, 0], [19, 0.6, 29], [21, 3, 30], [20, 6, 29], [0, 7, 0]], 0.8), sole, [0, 0, 3])
+    part(foot, sculpt([[0, 4, 0], [19, 5, 29], [20, 11, 29], [15, 18, 22], [0, 21, 0]], 0.82), shoe, [0, 0, 3])
+    stroke(foot, stitch, 1.1, [-10, 15, 24], [-5, 15, 27], [2, 15, 28])
+    stroke(foot, stitch, 0.9, [-6, 20, 13], [0, 20.5, 15], [6, 20, 13])
+    legs.push({ leg, foot, side })
 
     const collar = patch(body, white, [0, 105, 39], [0, 1], [side * 21, 12], [side * 29, 5], [side * 15, -10])
     collar.rotation.y = side * 0.21
@@ -62,16 +70,16 @@ function outfit(body: THREE.Group) {
     const cuff = group(shoulder, [16, -16, 0])
     cuff.rotation.z = 0.56
     part(cuff, sculpt([[14, -5, 15], [17, -4, 18], [17, 3, 18], [15, 5, 16]]), white)
-    stroke(cuff, seam, 0.75, [-14, 3, 10], [0, 3, 18], [14, 3, 10])
+    stroke(cuff, seam, 0.85, [-14, 3, 10], [0, 3, 18], [14, 3, 10])
+    stroke(cuff, fold, 1.1, [10, 3, -15], [16, 3, -6], [17, 3, 0], [16, 3, 6])
+    oval(cuff, seam, [1.4, 2.6, 2.6], [16.6, -0.6, 3])
+    oval(cuff, white, [1, 1.8, 1.8], [17.3, -0.6, 3])
     const elbow = group(shoulder, [22, -24, 0])
     oval(elbow, skin, [12, 12, 13], [0, 0, 0])
-    oval(elbow, skin, [12, 12, 19], [0, 0, 11])
-    const fist = group(elbow, [0, 0, 32])
-    part(fist, sculpt([[0, -16, 0], [14, -12, 11], [17, 0, 14], [16, 11, 12], [10, 15, 8], [0, 16, 0]], 0.66), skin)
-    for (const x of [-5, 5]) {
-      stroke(fist, crease, 0.95, [x, 13, 10], [x - 0.8, 8, 13.2], [x, 4, 13.7])
-    }
-    oval(fist, skin, [7, 12, 7], [-10, -5, 11], [0, 0, 0.89])
+    part(elbow, sculpt([[11, 0, 11], [12, 7, 12], [10, 22, 10], [11, 31, 10], [0, 34, 0]]), skin,
+      [0, 0, 0], [Math.PI / 2, 0, 0])
+    const fist = group(elbow, [0, 0, 31])
+    clenchedHand(fist, skin)
     arms.push({ shoulder, elbow, fist, side })
   }
   // Breast pocket, with a red pen tucked behind the top seam.
@@ -79,11 +87,12 @@ function outfit(body: THREE.Group) {
   stroke(body, brass, 1.75, [32, 94, 29], [32, 94.5, 29])
   stroke(body, seam, 0.9, [18, 90, 37], [27, 89, 34], [36, 90, 28])
   stroke(body, seam, 0.7, [18, 90, 37], [19, 78, 37.5], [28, 74, 35], [36, 79, 30], [36, 90, 28])
-  patch(body, green, [0, 84, 42], [-5, 15], [-10, -10], [0, -18], [10, -10], [5, 15])
-  patch(body, stripe, [0, 84, 44], [-7, -4], [5.7, 4], [5, 6], [-6.6, -1.6])
-  patch(body, stripe, [0, 84, 44], [-8, -10], [7, -0.6], [6.4, 0.2], [-7.9, -9])
+  const necktie = group(body, [0, 100, 42])
+  patch(necktie, green, [0, -16, 0], [-5, 15], [-10, -10], [0, -18], [10, -10], [5, 15])
+  patch(necktie, stripe, [0, -16, 2], [-7, -4], [5.7, 4], [5, 6], [-6.6, -1.6])
+  patch(necktie, stripe, [0, -16, 2], [-8, -10], [7, -0.6], [6.4, 0.2], [-7.9, -9])
   patch(body, green, [0, 101, 45], [-9, 6], [-6, -5], [6, -5], [9, 6])
-  return arms
+  return { arms, legs, necktie }
 }
 
 function fireAndSteam(head: THREE.Group) {
@@ -126,7 +135,7 @@ export function buildNorm(parent: THREE.Scene) {
   const root = group(parent)
   const shade = shadow(root, 75, 43)
   const body = group(root)
-  const arms = outfit(body)
+  const { arms, legs, necktie } = outfit(body)
   const head = group(body, [0, 175, 0])
   const face = new THREE.Texture()
   face.colorSpace = THREE.SRGBColorSpace
@@ -246,20 +255,29 @@ export function buildNorm(parent: THREE.Scene) {
     raise = look === 'happy' ? 1.65 : mood >= 4 ? 0.95 : mood >= 2 && features.mad ? 0.45 : 0
   }
 
-  function animate(t: number, dt: number, tilt: number) {
+  function animate(t: number, dt: number, tilt: number, tuck: number, swing: number) {
     const jitter = Math.max(0, mood - 4) * 0.4
     head.position.set(Math.sin(t * 33) * jitter, 175 + jaw * 0.28 + Math.sin(t * 39) * jitter, 0)
-    head.rotation.x = -tilt + Math.sin(t * 2.2) * 0.025
+    head.rotation.x = -tilt - swing * 0.32 + Math.sin(t * 2.2) * 0.025
     head.rotation.z = Math.sin(t * 1.4) * 0.038 + (look === 'smug' ? -0.08 : 0)
     face.offset.x = t % 4.7 > 4.56 ? 0.5 : 0
     if (look === 'laughing') body.position.y += Math.abs(Math.sin(t * 12)) * 6
+    necktie.rotation.x = -0.06 - 0.43 * tuck + 0.27 * swing
+    necktie.rotation.z = 0.1 * tuck + 0.12 * swing
+    for (const { side, leg, foot } of legs) {
+      leg.rotation.z = side * (0.13 + 0.27 * tuck)
+      leg.rotation.x = (side === 1 ? 0.89 : -0.66) * tuck
+      foot.rotation.x = -0.22 * tuck + 0.14 * swing
+    }
     for (const { side, shoulder, elbow, fist } of arms) {
       const shake = mood >= 4 ? Math.sin(t * 22 + side) * 0.05 : Math.sin(t * 2 + side) * 0.035
-      shoulder.rotation.z = THREE.MathUtils.damp(shoulder.rotation.z, side * (raise + shake), 10, dt)
-      elbow.rotation.x = -0.18
-      elbow.rotation.y = raise ? 0.98 : -0.17
-      fist.rotation.y = -elbow.rotation.y
-      fist.rotation.z = -raise * 0.6
+      const reach = Math.min(1.62, raise + (side === 1 ? 0.52 : 0.83) * tuck)
+      shoulder.rotation.z = THREE.MathUtils.damp(shoulder.rotation.z, side * (reach + shake), 14, dt)
+      shoulder.rotation.x = -0.35 * swing
+      elbow.rotation.x = -0.16 - 0.21 * tuck
+      elbow.rotation.y = THREE.MathUtils.damp(elbow.rotation.y, Math.min(0.86, 1.02 * reach - 0.16), 14, dt)
+      fist.rotation.y = -elbow.rotation.y * 0.82
+      fist.rotation.z = -reach * 0.59 - 0.11
     }
     if (fire.visible) flames.forEach(({ flame, height }, i) => {
       flame.scale.y = height * (1 + Math.sin(t * 11 + i * 1.7) * 0.09)

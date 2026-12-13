@@ -1,0 +1,124 @@
+.club-page {
+  min-height: 100dvh;
+  padding: 18px max(15px, env(safe-area-inset-left)) 25px;
+  background: radial-gradient(#eacb9166 1.4px, transparent 1.6px) 0 0/17px 17px, #fffaed;
+}
+.club {
+  width: min(100%, 645px);
+  margin: 0 auto 24px;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 19px;
+}
+.club nav, .club-row, .club-button, .sign-out { display: flex; gap: 12px; align-items: center; justify-content: space-between }
+.club nav { gap: clamp(6px, 3vw, 22px); font-weight: 750 }
+.club nav a { padding: 10px 0; text-decoration-thickness: 2px; text-underline-offset: 4px }
+.club nav a:first-child { margin-right: auto; text-decoration: none }
+.club nav a[aria-current], .club nav a:hover { color: #ba2019; text-decoration-color: #ebac17 }
+.club-heading { display: flex; gap: 16px; align-items: center }
+.club-heading h1 {
+  font-size: clamp(32px, 7.4vw, 52px);
+  text-wrap: balance;
+  letter-spacing: -.045em;
+  color: #ef4031;
+  -webkit-text-stroke: .095em var(--ink);
+  paint-order: stroke fill;
+  text-shadow: 0 3px var(--ink);
+  padding-bottom: 9px;
+}
+.club-heading p { font-size: clamp(15px, 2.9vw, 18px); font-weight: 600; line-height: 1.3 }
+.club-norm { flex: none; width: 24%; max-width: 144px; position: relative; isolation: isolate }
+.club-norm::before {
+  content: '';
+  position: absolute;
+  inset: 3% -5% 0;
+  background: #ffcd36;
+  clip-path: polygon(0 20%, 22% 28%, 17% 0, 47% 14%, 68% 0, 73% 20%, 99% 16%, 89% 40%, 100% 53%, 88% 64%, 100% 91%, 67% 85%, 54% 100%, 31% 85%, 3% 96%, 12% 65%, 0 59%, 13% 47%);
+  z-index: -1;
+}
+.club-norm .face, .poster .face { display: block; width: 100%; height: auto }
+.club .sheet {
+  background: #fffef9;
+  padding: clamp(16px, 4vw, 27px);
+  display: grid;
+  grid-template-columns: minmax(0,1fr);
+  justify-items: start;
+  gap: 12px;
+  border: 2.6px solid var(--ink);
+  border-radius: 16px 25px 14px 20px / 23px 15px 29px 17px;
+  box-shadow: 2px 5px var(--ink);
+  overflow-wrap: anywhere;
+}
+.club .sheet h2 { font-size: clamp(22px, 4.8vw, 29px) }
+.club .join-account { background: #ffdf72 }
+.club .sheet button { min-height: 42px; font-size: 16px; padding-inline: 14px }
+.club .sheet button.link { font-size: 15px; padding: 0 3px; color: #493526 }
+.club .sheet button:disabled { opacity: 1; color: #655e58; background: #f3eee6; box-shadow: none }
+.club .fine, .club .notice { font-size: 14px; color: #564032 }
+.club .notice { color: #ad281a }
+.club .club-button {
+  justify-content: center;
+  padding: 11px 20px;
+  color: white;
+  background: var(--red);
+  text-decoration: none;
+  border-radius: var(--wobble-small);
+  font-size: 19px;
+  font-weight: 750;
+  border: 2px solid var(--ink);
+  box-shadow: 1px 4px var(--ink);
+}
+.club .yellow { color: var(--ink); background: #ffd84b }
+.club .club-button:hover { filter: brightness(.94) }
+.club .stat-strip { display: flex; text-align: center; width: 100%; gap: 4px; flex-wrap: wrap; font-weight: 650; font-size: 14px }
+.club .stat-strip div { display: flex; flex: 1; flex-direction: column-reverse; padding: 8px 1px; border-radius: var(--wobble-small); background: #fff0bb }
+.club .stat-strip dd { font-size: clamp(20px, 4vw, 29px); font-weight: 800 }
+.club form, .club-row { width: 100% }
+.club-row button, .sign-out button { flex: none; white-space: nowrap }
+.club label { display: block; font-weight: 700; margin-bottom: 6px }
+.club input {
+  width: 100%;
+  min-width: 0;
+  padding: 8px 12px;
+  background: white;
+  border-radius: var(--wobble-small);
+  border: 2px solid var(--ink);
+  font-size: 17px;
+  font-weight: 650;
+}
+.club [role="status"]:empty { display: none }
+.club table { border-collapse: collapse; width: 100%; font-size: clamp(13px, 3vw, 16px) }
+.club td, .club th { text-align: right; padding: 6px 4px; border-bottom: 2px dashed #ebdcb9 }
+.club th:first-child, .club td:first-child { text-align: left }
+.club tr[data-self] { font-weight: 700; background: #fff0bb }
+.club summary { cursor: pointer }
+.club td summary { padding-block: 7px }
+.invite-code { user-select: all; font-weight: 800; font-size: clamp(16px, 4.3vw, 23px) }
+.sign-out { overflow-wrap: anywhere }
+.club .poster {
+  display: flex;
+  width: 100%;
+  gap: 18px;
+  padding: 12px 14px;
+  border-radius: var(--wobble-small);
+  background: #ffd956;
+  align-items: center;
+  justify-content: center;
+}
+.poster > div:first-child { width: min(32%, 134px); flex-shrink: 0 }
+.poster strong { font-size: clamp(24px, 5vw, 34px); letter-spacing: .07em }
+.poster p { margin-bottom: 8px; font-weight: 700 }
+.word-counts { width: 100%; padding: 0; columns: 2; column-gap: 26px }
+.word-counts li { display: flex; align-items: center; justify-content: space-between; border-bottom: 1px dashed #d4bc92; break-inside: avoid }
+@media (max-width: 480px) {
+  .club { gap: 15px }
+  .club nav { gap: 9px; font-size: 14px; flex-wrap: wrap }
+  .club nav a:first-child .mark { display: none }
+  .club-heading { gap: 10px }
+  .club-row { gap: 7px }
+  .club .sheet button { padding-inline: 10px; font-size: 15px }
+  .club .stat-strip { font-size: 12px }
+  .club .club-button { font-size: 17px; padding-inline: 10px }
+  .club .poster { gap: 8px }
+  .word-counts { columns: 1 }
+}

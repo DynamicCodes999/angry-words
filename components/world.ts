@@ -2,6 +2,7 @@ import * as THREE from 'three'
 import { CSS2DObject, CSS2DRenderer } from 'three/addons/renderers/CSS2DRenderer.js'
 import type { Look, PartyPlayer, PartyView } from '@/lib/types'
 import { INK } from './normArt'
+import { hop } from './hop'
 import { buildNorm } from './normModel'
 import { tableEffects } from './tableEffects'
 import { buildPlayer } from './playerModel'
@@ -9,7 +10,7 @@ import type { Outfit } from '@/lib/outfit'
 import { rooftop, seatAt } from './rooftop'
 import { disposeModel, part } from './sculpt'
 
-export type Cue = { rage: number; look?: Look; says?: string; view?: PartyView; me?: string; outfit?: Outfit; back?: boolean; companion?: Outfit }
+export type Cue = { rage: number; look?: Look; says?: string; view?: PartyView; me?: string; outfit?: Outfit; angle?: number }
 export type World = { show: (cue: Cue) => void; dispose: () => void }
 
 function label(parent: THREE.Group, className: string) {
@@ -22,7 +23,7 @@ function label(parent: THREE.Group, className: string) {
 }
 
 function sameOutfit(a: Outfit, b: Outfit) {
-  return a.shirt === b.shirt && a.style === b.style && a.tone === b.tone
+  return a.shirt === b.shirt && a.style === b.style && a.tone === b.tone && (a.reward ?? 0) === (b.reward ?? 0)
 }
 
 function figure(scene: THREE.Scene, index: number, outfit: Outfit) {
@@ -64,6 +65,10 @@ export function createWorld(box: HTMLElement, svg: SVGSVGElement, ready: (value:
   const labels = new CSS2DRenderer()
   labels.domElement.className = 'labels'
   const solo = box.parentElement?.hasAttribute('data-solo')
+  const sightline = box.closest('.arena')?.querySelector<HTMLElement>('.sightline')
+  const quip = sightline?.querySelector<HTMLElement>('.quip')
+  const crown = new THREE.Vector3()
+  let voice: { center: number; top: number; limit: number; height: number; ceiling: number } | undefined
   const preview = box.parentElement?.hasAttribute('data-preview')
   // Ink only the silhouettes on layer 1. Expanding in view space keeps the
   // contour even around flattened shapes like the tie, ears and hair.
@@ -96,7 +101,7 @@ export function createWorld(box: HTMLElement, svg: SVGSVGElement, ready: (value:
   let sample: ReturnType<typeof buildPlayer> | undefined
   const roof = solo ? null : rooftop(scene)
   const effects = solo ? null : tableEffects(scene)
-  let spin = false
+  let spin = 0
   const figures = new Map<string, Figure>()
   const sparks = Array.from({ length: 18 }, (_, i) => {
     const bit = part(scene, new THREE.OctahedronGeometry(6), ['#f4531c', '#ffcc31', INK][i % 3])
@@ -137,16 +142,40 @@ export function createWorld(box: HTMLElement, svg: SVGSVGElement, ready: (value:
       camera.position.set(0, Math.sin(tilt) * 2000 + focus, Math.cos(tilt) * 2000)
       camera.lookAt(0, focus, 0)
     } else {
-      // Fit the far corners and the player's shoulders, leaving the foreground
-      // open on the right for live letters. Perspective makes each pass come at you.
+      // Keep the players in the clear space between the controls. The rest
+      // of the viewport still renders the city and the foreground of the roof.
       const distance = 1150
-      const span = Math.max(630, 944 / aspect)
+      const count = figures.size
+      const stage = box.getBoundingClientRect()
+      const safe = sightline?.getBoundingClientRect() ?? stage
+      const speech = quip?.offsetHeight ?? 0
+      // Leave a fixed amount of sky for the balloon. In a small match Norm
+      // jumps further upstage, so allow for his flames at the farthest mark.
+      const upstage = count < 4 && cue.view?.status === 'playing'
+      const reserve = speech ? (speech + 21) * (count === 1 ? 0.2 : 1) : 0
+      const safeHeight = Math.max(1, safe.height - reserve)
+      const safeWidth = Math.max(1, safe.width)
+      const spanY = count >= 4 ? 613 : upstage ? 610 : 546
+      const scale = Math.min(safeWidth / (count < 4 ? 838 : 972), safeHeight / spanY)
+      const span = height / scale
+      const centerX = safe.left - stage.left + safeWidth / 2
+      const feet = count < 4 ? 331 : 345
+      const centerY = safe.top - stage.top + reserve + safeHeight / 2 + (spanY / 2 - feet) * scale
+      voice = quip && speech ? {
+        center: centerX,
+        top: safe.top - stage.top,
+        limit: Math.max(0, (safeWidth - quip.offsetWidth) / 2),
+        height: speech,
+        // The seats on the back rail have names directly above Norm.
+        ceiling: count < 3 ? Infinity : centerY - (count === 3 ? 173 : 214) * scale - 24,
+      } : undefined
+      camera.setViewOffset(width, height, width / 2 - centerX, height / 2 - centerY, width, height)
+      roof?.frame(aspect)
       tilt = 0.43
       camera.aspect = aspect
       camera.fov = 2 * Math.atan(span / (2 * distance)) * 180 / Math.PI
       camera.position.set(0, Math.sin(tilt) * distance + 96, Math.cos(tilt) * distance)
       camera.lookAt(0, 96, 0)
-      const count = figures.size
       norm.root.scale.setScalar(count < 4 ? 1.02 : 0.89)
       for (const [id, model] of figures) {
         const own = id === cue.me
@@ -179,8 +208,8 @@ export function createWorld(box: HTMLElement, svg: SVGSVGElement, ready: (value:
     const prev = cue
     cue = next
     invalidate()
-    const outfit = next.outfit ?? next.companion
-    const previous = prev.outfit ?? prev.companion
+    const outfit = next.outfit
+    const previous = prev.outfit
     if (outfit) {
       if (!sample || !previous || !sameOutfit(outfit, previous)) {
         const angle = sample?.root.rotation.y ?? 0.18
@@ -189,10 +218,6 @@ export function createWorld(box: HTMLElement, svg: SVGSVGElement, ready: (value:
           disposeModel(sample.root)
         }
         sample = buildPlayer(scene, 0, outfit)
-        if (next.companion) {
-          sample.root.position.set(87, 1, 76)
-          sample.root.scale.setScalar(0.64)
-        }
         sample.root.rotation.y = angle
         sample.pose('calm', now())
       }
@@ -230,7 +255,7 @@ export function createWorld(box: HTMLElement, svg: SVGSVGElement, ready: (value:
       model.home.copy(home)
       dress(model, player, view, me, now())
     })
-    if (!width || view?.winner !== prev.view?.winner || view?.players.some((p, i) => {
+    if (!width || view?.status !== prev.view?.status || view?.winner !== prev.view?.winner || view?.players.some((p, i) => {
       const old = prev.view?.players[i]
       return !old || p.id !== old.id || !sameOutfit(old.outfit, p.outfit)
     }) || prev.view?.players.length !== view?.players.length || (!view && next.rage !== prev.rage)) fit()
@@ -244,20 +269,25 @@ export function createWorld(box: HTMLElement, svg: SVGSVGElement, ready: (value:
       if (target === me) spot.set(47, 0, 158)
       else if (seat) {
         const { x, z } = seat.home
-        if (players.length <= 3) spot.set(-Math.sign(x) * 24, 0, -164)
+        if (players.length <= 3) spot.set(-Math.sign(x) * 28, 0, -131)
         else if (z < -200) spot.set(-Math.sign(x) * 7, 0, 186)
-        else spot.set(x < 0 ? -3 : 16, 0, z < 100 ? 48 : 111)
+        else spot.set(x < 0 ? -39 : 56, 0, z < 100 ? 48 : 111)
       }
       if (view.ended || view.winner) spot.set(14, 0, 126)
     }
     const moving = spot.distanceToSquared(to) > 1
     const passed = view && view.holder && prev.view?.holder !== view.holder && view.rows.length > 0
-    if (moving || (next.says && next.says !== prev.says && now() - takeoff > 0.48)) {
+    if (view && !prev.view) {
+      // Join an existing room in place, even when arriving mid-turn.
+      norm.root.position.copy(spot)
+      from.copy(spot)
+      to.copy(spot)
+    } else if (moving || passed || (solo && next.says && next.says !== prev.says)) {
       from.copy(norm.root.position)
       to.copy(spot)
       takeoff = now()
-      spin = !!passed && !!view.rows.at(-1)?.angry
-      jump = moving ? (spin ? 84 : 56) : solo ? 10 : 19
+      spin = passed && view.rows.at(-1)?.angry ? Math.sign(spot.x - from.x) || 1 : 0
+      jump = solo ? 10 : spin ? 84 : passed ? 62 : 45
     }
     targetAngle = 0
     targetPitch = tilt
@@ -293,6 +323,11 @@ export function createWorld(box: HTMLElement, svg: SVGSVGElement, ready: (value:
     if (!dirty && t - last < 1 / (idle ? 18 : 45)) return
     // setSize clears the canvas. Resize in the same frame as the redraw.
     if (resizing) {
+      // Limit fill cost on high-density desktop displays.
+      if (!solo) {
+        const density = Math.min(devicePixelRatio, 2, Math.sqrt(2_600_000 / (width * height)))
+        if (renderer.getPixelRatio() !== density) renderer.setPixelRatio(density)
+      }
       renderer.setSize(width, height)
       labels.setSize(width, height)
       resizing = false
@@ -302,25 +337,24 @@ export function createWorld(box: HTMLElement, svg: SVGSVGElement, ready: (value:
     last = t
     dirty = false
     const time = still ? 0 : t
-    const p = still ? 1 : Math.min((t - takeoff) / 0.48, 1)
-    norm.root.position.lerpVectors(from, to, THREE.MathUtils.smootherstep(p, 0, 1))
-    const lift = 4 * p * (1 - p) * jump
+    const { progress, lift, tuck, squash, swing } = hop(t - takeoff, still ? 0 : jump)
+    norm.root.position.lerpVectors(from, to, progress)
     norm.body.position.y = lift
-    norm.shade.material.opacity = 0.36 - lift * 0.004
-    const land = (t - takeoff - 0.48) / 0.15
-    const squash = !still && land > 0 && land < 1 ? 1 - Math.sin(land * Math.PI) * 0.12 : 1
-    norm.body.scale.set(1 / Math.sqrt(squash), squash + Math.sin(time * 2.5) * 0.01, 1 / Math.sqrt(squash))
+    norm.shade.material.opacity = 0.36 - tuck * 0.22
+    norm.shade.scale.set(75 - 14 * tuck, 43 - 9 * tuck, 1)
+    const stretch = 1 / Math.sqrt(squash)
+    norm.body.scale.set(stretch, squash + Math.sin(time * 2.5) * 0.01, stretch)
     const yaw = solo ? 0.12 + Math.sin(time * 0.72) * 0.19 : targetAngle
     norm.root.rotation.y = turn(norm.root.rotation.y, yaw, dt)
-    norm.body.rotation.y = spin ? 2 * Math.PI * p : 0
-    norm.body.rotation.z = Math.sign(from.x - to.x) * Math.sin(p * Math.PI * 2) * 0.15
+    norm.body.rotation.y = spin && progress < 1 ? spin * 2 * Math.PI * progress : 0
+    norm.body.rotation.z = Math.sign(from.x - to.x) * swing * 0.23
     if (sample) {
-      const yaw = (cue.companion ? -0.43 : cue.back ? Math.PI : 0.16) + Math.sin(time * 1.5) * 0.16
-      sample.root.rotation.y = THREE.MathUtils.damp(sample.root.rotation.y, yaw, 12, dt)
-      sample.animate(time, dt, cue.back ? 0 : tilt)
+      const yaw = cue.angle === undefined ? 0.16 + Math.sin(time * 1.5) * 0.16 : THREE.MathUtils.degToRad(cue.angle)
+      sample.root.rotation.y = still ? yaw : turn(sample.root.rotation.y, yaw, dt)
+      sample.animate(time, dt, tilt * Math.max(0, Math.cos(sample.root.rotation.y)))
     }
     pitch = THREE.MathUtils.damp(pitch, solo || !cue.view?.holder ? tilt : targetPitch, 12, dt)
-    if (!preview) norm.animate(time, dt, pitch)
+    if (!preview) norm.animate(time, dt, pitch, tuck, swing)
     roof?.animate(time, cue.rage)
     effects?.animate(t, dt, norm.head, still)
     let seating = false
@@ -351,6 +385,20 @@ export function createWorld(box: HTMLElement, svg: SVGSVGElement, ready: (value:
       spark.bit.scale.setScalar(1 - age)
     }
     renderer.render(scene, camera)
+    // Project the animated head after Three updates the matrices. Don't read
+    // DOM layout during a frame. The observer handles text and size changes.
+    if (quip && voice) {
+      crown.set(0, cue.rage >= 5 ? 140 : 90, 0).applyMatrix4(norm.head.matrixWorld).project(camera)
+      const x = (1 + crown.x) * width / 2 - voice.center
+      const headY = (1 - crown.y) * height / 2
+      const space = voice.top + voice.height + 21
+      const y = Math.min(headY, voice.ceiling) - space
+      quip.style.setProperty('--voice-x', Math.round(THREE.MathUtils.clamp(x, -voice.limit, voice.limit)) + 'px')
+      quip.style.setProperty('--voice-y', Math.max(0, Math.round(y)) + 'px')
+      // If a leap reaches the header, let the line pop back in on the
+      // descent instead of covering his face. Never hide stationary speech.
+      quip.style.opacity = tuck && headY < space ? String(THREE.MathUtils.smoothstep(headY - space, -14, 0)) : ''
+    }
     // The ink pass reuses the color and depth buffers. A scene background
     // would paint a second sky over the finished characters and deck.
     const background = scene.background
@@ -385,6 +433,8 @@ export function createWorld(box: HTMLElement, svg: SVGSVGElement, ready: (value:
   renderer.domElement.addEventListener('webglcontextrestored', restored)
   const resize = new ResizeObserver(fit)
   resize.observe(box)
+  if (sightline) resize.observe(sightline)
+  if (quip) resize.observe(quip)
   const visibility = new IntersectionObserver(([entry]) => {
     visible = entry.isIntersecting
     if (visible) invalidate()

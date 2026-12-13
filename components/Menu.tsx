@@ -1,4 +1,3 @@
-import type { Outfit } from '@/lib/outfit'
 import { useId } from 'react'
 import { Stage } from './Stage'
 
@@ -24,11 +23,18 @@ export function Mark({ name }: { name: keyof typeof icons }) {
   )
 }
 
-export function GameTitle({ party = false }: { party?: boolean }) {
+export function GameTitle({ party = false, onMenu, disabled }: { party?: boolean; onMenu?: () => void; disabled?: boolean }) {
   return (
     <h1 className="game-title">
-      <span>{party ? 'Hot' : 'Angry'}</span>{' '}
-      <span>{party ? 'Head' : 'Words'}</span>
+      <button className="link title-link" type="button" disabled={disabled}
+        aria-label={party ? 'Hot Head lobby' : 'Angry Words menu'}
+        onClick={() => {
+          onMenu?.()
+          window.scrollTo(0, 0)
+        }}>
+        <span>{party ? 'Hot' : 'Angry'}</span>{' '}
+        <span>{party ? 'Head' : 'Words'}</span>
+      </button>
     </h1>
   )
 }
@@ -43,7 +49,7 @@ export function AnswerTiles({ word }: { word: string }) {
 }
 
 /** A halftone burst behind the live figure. The tiles use the same ink and marks as the game board. */
-export function Cover({ party = false, complaint, companion }: { party?: boolean; complaint?: string; companion?: Outfit }) {
+export function Cover({ party = false, complaint }: { party?: boolean; complaint?: string }) {
   const id = useId()
   return (
     <div className="cover" aria-hidden="true">
@@ -66,7 +72,7 @@ export function Cover({ party = false, complaint, companion }: { party?: boolean
           <path d="M408 35q0 14-13 16 12 2 13 16 2-14 14-16-13-2-14-16Z" fill="#ffd23f" />
         </g>
       </svg>
-      <Stage companion={companion} rage={party ? 3 : 5} look={party && !complaint ? 'smug' : 'mad'} says={complaint} />
+      <Stage rage={party ? 3 : 5} look={party && !complaint ? 'smug' : 'mad'} says={complaint} />
       <span className="cover-tile">{party ? 'H' : 'A'}</span>
       <span className="cover-tile" data-lied="">{party ? 'O' : 'R'}</span>
       <span className="cover-tile">{party ? 'T' : 'G'}</span>

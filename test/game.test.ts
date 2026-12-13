@@ -1,3 +1,4 @@
+import '../scripts/in-memory.ts'
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
 import { FIRST_DAY, addDays } from '../lib/days.ts'
@@ -8,7 +9,7 @@ import { applyMove, dealDaily, mark, toView, type Game } from '../lib/game.ts'
 import { parseMove } from '../lib/guard.ts'
 import { countFinish, finishesOn } from '../lib/leaderboard.ts'
 import { seal, unseal } from '../lib/secret.ts'
-import { addGame, streakOn, type Tally } from '../lib/tally.ts'
+import { addGame, EMPTY_TALLY, streakOn, type Tally } from '../lib/tally.ts'
 import { BLUFFS, PRANKS, beatsAfter, dealTricks } from '../lib/tricks.ts'
 import { ANGRY_WORDS, CLUES } from '../lib/words.ts'
 
@@ -32,7 +33,7 @@ test('Daily admits every themed answer, rejects other words without spending a g
   for (const word of ['crane', 'apple', 'table', 'bread']) assert.equal(ANGRY_WORDS.has(word), false)
   for (const word of DICTIONARY) {
     if (ANGRY_WORDS.has(word)) continue
-    assert.throws(() => applyMove(start, { type: 'guess', word }), /too tame/)
+    assert.throws(() => applyMove(start, { type: 'guess', word }), /anger or conflict/)
     assert.deepEqual(applyMove(game('wrath'), { type: 'guess', word }).guesses, [word])
   }
   assert.equal(start.guesses.length, 0)
@@ -242,6 +243,13 @@ test('only real moves get through', () => {
   for (const junk of ['', 'null', '[]', '{"type":"guess"}', '{"type":"guess","word":"<b>ab"}', '{"type":"guess","word":["wrath"]}', `"${'x'.repeat(200)}"`]) {
     assert.equal(parseMove(junk), null, junk)
   }
+})
+
+test('reopening practice after changing privacy preferences credits the round only once', () => {
+  const result = toView(game('wrath', ['wrath']))
+  const saved = addGame(EMPTY_TALLY, result, 500)
+  assert.equal(addGame(saved, result, 500).total, 500)
+  assert.equal(addGame(saved, { ...result, id: 'next' }, 500).total, 1000)
 })
 
 test('the streak counts daily words won on days in a row', () => {

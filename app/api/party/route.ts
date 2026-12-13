@@ -1,6 +1,10 @@
+import { cookies } from 'next/headers'
+import { after } from 'next/server'
+import { endPresence, recordParty, touchSeat } from '@/lib/activity'
 import { isFlooding, isRoomCode, isSameOrigin, parsePartyMove } from '@/lib/guard'
 import { Nope } from '@/lib/game'
-import { act, isChange, listen, lookAt, partyOn } from '@/lib/party'
+import { roomMove, roomWatcher } from '@/lib/roomSeat'
+import { isChange, listen, lookAt, NicknameError, partyOn } from '@/lib/party'
 
 /** Platforms cut long requests off, so the stream ends itself first and the browser opens a new one. */
 const STREAM_LASTS = 240_000
@@ -15,8 +19,10 @@ export async function GET(request: Request) {
   if (!partyOn) return refuse(404, "playing with friends isn't on yet")
   if (isFlooding(request, 'watch', 60)) return refuse(429, 'yo chill. too many tries, wait a minute')
 
-  const code = new URL(request.url).searchParams.get('code')
+  const params = new URL(request.url).searchParams
+  const code = params.get('code')
   if (!isRoomCode(code)) return refuse(400, 'that code is 4 letters')
+  const watcher = roomWatcher(params.get('player'), (await cookies()).getAll())
 
   const done = new AbortController()
   const encoder = new TextEncoder()
@@ -34,22 +40,29 @@ export async function GET(request: Request) {
       }
       let wake: ReturnType<typeof setTimeout> | undefined
       let asked = 0
+      let online: string | undefined
 
       async function refresh() {
         const mine = ++asked
-        const seen = await lookAt(code!)
+        const seen = await lookAt(code!, Date.now(), watcher)
         // A newer look is already on its way.
-        if (mine !== asked) return
+        if (mine !== asked || done.signal.aborted) return
+        if (online && !seen?.online) void endPresence(online)
         if (!seen) {
           write('event: gone\ndata: {}\n\n')
           return stop()
         }
+        if (seen.online && seen.online !== online) void touchSeat(seen.online)
+        online = seen.online
         write(`data: ${JSON.stringify(seen.view)}\n\n`)
         clearTimeout(wake)
-        if (seen.wakeAt) wake = setTimeout(refresh, seen.wakeAt - Date.now() + 30)
+        if (seen.wakeAt) wake = setTimeout(() => refresh().catch(stop), seen.wakeAt - Date.now() + 30)
       }
 
-      const ping = setInterval(() => write(': still here\n\n'), PING_EVERY)
+      const ping = setInterval(() => {
+        write(': still here\n\n')
+        if (online && !done.signal.aborted) void touchSeat(online)
+      }, PING_EVERY)
       const end = setTimeout(() => stop(), STREAM_LASTS)
       stop = () => {
         if (done.signal.aborted) return
@@ -65,7 +78,7 @@ export async function GET(request: Request) {
       }
       request.signal.addEventListener('abort', () => stop())
 
-      listen(code!, (message) => (isChange(message) ? refresh() : write(`event: draft\ndata: ${message}\n\n`)), done.signal)
+      listen(code!, (message) => (isChange(message) ? refresh().catch(stop) : write(`event: draft\ndata: ${message}\n\n`)), done.signal)
         .catch(() => {})
         .finally(() => stop())
       // How long the browser waits before reconnecting once this stream ends.
@@ -91,8 +104,16 @@ export async function POST(request: Request) {
   if (!move) return refuse(400, 'something broke. reload the page')
 
   try {
-    return reply(200, await act(move))
+    const result = await roomMove(move, await cookies())
+    if (!result) return refuse(401, 'Your seat expired. Allow game cookies and rejoin the room.')
+    const { activity, ...body } = result
+    if (activity) {
+      const acceptedAt = Date.now()
+      after(() => recordParty(activity, acceptedAt))
+    }
+    return reply(200, body)
   } catch (error) {
+    if (error instanceof NicknameError) return reply(422, { error: error.message, field: 'nickname' })
     if (error instanceof Nope) return refuse(422, error.message)
     throw error
   }
