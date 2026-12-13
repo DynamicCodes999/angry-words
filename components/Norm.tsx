@@ -24,8 +24,17 @@ export function Norm({ rage, look = 'mad', says }: Props) {
     face.current?.animate([{ transform: 'translateY(0)' }, { transform: 'translateY(-7px) scale(1.04)' }, { transform: 'translateY(0)' }], 260)
   }, [says])
 
+  const furious = mad && mood >= 5
+  const meltdown = mad && mood >= 6
   return (
-    <svg className="face" ref={face} viewBox="16 8 168 194" aria-hidden="true" data-shaking={(mad && mood >= 5) || undefined}>
+    <svg
+      className="face"
+      ref={face}
+      viewBox="16 8 168 194"
+      aria-hidden="true"
+      data-shaking={furious || undefined}
+      data-meltdown={meltdown || undefined}
+    >
       <defs>
         <clipPath id={`${id}head`}>
           <path d={head} />
@@ -36,15 +45,16 @@ export function Norm({ rage, look = 'mad', says }: Props) {
           <path transform="translate(-11 -10)" d={head} />
         </mask>
         {/* Nudges every line a little so it looks inked by hand instead of plotted. */}
-        <filter id={`${id}ink`} x="-10%" y="-10%" width="120%" height="120%">
+        <filter id={`${id}ink`} x="-15%" y="-15%" width="130%" height="130%">
           <feTurbulence type="fractalNoise" baseFrequency="0.045" numOctaves="2" seed="7" />
           <feDisplacementMap in="SourceGraphic" scale="2.6" xChannelSelector="R" yChannelSelector="G" />
         </filter>
       </defs>
       <g fill="none" stroke={INK} strokeWidth="5" strokeLinecap="round" strokeLinejoin="round" filter={`url(#${id}ink)`}>
-        {mood >= 5 && <Fire />}
-        {mood >= 4 && mad && <Steam />}
-        <Shirt />
+        {mood >= 5 && <Fire meltdown={meltdown} />}
+        {mood >= 4 && mad && <Steam furious={furious} />}
+        {meltdown && <FuryBurst />}
+        <Shirt furious={furious} />
         <Both>
           <path fill={skin} d="M54 78C38 68 25 79 28 96 30 111 44 116 54 107" />
           <path fill="#000" opacity=".12" stroke="none" d="M47 85C39 82 33 89 35 97 37 104 43 106 48 103 43 99 42 91 47 85Z" />
@@ -92,7 +102,8 @@ export function Norm({ rage, look = 'mad', says }: Props) {
         <ellipse cx="93" cy="107" rx="4.5" ry="3" fill="#fff" stroke="none" opacity=".75" />
 
         {mad && (mood === 2 || mood === 3) && <Sweat />}
-        {mad && mood >= 3 && <Vein color={mood >= 5 ? '#5c0a06' : '#d42a1e'} />}
+        {mad && mood >= 3 && <Vein color={mood >= 5 ? '#4a0604' : '#d42a1e'} double={furious} />}
+        {furious && <Spit bottom={154 + jaw} />}
         {look === 'laughing' && <Tears />}
       </g>
     </svg>
@@ -157,31 +168,34 @@ function Eyes({ mood, look, skin }: { mood: number; look: Look; skin: string }) 
   }
 
   const smug = look === 'smug'
-  const left = mood < 4 ? 17 : 15 + mood
-  const right = mood < 4 ? 17 : 12 + mood
   const pinned = mood >= 5 && !smug
-  const pupil = pinned ? 3 : 5
-  const pupils = smug ? [88, 122] : [86, 114]
+  const left = mood < 4 ? 17 : pinned ? 21.5 : 19
+  const right = mood < 4 ? 17 : pinned ? 16 : 16.5
+  const pupil = pinned ? 2.6 : 5
+  const pupils = smug ? [88, 122] : pinned ? [84, 117] : [86, 114]
   return (
     <>
       <path strokeWidth="3" opacity=".45" d="M66 106Q80 115 93 108M134 106Q120 115 107 108" />
-      <g className="blink">
-        <g fill="#fffdf6" strokeWidth="4.5">
-          <circle cx="82" cy="85" r={left} />
-          <circle cx="118" cy="85" r={right} />
+      <g className={pinned ? undefined : 'blink'}>
+        <g fill={pinned ? '#fff5cf' : '#fffdf6'} strokeWidth="4.5">
+          <circle cx="81" cy="85" r={left} />
+          <circle cx="119" cy="85" r={right} />
         </g>
         {mood >= 4 && !smug && (
           <Both>
-            <path stroke="#dc2f22" strokeWidth="2" d="M67 84q4 1 6 3M68 93l6-1M74 99l4-5" />
+            <path stroke="#dc2f22" strokeWidth={pinned ? '2.4' : '2'} d="M64 81q6 2 9 4M65 92l8-1M72 100l5-6" />
+            {pinned && <path stroke="#dc2f22" strokeWidth="2.1" d="M74 68l3 7M87 69l-2 6M89 97l-3-5" />}
           </Both>
         )}
-        {pupils.map((x) => (
-          <g key={x} stroke="none">
-            <circle cx={x} cy="88" r={pupil} fill={INK} />
-            {!pinned && <circle cx={x + 1.8} cy="86.2" r="1.7" fill="#fff" />}
-            {!pinned && <circle cx={x - 1.4} cy="90" r="0.9" fill="#fff" opacity=".8" />}
-          </g>
-        ))}
+        <g className={pinned ? 'pupils' : undefined}>
+          {pupils.map((x) => (
+            <g key={x} stroke="none">
+              <circle cx={x} cy={pinned ? 86 : 88} r={pupil} fill={INK} />
+              {!pinned && <circle cx={x + 1.8} cy="86.2" r="1.7" fill="#fff" />}
+              {!pinned && <circle cx={x - 1.4} cy="90" r="0.9" fill="#fff" opacity=".8" />}
+            </g>
+          ))}
+        </g>
       </g>
       {(mood < 2 || smug) && (
         <path fill={skin} strokeWidth="4.5" d="M65 84A17 17 0 0 1 99 84ZM101 84A17 17 0 0 1 135 84Z" />
@@ -233,19 +247,27 @@ function Mouth({ id, mood, look, jaw }: { id: string; mood: number; look: Look; 
       </>
     )
   }
-  const bottom = 149 + jaw
+  const raging = look === 'mad' && mood >= 5
+  const bottom = (raging ? 160 : 149) + jaw
   if (look === 'mad') {
-    const yell = `M100 130C124 130 137 ${bottom - 28} 135 ${bottom - 8} 134 ${bottom + 1} 124 ${bottom + 1} 116 ${bottom - 4} 108 ${bottom - 9} 92 ${bottom - 9} 84 ${bottom - 4} 76 ${bottom + 1} 66 ${bottom + 1} 65 ${bottom - 8} 63 ${bottom - 28} 76 130 100 130Z`
+    const yell = raging
+      ? `M100 127C130 127 143 ${bottom - 34} 141 ${bottom - 7} 139 ${bottom + 5} 127 ${bottom + 6} 116 ${bottom} 106 ${bottom - 5} 94 ${bottom - 5} 84 ${bottom} 73 ${bottom + 6} 61 ${bottom + 5} 59 ${bottom - 7} 57 ${bottom - 34} 70 127 100 127Z`
+      : `M100 130C124 130 137 ${bottom - 28} 135 ${bottom - 8} 134 ${bottom + 1} 124 ${bottom + 1} 116 ${bottom - 4} 108 ${bottom - 9} 92 ${bottom - 9} 84 ${bottom - 4} 76 ${bottom + 1} 66 ${bottom + 1} 65 ${bottom - 8} 63 ${bottom - 28} 76 130 100 130Z`
     return (
       <>
         <clipPath id={id}>
           <path d={yell} />
         </clipPath>
         <g clipPath={`url(#${id})`} strokeWidth="3.5">
-          <path fill="#5a100c" d="M50 120H150V220H50Z" />
-          <path fill="#e8584c" d={`M70 ${bottom}Q76 ${bottom - 24} 100 ${bottom - 24} 124 ${bottom - 24} 130 ${bottom}Z`} />
-          <path fill="#fffdf6" d="M60 120H140V146Q100 137 60 146Z" />
-          <path fill="#fffdf6" d={`M60 ${bottom - 11}Q100 ${bottom - 25} 140 ${bottom - 11}V${bottom + 10}H60Z`} />
+          <path fill="#450806" d="M48 118H152V225H48Z" />
+          {raging && (
+            <path className="uvula" fill="#d9423a" strokeWidth="2.6" d="M95 137C95 151 98 156 100 156 102 156 105 151 105 137Z" />
+          )}
+          <path fill="#e8584c" d={`M66 ${bottom + 2}Q75 ${bottom - 24} 100 ${bottom - 22} 125 ${bottom - 24} 134 ${bottom + 2}Z`} />
+          <path fill="#fffdf6" d="M56 120H144V144Q100 136 56 144Z" />
+          {raging && <path strokeWidth="2.4" d="M74 130V143M87 129V141M100 128V140M113 129V141M126 130V143" />}
+          <path fill="#fffdf6" d={`M56 ${bottom - 10}Q100 ${bottom - 22} 144 ${bottom - 10}V${bottom + 12}H56Z`} />
+          {raging && <path strokeWidth="2.4" d={`M76 ${bottom - 14}V${bottom}M92 ${bottom - 16}V${bottom}M108 ${bottom - 16}V${bottom}M124 ${bottom - 14}V${bottom}`} />}
         </g>
         <path d={yell} />
       </>
@@ -262,19 +284,21 @@ function Mouth({ id, mood, look, jaw }: { id: string; mood: number; look: Look; 
 
 const SHIRT = 'M22 206C24 182 50 172 74 164H126C150 172 176 182 178 206Z'
 
-/** White shirt with the tie pulled loose, so a bit of neck shows. */
-const Shirt = () => (
+/** White shirt with the tie pulled loose, flying crooked when Norm is in full rage. */
+const Shirt = ({ furious }: { furious?: boolean }) => (
   <>
     <path fill="#fff" stroke="none" d={SHIRT} />
     <path fill="#e6e2df" stroke="none" d="M128 168C150 176 172 186 174 206H146C146 190 140 178 128 168Z" />
     <path stroke="#b9b2ae" strokeWidth="2.5" d="M58 184Q66 192 66 206M144 190Q136 196 136 206" />
     <path d={SHIRT} />
     <path fill="#d79d79" stroke="none" d="M74 160H126L100 186Z" />
-    <path fill="#3a8745" d="M94 193L87 208H113L106 193Z" />
-    <path fill="#9ddb75" stroke="none" d="M91 198L108 193.5 109.5 197 90 202ZM88.5 204L111 199 112.5 202.5 87.5 207Z" />
-    <path fill="#2b6a35" stroke="none" d="M101 195H105L110 206H101Z" />
-    <path fill="#ffc441" strokeWidth="2.4" d="M92 200.5H105" />
-    <path fill="#3a8745" d="M91 181H109L106 193H94Z" />
+    <g transform={furious ? 'rotate(-11 100 186)' : undefined}>
+      <path fill="#3a8745" d="M94 193L87 208H113L106 193Z" />
+      <path fill="#9ddb75" stroke="none" d="M91 198L108 193.5 109.5 197 90 202ZM88.5 204L111 199 112.5 202.5 87.5 207Z" />
+      <path fill="#2b6a35" stroke="none" d="M101 195H105L110 206H101Z" />
+      <path fill="#ffc441" strokeWidth="2.4" d="M92 200.5H105" />
+      <path fill="#3a8745" d="M91 181H109L106 193H94Z" />
+    </g>
     <Both>
       <path fill="#fff" d="M70 160L100 184 84 200 60 172Z" />
     </Both>
@@ -289,39 +313,74 @@ const LICK = [
 
 /** Where each lick stands: x, y, size, tilt, which lick, and -1 to flip it so it leans the other way. */
 const FLAMES = [
-  { fill: '#f4531c', licks: [[40, 78, 0.95, -14, 0, 1], [64, 68, 1.25, -8, 1, 1], [100, 72, 1.3, 0, 1, 1], [136, 68, 1.25, 8, 1, -1], [160, 78, 0.95, 14, 0, -1]] },
-  { fill: '#ff8420', licks: [[54, 76, 0.9, -10, 0, 1], [82, 66, 1.05, -4, 1, 1], [118, 66, 1.1, 5, 1, -1], [146, 76, 0.9, 10, 0, -1]] },
-  { fill: '#ffd23f', licks: [[90, 56, 0.85, -3, 0, -1], [112, 58, 0.75, 5, 1, 1]] },
+  { fill: '#e83414', licks: [[32, 86, 1.12, -24, 0, 1], [58, 70, 1.42, -11, 1, 1], [100, 68, 1.56, 2, 1, 1], [142, 70, 1.42, 12, 1, -1], [168, 86, 1.12, 24, 0, -1]] },
+  { fill: '#ff7f18', licks: [[46, 78, 1.04, -15, 0, 1], [78, 64, 1.24, -6, 1, 1], [122, 64, 1.26, 6, 1, -1], [154, 78, 1.04, 15, 0, -1]] },
+  { fill: '#ffe147', licks: [[84, 58, 1.02, -5, 0, -1], [104, 52, 0.96, 3, 1, 1], [118, 60, 0.9, 9, 0, 1]] },
 ]
 
-/** His head is on fire. It sits behind the head, so only the tips show. */
-const Fire = () => (
-  <g className="flames" strokeWidth="4">
-    {FLAMES.map(({ fill, licks }) => (
-      <g key={fill} fill={fill}>
-        {licks.map(([x, y, size, tilt, lick, flip]) => (
-          <path key={x} transform={`translate(${x} ${y}) rotate(${tilt}) scale(${size * flip} ${size})`} d={LICK[lick]} />
-        ))}
-      </g>
-    ))}
-  </g>
+/** His head is a roaring cartoon inferno with flying embers. */
+const Fire = ({ meltdown }: { meltdown?: boolean }) => (
+  <>
+    <ellipse className="heat-aura" cx="100" cy="76" rx={meltdown ? 84 : 74} ry={meltdown ? 72 : 62} fill="#ff5a14" opacity={meltdown ? '.32' : '.2'} stroke="none" />
+    <g className="flames" strokeWidth="4">
+      {FLAMES.map(({ fill, licks }) => (
+        <g key={fill} fill={fill}>
+          {licks.map(([x, y, size, tilt, lick, flip]) => (
+            <path key={x} transform={`translate(${x} ${y}) rotate(${tilt}) scale(${size * (meltdown ? 1.12 : 1) * flip} ${size * (meltdown ? 1.14 : 1)})`} d={LICK[lick]} />
+          ))}
+        </g>
+      ))}
+    </g>
+    <g className="embers" stroke="none">
+      <circle cx="48" cy="18" r="4.5" fill="#ffdf47" />
+      <circle cx="150" cy="14" r="4" fill="#ff7f18" />
+      <circle cx="84" cy="4" r="3.5" fill="#ff4814" />
+      <circle cx="122" cy="8" r="4.2" fill="#ffe663" />
+      {meltdown && <circle cx="30" cy="34" r="3.8" fill="#ff661c" />}
+      {meltdown && <circle cx="170" cy="30" r="3.8" fill="#ffdf47" />}
+    </g>
+  </>
 )
 
-/** Steam shooting out of his ears. The puffs are drawn twice so they share one outline. */
-const PUFFS = [[30, 79, 5], [23, 68, 7.5], [15, 55, 10], [27, 51, 7.5]]
-const Steam = () => (
-  <g className="steam">
+/** Pressurized steam blasting out of his ears. */
+const PUFFS = [[28, 79, 5.5], [19, 68, 8.5], [9, 55, 11.5], [24, 50, 8.5]]
+const Steam = ({ furious }: { furious?: boolean }) => (
+  <g className="steam" data-furious={furious || undefined}>
     <Both>
-      {PUFFS.map(([x, y, r]) => <circle key={y} cx={x} cy={y} r={r} strokeWidth="9" />)}
-      {PUFFS.map(([x, y, r]) => <circle key={y} cx={x} cy={y} r={r} fill="#d9d3cf" stroke="none" />)}
-      {PUFFS.map(([x, y, r]) => <circle key={y} cx={x - r * 0.22} cy={y - r * 0.22} r={r * 0.78} fill="#f7f5f3" stroke="none" />)}
+      {furious && <path strokeWidth="3.2" d="M34 84L10 74M32 76L6 60" opacity=".75" />}
+      {PUFFS.map(([x, y, r]) => <circle key={y} cx={x} cy={y} r={furious ? r * 1.15 : r} strokeWidth="9" />)}
+      {PUFFS.map(([x, y, r]) => <circle key={y} cx={x} cy={y} r={furious ? r * 1.15 : r} fill="#d9d3cf" stroke="none" />)}
+      {PUFFS.map(([x, y, r]) => <circle key={y} cx={x - r * 0.22} cy={y - r * 0.22} r={(furious ? r * 1.15 : r) * 0.78} fill="#ffffff" stroke="none" />)}
     </Both>
   </g>
 )
 
-/** The cartoon sign for a popping vein. */
-const Vein = ({ color }: { color: string }) => (
-  <path className="vein" stroke={color} strokeWidth="4.5" d="M114 38Q121 38 121 31M127 31Q127 38 134 38M134 44Q127 44 127 51M121 51Q121 44 114 44" />
+/** Jagged cartoon fury lightning / burst lines at full meltdown. */
+const FuryBurst = () => (
+  <g className="fury-burst" stroke="#d92418" strokeWidth="4.2">
+    <path d="M22 36L38 48M18 112L34 106M178 36L162 48M182 112L166 106" />
+    <path stroke="#ffae1a" strokeWidth="3.5" d="M100 0L97 14L105 12L101 24" />
+  </g>
+)
+
+/** Cartoon flying spit drops spraying out as Norm screams. */
+const Spit = ({ bottom }: { bottom: number }) => (
+  <g className="spit" fill="#fffdf6" strokeWidth="2.8">
+    <path d={`M50 ${bottom - 14}q-10-4-14 2 6 7 14-2Z`} />
+    <path d={`M150 ${bottom - 16}q11-5 15 2-6 7-15-2Z`} />
+    <circle cx="42" cy={bottom - 2} r="3" />
+    <circle cx="158" cy={bottom - 4} r="3.2" />
+  </g>
+)
+
+/** The cartoon sign for a popping vein (plus a smaller temple vein at full rage). */
+const Vein = ({ color, double }: { color: string; double?: boolean }) => (
+  <g className="vein" stroke={color} strokeWidth="4.5">
+    <path d="M114 38Q121 38 121 31M127 31Q127 38 134 38M134 44Q127 44 127 51M121 51Q121 44 114 44" />
+    {double && (
+      <path strokeWidth="3.6" transform="translate(-54 10) scale(0.68)" d="M114 38Q121 38 121 31M127 31Q127 38 134 38M134 44Q127 44 127 51M121 51Q121 44 114 44" />
+    )}
+  </g>
 )
 
 /** A nervous cartoon sweat drop before Norm hits full steam. */
