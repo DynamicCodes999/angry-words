@@ -8,6 +8,7 @@ import type { View } from '@/lib/types'
 import { Leaderboard } from './Leaderboard'
 import { AnswerTiles, Mark } from './Menu'
 import { DailyReward } from './Rewards'
+import { ShopButton } from './Shop'
 import * as sound from './sound'
 
 const SQUARES = { hit: '🟩', near: '🟨', miss: '⬜', lie: '🟥' }
@@ -65,7 +66,7 @@ export function Results({ view, tally, rageQuits, record, onAgain, onNoApology, 
     <section className="results" aria-label="Results" data-outcome={view.status}>
       <div className="receipt">
         <span>{view.daily ? `Daily word #${wordNumber(view.day)}` : 'Practice word'}</span>
-        <b><Mark name="bolt" /> {points(totalOf(view))} points</b>
+        <b><Mark name="bolt" /> {points(totalOf(view))} Heat</b>
       </div>
       <h2>{view.status === 'won' ? `You got it in ${view.rows.length}!` : 'Norm wins this one'}</h2>
       {view.answer && <AnswerTiles word={view.answer} />}
@@ -79,6 +80,9 @@ export function Results({ view, tally, rageQuits, record, onAgain, onNoApology, 
         <button type="button" onClick={share} aria-live="polite">
           <Mark name={copied ? 'check' : 'share'} />{copied ? 'Copied!' : 'Share'}
         </button>
+      </div>
+      <div className="results-shop">
+        <ShopButton initialTab="powerups" />
       </div>
       {manual && (
         <label>Copy your result
@@ -117,12 +121,12 @@ export function Results({ view, tally, rageQuits, record, onAgain, onNoApology, 
           </div>
         ))}
         <div className="total">
-          <dt>Points this game</dt>
+          <dt>Heat this game</dt>
           <dd>{points(totalOf(view))}</dd>
         </div>
         {tally && (
           <div>
-            <dt>All your points</dt>
+            <dt>All your Heat</dt>
             <dd>{points(tally.total)}</dd>
           </div>
         )}

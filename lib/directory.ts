@@ -2,6 +2,7 @@ import 'server-only'
 import { randomBytes } from 'node:crypto'
 import type { Room } from './party.ts'
 import type { PublicRoom } from './publicRooms.ts'
+import { matchRating } from './rankTiers.ts'
 import { hasRedis, redis } from './redis.ts'
 
 export const ROOM_LASTS = 2 * 3_600
@@ -22,6 +23,7 @@ function card(room: Room) {
   return JSON.stringify({
     listing, code, host: host.name, count: players.length,
     settings: { public: true, ...(rated ? { rated: true } : {}), seats, turnSeconds, lives, heartCap, pointsPerHeart },
+    ...(rated ? { rating: matchRating(players) } : {}),
   } satisfies Candidate)
 }
 

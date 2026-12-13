@@ -639,7 +639,7 @@ dialog.closet {
   .game.party[data-over] .scores { max-height: 90px }
   .party:has(.arena) header .game-title { font-size: 6.25vw }
   .room-tools span { padding-inline: 2px }
-  .game.party[data-over] .rematch a.daily-return .mark { display: none }
+  .game.party[data-over] .rematch .daily-return .mark { display: none }
   .game.party[data-over] .standings th, .game.party[data-over] .standings td { padding-block: 4px }
 
 }

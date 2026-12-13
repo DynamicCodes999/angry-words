@@ -1,6 +1,6 @@
 import * as THREE from 'three'
 import { INK } from './normArt'
-import { group, oval, paint, part, patch, relief, sculpt, type XYZ } from './sculpt'
+import { batchStatic, group, oval, paint, part, patch, relief, sculpt, type XYZ } from './sculpt'
 
 type Limbs = { arm: THREE.Group }[]
 
@@ -317,4 +317,102 @@ export function dressReward(person: THREE.Group, limbs: Limbs, reward: number) {
   if (reward === 4) return comet(person, back)
   if (reward === 5) frost(person, back)
   if (reward === 6) solar(person, back)
+}
+
+/** 3D cosmetics purchased in the Rage Shop (1..5). */
+export function dressShopGear(
+  person: THREE.Group,
+  head: THREE.Group,
+  limbs: Limbs,
+  shopGear: number,
+  crownY: number,
+  crownZ: number,
+  compact = false,
+) {
+  if (shopGear === 1) {
+    // Devil horns: twin curved crimson horns on the forehead.
+    const hornMat = paint('#dc241c')
+    const baseMat = paint('#6d1313', false)
+    const hornGeom = sculpt([[0, 0, 0], [9, 3, 9], [7, 15, 7, 4], [4, 27, 4, 11], [0, 36, 0, 15]], 1, false, compact)
+    const horns = group(head)
+    for (const side of [-1, 1]) {
+      const mount = group(horns, [side * 24, 34, 10])
+      mount.rotation.set(0.18, 0, -side * 0.36)
+      if (side < 0) mount.scale.x = -1
+      part(mount, hornGeom, hornMat)
+      oval(mount, baseMat, [9.5, 4, 9.5], [0, 1, 0], undefined, compact)
+    }
+    return
+  }
+  if (shopGear === 2) {
+    // Boxing gloves: glossy red mitts + crisp white wrist wraps on both fists.
+    const leather = paint('#e4271e')
+    const shine = paint('#ff9e8a', false)
+    const tape = paint('#fff9eb')
+    for (const { arm } of limbs) {
+      const mitt = group(arm, [0, -27, 5])
+      oval(mitt, leather, [13.5, 14.5, 14], [0, -2, 2], undefined, compact)
+      oval(mitt, leather, [6.5, 7, 7], [-9, -1, 8], [0, 0, 0.4], compact)
+      oval(mitt, shine, [4, 5.5, 2], [4, 2, 14], [-0.2, 0.3, 0], compact)
+      oval(mitt, tape, [10, 5.5, 10], [0, 10, 0], undefined, compact)
+      batchStatic(mitt)
+    }
+    return
+  }
+  if (shopGear === 3) {
+    // Viking helm: steel dome, golden rim, and twin curved cream horns.
+    const steel = paint('#8b96a6')
+    const gold = paint('#ffca2d')
+    const ivory = paint('#fff5dc')
+    const helm = group(head, [0, crownY - 12, crownZ])
+    oval(helm, steel, [46, 28, 45], [0, 12, 0], undefined, compact)
+    part(helm, new THREE.TorusGeometry(43, 4.2, compact ? 6 : 8, compact ? 20 : 32), gold, [0, 4, 0], [Math.PI / 2, 0, 0])
+    oval(helm, gold, [7, 8, 7], [0, 39, 0], undefined, compact)
+    const tusk = sculpt([[0, 0, 0], [8, 4, 8], [6, 17, 6, 6], [3.5, 31, 3.5, 16], [0, 41, 0, 22]], 1, false, compact)
+    for (const side of [-1, 1]) {
+      const sideMount = group(helm, [side * 39, 14, 2])
+      sideMount.rotation.set(0.15, 0, -side * 1.15)
+      if (side < 0) sideMount.scale.x = -1
+      part(sideMount, tusk, ivory)
+      oval(sideMount, gold, [9.5, 4.5, 9.5], [0, 1, 0], undefined, compact)
+    }
+    batchStatic(helm)
+    return
+  }
+  if (shopGear === 4) {
+    // Rage shoulders: spiky flame pauldrons on both shoulders.
+    const red = paint('#e8321c')
+    const orange = paint('#ff8c1e')
+    const gold = paint('#ffda3b', false)
+    const spike = sculpt([[0, 0, 0], [11, 6, 10], [7, 18, 7, 5], [0, 30, 0, 10]], 1, false, compact)
+    for (const side of [-1, 1]) {
+      const pauldron = group(person, [side * 29, 58, 0])
+      if (side < 0) pauldron.scale.x = -1
+      oval(pauldron, red, [15, 10, 15], [2, 0, 0], [0, 0, -0.2], compact)
+      part(pauldron, spike, red, [5, 5, -3], [0, 0, -0.45])
+      part(pauldron, spike, orange, [3, 6, 5], [0.2, 0, -0.25]).scale.setScalar(0.82)
+      oval(pauldron, gold, [6, 6, 6], [4, 6, 2], undefined, compact)
+      batchStatic(pauldron)
+    }
+    return
+  }
+  if (shopGear === 5) {
+    // Gold boombox strapped across the back.
+    const gold = paint('#ffca2d')
+    const dark = paint('#2a232b')
+    const cone = paint('#4c4352', false)
+    const accent = paint('#e8321c', false)
+    const box = group(person, [0, 44, -27])
+    part(box, new THREE.BoxGeometry(58, 30, 16), gold)
+    part(box, new THREE.BoxGeometry(36, 4, 4), dark, [0, 20, 0])
+    for (const side of [-1, 1]) {
+      part(box, new THREE.BoxGeometry(4, 9, 4), dark, [side * 16, 16, 0])
+      oval(box, dark, [10.5, 10.5, 3], [side * 16, -1, -7.5], undefined, compact)
+      oval(box, cone, [6.5, 6.5, 3], [side * 16, -1, -8.5], undefined, compact)
+      oval(box, gold, [2.6, 2.6, 3], [side * 16, -1, -9.5], undefined, compact)
+    }
+    part(box, new THREE.BoxGeometry(14, 11, 3), dark, [0, 2, -7.5])
+    part(box, new THREE.BoxGeometry(10, 3.5, 3), accent, [0, -9, -7.5])
+    batchStatic(box)
+  }
 }

@@ -44,6 +44,8 @@ export type Outfit = {
   hair?: number
   accent?: number
   reward?: number
+  /** Shop-purchased 3D cosmetic ID (1..5). */
+  shopGear?: number
 }
 
 export function hairColorOf(outfit: Outfit): string {
@@ -57,14 +59,17 @@ export function preset(index: number): Outfit {
   return { style, shirt: style % SHIRTS.length, tone: tones[style] }
 }
 
+export const SHOP_GEAR_COUNT = 5
+
 export function readOutfit(input: unknown): Outfit | null {
   if (!input || typeof input !== 'object') return null
-  const { style, shirt, tone, hair, accent, reward } = input as Outfit
+  const { style, shirt, tone, hair, accent, reward, shopGear } = input as Outfit
   const valid = (value: number, size: number) => Number.isInteger(value) && value >= 0 && value < size
   if (!valid(style, STYLES.length) || !valid(shirt, SHIRTS.length) || !valid(tone, TONES.length)) return null
   if (hair !== undefined && !valid(hair, HAIR_COLORS.length)) return null
   if (accent !== undefined && !valid(accent, ACCENTS.length)) return null
   if (reward !== undefined && reward !== 0 && !REWARDS.some(item => item.id === reward)) return null
+  if (shopGear !== undefined && shopGear !== 0 && (!Number.isInteger(shopGear) || shopGear < 1 || shopGear > SHOP_GEAR_COUNT)) return null
   return {
     style,
     shirt,
@@ -72,6 +77,7 @@ export function readOutfit(input: unknown): Outfit | null {
     ...(hair !== undefined ? { hair } : {}),
     ...(accent ? { accent } : {}),
     ...(reward ? { reward } : {}),
+    ...(shopGear ? { shopGear } : {}),
   }
 }
 

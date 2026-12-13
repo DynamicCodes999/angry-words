@@ -28,9 +28,9 @@ export function HowToPlay({ menu = false, party = false }: { menu?: boolean; par
             <li>After two guesses, the star pins the earlier word with the most real greens. Yellows break ties. The newest guess has to wait for the next one.</li>
             <li>Play an angry word like WRATH to put the next player’s keys in ABC order (and reverse direction with 3+ players). Norm also pulls classic tricks like upside-down rows, backwards typing, ink spills, hidden key colors, and rare symbol fonts. In Ranked, higher Elo makes Norm pull tricks more often.</li>
             <li>You get 20 seconds by default. Run out of time and you lose a heart. Lose your last one and you’re out. Rejected guesses don’t reset the clock.</li>
-            <li>Below the heart cap, earn 50 points per pass, 100 for an angry pass or 250 for a solve. Check Room settings for the points needed to earn a heart.</li>
+            <li>Below the heart cap, earn 50 Heat per pass, 100 for an angry pass or 250 for a solve. Check Room settings for the Heat needed to earn a heart.</li>
             <li>Waiting or out? Throw something at Norm. The room gets one throw every three seconds.</li>
-            <li>Once per round, use the Duck trap to make someone guess twice. Norm bounces back with a fresh clock and upside-down keys. An angry word or a solve dodges the trap.</li>
+            <li>Once per round, drop your equipped trap (Duck trap by default, or swap it in Conrad&apos;s Legit Shop for Ink bomb, Cipher hex, or Time thief). Casual-only traps are disabled in Ranked.</li>
             <li>Solve the word to save everyone this round. The last player standing wins.</li>
           </ol>
         ) : <p>In Daily, every guess must be a five-letter word about anger, violence or conflict. Try IRATE, BRAWL or TAUNT. Off-theme guesses cost no tries. Practice accepts any five-letter word.</p>}
@@ -55,8 +55,8 @@ export function HowToPlay({ menu = false, party = false }: { menu?: boolean; par
           </div>
           <h3>Streak rewards</h3>
           <p>Turn on Save my stats in Settings to keep your Daily wins on this device. Win three days in a row for Lightning cuffs. In Hot Head, open Customize player to wear them and see the next unlock.</p>
-          <h3>Points</h3>
-          <p>A first-try win earns 600 points. Each extra guess knocks off 100. Every angry word adds 50, even on a miss. A real hint costs 50 if you win.</p>
+          <h3>Heat &amp; Conrad&apos;s Legit Shop</h3>
+          <p>A first-try win earns 600 Heat. Each extra guess knocks off 100. Every angry word adds 50, even on a miss. A real hint costs 50 if you win. Spend your earned Heat at Conrad&apos;s Legit Shop on 3D Hot Head gear, swappable traps, and Daily power-ups (Truth lens and Prank shield).</p>
           <h3>Weekly events</h3>
           <ul className="events">
             {EVENTS.map(({ name, rule }) => (

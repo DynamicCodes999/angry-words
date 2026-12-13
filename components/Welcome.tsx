@@ -7,6 +7,7 @@ import { HowToPlay } from './HowToPlay'
 import { AdInvitation, SettingsButton } from './Privacy'
 import { Cover, GameTitle, Mark } from './Menu'
 import { RemoveAds } from './RemoveAds'
+import { ShopButton } from './Shop'
 import { SoundButton } from './SoundButton'
 
 type Props = { resume: string | null; day: string; tally: Tally | null; onPlay: () => void }
@@ -52,6 +53,7 @@ export function Welcome({ day, tally, onPlay, resume }: Props) {
               Account
             </a>
             <a href="/friends"><Mark name="people" /> Friends</a>
+            <ShopButton />
             <HowToPlay menu />
           </nav>
           <RemoveAds />

@@ -27,7 +27,8 @@ function label(parent: THREE.Group, className: string) {
 
 function sameOutfit(a: Outfit, b: Outfit) {
   return a.shirt === b.shirt && a.style === b.style && a.tone === b.tone &&
-    a.hair === b.hair && (a.accent ?? 0) === (b.accent ?? 0) && (a.reward ?? 0) === (b.reward ?? 0)
+    a.hair === b.hair && (a.accent ?? 0) === (b.accent ?? 0) &&
+    (a.reward ?? 0) === (b.reward ?? 0) && (a.shopGear ?? 0) === (b.shopGear ?? 0)
 }
 
 function figure(scene: THREE.Scene, index: number, outfit: Outfit, compact: boolean, rankFlex?: RankFlex) {

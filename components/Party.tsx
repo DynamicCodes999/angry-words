@@ -6,6 +6,7 @@ import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, typ
 import { SettingsButton, usePrivacy } from '@/components/Privacy'
 import { HECKLES, NO_WIFI, partyLine, TOO_SHORT, type Line } from '@/lib/copy'
 import { matchRating, ratedTableLabel, STARTING_RATING, tierFor, trickTierFor, type RankProfile } from '@/lib/rankTiers'
+import { creditRage, type TrapId } from '@/lib/shop'
 import { DUCK, type Draft, type PartyMove, type PartyView, type Seat } from '@/lib/types'
 import { AnswerTiles, Cover, GameTitle, Mark } from './Menu'
 import { preset, readOutfit, STYLES, unlockedOutfit, type Outfit } from '@/lib/outfit'
@@ -19,6 +20,7 @@ import { Heckles } from './Heckles'
 import { HowToPlay } from './HowToPlay'
 import { editDraft, Keyboard, useGameKeys } from './Keyboard'
 import { levelsUpTo, slam } from './rage'
+import { ShopButton, useShop, useShopPersistence } from './Shop'
 import * as sound from './sound'
 import { SoundButton } from './SoundButton'
 import { Stage, type Stamp } from './Stage'
@@ -207,10 +209,19 @@ export function Party({ code }: { code: string | null }) {
 
   const sendRef = useRef(send)
   sendRef.current = send
-  const onHeckle = useCallback((line: number) => {
+  const onHeckle = useCallback((line: number, trap?: TrapId) => {
     const current = shown.current
     if (!seat || !current?.holder) return
-    void sendRef.current({ type: 'heckle', code: seat.code, token: seat.token, round: current.round, row: current.rows.length, target: current.holder, line })
+    void sendRef.current({
+      type: 'heckle',
+      code: seat.code,
+      token: seat.token,
+      round: current.round,
+      row: current.rows.length,
+      target: current.holder,
+      line,
+      ...(trap && trap !== 'duck' ? { trap } : {}),
+    })
   }, [seat])
 
   if (!seat) return <Door key={code} player={player} clearError={() => setOops(null)} code={code} oops={oops} busy={busy} send={send} />
@@ -229,6 +240,16 @@ export function Party({ code }: { code: string | null }) {
     cancelDraft()
     if (await send({ type: 'leave', ...signed })) leaveSeat(null)
   }
+  const nextRanked = async () => {
+    const mePlayer = view.players.find(p => p.id === seat.id)
+    const name = mePlayer?.name || player.name || 'Player'
+    const outfit = mePlayer?.outfit ?? player.outfit
+    cancelDraft()
+    if (await send({ type: 'leave', ...signed })) {
+      leaveSeat(null)
+      await send({ type: 'ratedQuickplay', name, outfit, auto: player.auto })
+    }
+  }
 
   return (
     <Table
@@ -245,6 +266,7 @@ export function Party({ code }: { code: string | null }) {
       onGuess={(word) => { cancelDraft(); return send({ type: 'guess', ...signed, ...turn, word }) }}
       onHeckle={onHeckle}
       onAgain={() => send({ type: 'again', ...signed })}
+      onNextRanked={nextRanked}
       onLeave={leave}
       reconnecting={reconnecting}
     />
@@ -433,6 +455,7 @@ function Door({ player, clearError, code, oops, busy, send }: DoorProps) {
         </div>
         <div className="menu-links">
           <DailyButton />
+          <ShopButton from="party" disabled={busy} />
           <HowToPlay menu party />
         </div>
       </div>
@@ -539,6 +562,7 @@ function LobbyControls({ onCustomize, view, me, busy, onStart, onSettings, oops 
         )}
         <div className="lobby-links">
           <Customize disabled={busy} outfit={view.players.find((p) => p.id === me)?.outfit} onSave={onCustomize} />
+          <ShopButton from="party" disabled={busy} />
           <HowToPlay menu party />
         </div>
       </div>
@@ -559,14 +583,15 @@ type TableProps = {
   typing: string
   onType: (letters: string) => void
   onGuess: (word: string) => Promise<boolean>
-  onHeckle: (line: number) => void
+  onHeckle: (line: number, trap?: TrapId) => void
   onAgain: () => void
+  onNextRanked: () => void
   onLeave: () => void
   reconnecting: boolean
 }
 
 /** The game itself, from one player's seat. */
-function Table({ view, me, onStart, onSettings, onCustomize, oops, setOops, busy, typing, onType, onGuess, onHeckle, onAgain, onLeave, reconnecting }: TableProps) {
+function Table({ view, me, onStart, onSettings, onCustomize, oops, setOops, busy, typing, onType, onGuess, onHeckle, onAgain, onNextRanked, onLeave, reconnecting }: TableProps) {
   const [menu, setMenu] = useState(false)
   const seconds = useCountdown(view.nextRound?.inMs, view.round)
   const [draft, setDraft] = useState('')
@@ -574,6 +599,17 @@ function Table({ view, me, onStart, onSettings, onCustomize, oops, setOops, busy
   const [stamp, setStamp] = useState<Stamp | null>(null)
   const screen = useRef<HTMLElement>(null)
   const seen = useRef(view)
+  const shop = useShop()
+  const persistShop = useShopPersistence()
+
+  // Credit earned Heat once when a Hot Head match finishes.
+  useEffect(() => {
+    if (view.status !== 'over') return
+    const player = view.players.find(p => p.id === me)
+    if (!player) return
+    const earned = player.passes * 25 + player.solves * 100 + (view.winner === me ? 150 : 0)
+    if (earned > 0) creditRage(`party:${view.code}:${view.round}:${view.winner ?? 'none'}`, earned, persistShop)
+  }, [view.status, view.code, view.round, view.winner, view.players, me, persistShop])
 
   const over = view.status === 'over'
   const lobby = view.status === 'lobby'
@@ -700,7 +736,9 @@ function Table({ view, me, onStart, onSettings, onCustomize, oops, setOops, busy
           <button disabled={busy} onClick={onLeave}>Leave room</button>
           {oops && <p role="alert">{oops.says}</p>}
         </div>
-        <DailyButton />
+        <button type="button" className="daily-return" onClick={onLeave} disabled={busy}>
+          <Mark name="back" />Back to Hot Head
+        </button>
       </div>
     </main>
   )
@@ -752,7 +790,7 @@ function Table({ view, me, onStart, onSettings, onCustomize, oops, setOops, busy
           {view.status === 'playing' && view.settings.heartCap > 1 && self && !out &&
             <div className="my-hearts" role="status">
               <strong><span aria-hidden="true">♥</span> {self.lives}<span className="sr-only">{self.lives === 1 ? ' life' : ' lives'}</span></strong>
-              {self.lives < view.settings.heartCap && <span>{self.points}/{view.settings.pointsPerHeart} pts</span>}
+              {self.lives < view.settings.heartCap && <span>{self.points}/{view.settings.pointsPerHeart} Heat</span>}
             </div>}
           <div className="quip" role="status" hidden={over} data-complaint={oops ? '' : undefined}>
             <span className="sr-only">Norm says </span>
@@ -764,7 +802,7 @@ function Table({ view, me, onStart, onSettings, onCustomize, oops, setOops, busy
       {lobby ? (
         <LobbyControls {...{ view, me, busy, onStart, onCustomize, onSettings, oops }} />
       ) : over ? (
-        <Standings view={view} me={me} busy={busy} onAgain={onAgain} error={oops?.says} />
+        <Standings view={view} me={me} busy={busy} onAgain={onAgain} onNextRanked={onNextRanked} onLeave={onLeave} error={oops?.says} />
       ) : (
         <div className="play-area" data-duck={view.duck?.phase}>
           <div className="table">
@@ -795,7 +833,7 @@ function Table({ view, me, onStart, onSettings, onCustomize, oops, setOops, busy
             <Keyboard rows={activeTrick === 'blackout' ? [] : view.rows} disabled={busy} ready={draft.length === 5}
               dropped={view.dropped} cipher={cipherStyle} onPress={onKeyPress} />
           ) : (
-            <Heckles view={view} out={!!out} busy={busy} onThrow={onHeckle} />
+            <Heckles view={view} out={!!out} busy={busy} equippedTrap={shop.equippedTrap} onThrow={onHeckle} />
           )}
         </div>
       )}
@@ -828,9 +866,9 @@ function useCountdown(inMs: number | undefined, turn: string | number) {
   return seconds
 }
 
-type StandingsProps = { error?: string; view: PartyView; me: string; busy: boolean; onAgain: () => void }
+type StandingsProps = { error?: string; view: PartyView; me: string; busy: boolean; onAgain: () => void; onNextRanked: () => void; onLeave: () => void }
 
-function Standings({ view, me, busy, onAgain, error }: StandingsProps) {
+function Standings({ view, me, busy, onAgain, onNextRanked, onLeave, error }: StandingsProps) {
   const winner = view.players.find((p) => p.id === view.winner)
   const host = view.players.find((p) => p.id === view.host)
   const rated = !!view.settings.rated
@@ -893,14 +931,20 @@ function Standings({ view, me, busy, onAgain, error }: StandingsProps) {
         </table>
       </div>
       <div className="rematch">
-        {view.host === me ? (
+        {rated ? (
+          <button type="button" className="primary" onClick={onNextRanked} disabled={busy}>
+            {busy ? 'Matching…' : 'Find next match'}
+          </button>
+        ) : view.host === me ? (
           <button type="button" className="primary" onClick={onAgain} disabled={busy}>
             Play again
           </button>
         ) : (
           <p className="waiting">{host?.name} can start another one.</p>
         )}
-        <DailyButton />
+        <button type="button" className="daily-return" onClick={onLeave} disabled={busy}>
+          <Mark name="back" />Back to Hot Head
+        </button>
       </div>
     </div>
   )

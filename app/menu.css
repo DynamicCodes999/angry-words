@@ -558,7 +558,7 @@ dialog button.close {
   .game-tools button.link { min-width: 28px }
   .game:not(.party) header .game-title { font-size: clamp(20px, 5.7vw, 32px) }
 }
-a.daily-return, .menu-links a.daily-return {
+:is(a, button).daily-return, .menu-links a.daily-return {
   display: inline-flex;
   justify-content: center;
   align-items: center;
@@ -574,5 +574,5 @@ a.daily-return, .menu-links a.daily-return {
   box-shadow: 0 4px var(--ink);
   line-height: 1.25;
 }
-a.daily-return:hover { background: #ffdf70; color: var(--ink) }
-a.daily-return:active { translate: 0 3px; box-shadow: 0 1px var(--ink) }
+:is(a, button).daily-return:hover:not(:disabled) { background: #ffdf70; color: var(--ink) }
+:is(a, button).daily-return:active:not(:disabled) { translate: 0 3px; box-shadow: 0 1px var(--ink) }

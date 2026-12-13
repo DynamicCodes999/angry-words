@@ -7,6 +7,7 @@ import { Shantell_Sans } from 'next/font/google'
 import './globals.css'
 import './menu.css'
 import './choices.css'
+import './shop.css'
 
 const handwritten = Shantell_Sans({ subsets: ['latin'], variable: '--handwritten' })
 

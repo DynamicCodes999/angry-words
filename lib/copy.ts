@@ -233,7 +233,7 @@ export const fakeHint = (index: number): Line => ({
 })
 export const realHint = (day: string): Line => ({
   says: "fine. one hint.",
-  means: `You'll give up ${wordBonus(day)} points if you win.`,
+  means: `You'll give up ${wordBonus(day)} Heat if you win.`,
 })
 export const NO_APOLOGY: Line = { says: 'nah say sorry first', means: 'Tap "Sorry, Norm" to play again.', look: 'smug' }
 export const lostStreak = (days: number, answer: string): Line => ({
@@ -346,10 +346,33 @@ export function partyLine(view: PartyView, me: string): Line {
   const mine = view.holder === me
   if (view.duck?.phase === 'armed') {
     const culprit = view.duck.from === me ? 'You' : name(view.duck.from)
+    const kind = view.duck.kind ?? 'duck'
+    if (kind === 'ink') {
+      return {
+        says: `${culprit} threw an ink bomb!`,
+        means: mine ? 'Your letters are inked until all 5 are filled!' : `${holder}’s typing row is covered in ink!`,
+        look: 'smug',
+      }
+    }
+    if (kind === 'cipher') {
+      return {
+        says: `${culprit} cast a cipher hex!`,
+        means: mine ? 'Symbols on your keys! QWERTY spots still work.' : `${holder} is typing through unreadable symbols!`,
+        look: 'laughing',
+      }
+    }
     return {
       says: `${culprit} set a duck trap!`,
       means: mine ? 'Play an angry word or solve it, or you go twice!' : `${holder} goes twice unless they play an angry word or solve it.`,
       look: 'smug',
+    }
+  }
+  if (view.duck?.phase === 'spent' && view.duck.kind === 'steal' && view.heckle?.line === 2) {
+    const culprit = view.duck.from === me ? 'You' : name(view.duck.from)
+    return {
+      says: `${culprit} stole 4 seconds! MOVE IT!`,
+      means: mine ? 'Time thief shaved 4 seconds off your clock!' : `${holder} just lost 4 seconds!`,
+      look: 'laughing',
     }
   }
   if (view.duck?.phase === 'bounced') {

@@ -2,6 +2,7 @@ import 'server-only'
 import { readOutfit } from './outfit.ts'
 import { HECKLES } from './copy.ts'
 import { readRoomSettings } from './roomSettings.ts'
+import { isTrapId } from './shop.ts'
 import type { Move, PartyMove } from './types.ts'
 
 const REQUESTS_PER_MINUTE = 60
@@ -36,7 +37,7 @@ export function parseMove(text: string): Move | null {
   if (text.length > 100) return null
   try {
     const { type, word } = JSON.parse(text)
-    if (type === 'hint' || type === 'new') return { type }
+    if (type === 'hint' || type === 'truth' || type === 'new') return { type }
     if (type === 'guess' && typeof word === 'string' && /^[a-z]{5}$/.test(word)) return { type, word }
   } catch {
     // Not JSON, so not a move.
@@ -49,7 +50,7 @@ export const isRoomCode = (code: unknown): code is string => typeof code === 'st
 export function parsePartyMove(text: string): PartyMove | null {
   if (text.length > 512) return null
   try {
-    const { type, code, token, name, word, line, letters, auto, outfit: raw, settings: rules, listing, target, round, row } = JSON.parse(text)
+    const { type, code, token, name, word, line, trap, letters, auto, outfit: raw, settings: rules, listing, target, round, row } = JSON.parse(text)
     const outfit = readOutfit(raw)
     if (raw !== undefined && !outfit) return null
     if (auto !== undefined && typeof auto !== 'boolean') return null
@@ -81,9 +82,10 @@ export function parsePartyMove(text: string): PartyMove | null {
       return { type, code, token, word, ...(timed && { round, row }) }
     }
     if (type === 'heckle' && Number.isInteger(line) && line >= 0 && line < HECKLES.length) {
+      if (trap !== undefined && !isTrapId(trap)) return null
       if (!timed && target === undefined) return { type, code, token, line }
       if (!timed || typeof target !== 'string' || !/^[a-f0-9]{8}$/.test(target)) return null
-      return { type, code, token, line, target, round, row }
+      return { type, code, token, line, ...(trap && trap !== 'duck' ? { trap } : {}), target, round, row }
     }
     if (type === 'draft' && typeof letters === 'string' && /^[a-z]{0,5}$/.test(letters)) {
       return { type, code, token, letters, ...(timed && { round, row }) }

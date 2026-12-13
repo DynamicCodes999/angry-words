@@ -1,0 +1,353 @@
+/* Full-screen 3D Conrad's Legit Shop room layout & pawn-shop ledger theme. */
+body:has(.shop-page) {
+  background: #5a2920;
+  overflow: hidden;
+}
+
+.shop-page {
+  position: relative;
+  isolation: isolate;
+  display: grid;
+  height: 100dvh;
+  width: 100vw;
+  overflow: hidden;
+  padding: max(12px, env(safe-area-inset-top)) max(14px, env(safe-area-inset-right)) max(14px, env(safe-area-inset-bottom)) max(14px, env(safe-area-inset-left));
+  gap: 10px 14px;
+  grid-template:
+    'topbar topbar' auto
+    'sightline ledger' minmax(0, 1fr) / minmax(0, 1fr) min(430px, 38vw);
+}
+
+.shop-world {
+  position: fixed;
+  inset: 0;
+  z-index: -1;
+  background: #5a2920;
+  overflow: hidden;
+  contain: strict;
+}
+.shop-world canvas {
+  display: block;
+  width: 100%;
+  height: 100%;
+}
+
+.shop-topbar {
+  grid-area: topbar;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  pointer-events: none;
+}
+.shop-topbar > * { pointer-events: auto }
+
+.shop-back {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  padding: 8px 14px;
+  background: #fff4d8;
+  color: var(--ink);
+  border: 2.5px solid var(--ink);
+  border-radius: var(--wobble-small);
+  box-shadow: 0 3px var(--ink);
+  font-size: clamp(14px, 1.5vw, 17px);
+  font-weight: 800;
+  text-decoration: none;
+  transition: transform .12s;
+}
+.shop-back:hover { transform: translateY(-1px); background: #ffe8b0 }
+.shop-back:active { transform: translateY(2px); box-shadow: 0 1px var(--ink) }
+.shop-back .mark { width: 18px; height: 18px }
+
+.shop-top-right {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.shop-wallet {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 7px 14px;
+  background: linear-gradient(180deg, #ffe26b, #ffb830);
+  color: var(--ink);
+  border: 2.5px solid var(--ink);
+  border-radius: var(--wobble-small);
+  box-shadow: 0 3px var(--ink);
+  font-size: clamp(15px, 1.6vw, 18px);
+  font-weight: 850;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+/* Open 3D showroom sightline over Conrad + spotlighted podium */
+.shop-sightline {
+  grid-area: sightline;
+  position: relative;
+  min-width: 0;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  justify-content: flex-end;
+  align-items: flex-end;
+  pointer-events: none;
+}
+
+/* Comic speech balloon anchored directly to Conrad's 3D head with a pointer tail! */
+.con-bubble {
+  position: absolute;
+  left: var(--conrad-x, 12px);
+  top: var(--conrad-y, 12px);
+  z-index: 3;
+  max-width: min(320px, 86%);
+  margin: 0;
+  padding: 7px 13px;
+  background: #fffdf5;
+  color: var(--ink);
+  border: 2.5px solid var(--ink);
+  border-radius: var(--wobble);
+  box-shadow: 0 3px var(--ink);
+  font-size: clamp(12.5px, 1.3vw, 14.5px);
+  font-weight: 750;
+  line-height: 1.24;
+  text-align: left;
+  pointer-events: auto;
+}
+.con-bubble strong { color: #b92a22; font-weight: 900 }
+.con-bubble::before,
+.con-bubble::after {
+  content: '';
+  position: absolute;
+  left: var(--tail-x, 42px);
+  transform: translateX(-50%);
+  width: 0;
+  height: 0;
+  border-style: solid;
+}
+.con-bubble::before {
+  bottom: -13px;
+  border-width: 13px 10px 0 10px;
+  border-color: var(--ink) transparent transparent transparent;
+}
+.con-bubble::after {
+  bottom: -9px;
+  border-width: 10px 7.5px 0 7.5px;
+  border-color: #fffdf5 transparent transparent transparent;
+}
+
+.podium-spin {
+  position: absolute;
+  inset: 0;
+  z-index: 1;
+  cursor: grab;
+  touch-action: pan-y pinch-zoom;
+  user-select: none;
+  pointer-events: auto;
+}
+.podium-spin:active { cursor: grabbing }
+
+.podium-hud {
+  position: relative;
+  z-index: 2;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  pointer-events: auto;
+}
+
+.podium-label {
+  padding: 5px 12px;
+  background: #2b1d28ee;
+  color: #ffdf5c;
+  border: 2.5px solid #ffcb47;
+  border-radius: var(--wobble-small);
+  box-shadow: 0 2px var(--ink);
+  font-size: 13.5px;
+  font-weight: 850;
+}
+
+button.podium-flip {
+  padding: 6px 12px;
+  background: #ffda56;
+  color: var(--ink);
+  border: 2px solid var(--ink);
+  border-radius: var(--wobble-small);
+  box-shadow: 0 2px var(--ink);
+  font-size: 13.5px;
+  font-weight: 800;
+}
+button.podium-flip:hover { background: #ffe478 }
+
+/* Rich mahogany-and-brass themed pawn-shop showcase catalog */
+.shop-ledger {
+  grid-area: ledger;
+  min-width: 0;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  padding: 12px;
+  background: linear-gradient(180deg, #6b361e, #4f2514);
+  border: 3px solid var(--ink);
+  border-radius: var(--wobble);
+  box-shadow: 0 6px var(--ink), inset 0 0 0 3px #d99b38;
+}
+
+.ledger-awning {
+  margin-bottom: 10px;
+  padding: 10px 13px;
+  background: repeating-linear-gradient(
+    -45deg,
+    #b82520,
+    #b82520 14px,
+    #9c1e1a 14px,
+    #9c1e1a 28px
+  );
+  border: 2.5px solid var(--ink);
+  border-radius: var(--wobble-small);
+  box-shadow: 0 3px var(--ink), inset 0 0 0 2px #ffcb4788;
+  text-align: center;
+}
+.ledger-awning h1 {
+  margin: 0;
+  font-size: clamp(20px, 2.2vw, 26px);
+  line-height: 1.05;
+  color: #ffdf5c;
+  text-shadow: 0 2px 0 var(--ink);
+}
+.ledger-sub {
+  margin: 3px 0 0;
+  font-size: 12.5px;
+  font-weight: 750;
+  color: #fff2cc;
+}
+
+.shop-ledger .shop-tabs {
+  margin-bottom: 9px;
+}
+.shop-ledger .shop-tabs button {
+  background: #f5dfb0;
+  border: 2px solid var(--ink);
+  color: var(--ink);
+}
+.shop-ledger .shop-tabs button[aria-selected='true'] {
+  background: linear-gradient(180deg, #ffe26b, #ffbe3b);
+  box-shadow: 0 2px var(--ink), inset 0 0 0 1.5px #fff7cf;
+}
+
+.ledger-scroll {
+  flex: 1 1 auto;
+  min-width: 0;
+  min-height: 0;
+  overflow-y: auto;
+  overflow-x: hidden;
+  overscroll-behavior: contain;
+  padding: 8px;
+  background-color: #fff6e2;
+  background-image: radial-gradient(#d1ad7458 1px, transparent 1.3px);
+  background-size: 13px 13px;
+  border: 2.5px solid var(--ink);
+  border-radius: var(--wobble-small);
+  box-shadow: inset 0 3px 0 #d9b88580;
+}
+
+.shop-card.has-thumb {
+  grid-template-columns: 44px minmax(0, 1fr) auto;
+  gap: 8px;
+  padding: 8px 9px;
+  background: #fffdf7;
+}
+.shop-card.has-thumb[data-selected='true'] {
+  background: #fff2c4;
+  border-color: var(--ink);
+  box-shadow: 0 2px var(--ink), inset 0 0 0 2px #f2a92c88;
+}
+
+button.shop-thumb {
+  display: grid;
+  place-items: center;
+  width: 44px;
+  height: 44px;
+  padding: 4px;
+  background: radial-gradient(circle at 50% 40%, #fff8db, #ffd57a);
+  border: 2px solid var(--ink);
+  border-radius: 10px;
+  box-shadow: 0 2px var(--ink);
+  flex: none;
+}
+button.shop-thumb svg {
+  width: 32px;
+  height: 32px;
+  display: block;
+}
+
+.shop-ledger .shop-card button.shop-action {
+  padding: 6px 10px;
+  font-size: 13.5px;
+}
+
+.shop-ledger .shop-note {
+  margin-top: 8px;
+  color: #f6dec0;
+  font-weight: 650;
+}
+
+/* Mobile & portrait tablet layout: wide 3D shop window on top, themed showcase catalog below */
+@media (max-width: 899px) {
+  .shop-page {
+    padding: max(10px, env(safe-area-inset-top)) 10px max(10px, env(safe-area-inset-bottom));
+    gap: 8px;
+    grid-template:
+      'topbar' auto
+      'sightline' minmax(225px, 1.08fr)
+      'ledger' minmax(220px, 0.92fr) / minmax(0, 1fr);
+  }
+  .shop-ledger {
+    padding: 8px;
+  }
+  .ledger-awning {
+    display: none;
+  }
+  .shop-ledger .shop-tabs {
+    margin-bottom: 6px;
+  }
+  .ledger-scroll {
+    padding: 6px;
+  }
+  .con-bubble {
+    max-width: min(270px, 84%);
+    padding: 5px 10px;
+    font-size: 12px;
+  }
+  .podium-label {
+    font-size: 12px;
+    padding: 4px 9px;
+  }
+  button.podium-flip {
+    font-size: 12px;
+    padding: 4px 9px;
+  }
+  .shop-card.has-thumb {
+    grid-template-columns: 38px minmax(0, 1fr) auto;
+    gap: 7px;
+    padding: 7px 8px;
+  }
+  button.shop-thumb {
+    width: 38px;
+    height: 38px;
+  }
+  button.shop-thumb svg {
+    width: 28px;
+    height: 28px;
+  }
+  .shop-ledger .shop-card button.shop-action {
+    padding: 5px 9px;
+    font-size: 12.5px;
+  }
+  .shop-ledger .shop-note {
+    margin-top: 5px;
+    font-size: 11px;
+  }
+}

@@ -17,7 +17,7 @@ const rules = [
   ['turnSeconds', 'Turn time'],
   ['seats', 'Seats'],
   ['heartCap', 'Heart cap'],
-  ['pointsPerHeart', 'Points per heart'],
+  ['pointsPerHeart', 'Heat per heart'],
 ] as const
 
 function Sliders() {
@@ -111,10 +111,10 @@ export function RoomSettingsButton({ settings, count, onSave, busy, error }: Pro
         <p className="heart-info">
           <svg aria-hidden="true" viewBox="0 0 26 24"><path d="M13 22Q1 14 1 8C1 1 9-1 13 6C18-1 25 2 25 8Q25 14 13 22Z" stroke="currentColor" strokeWidth="2" fill="#ef4533" /><path d="M5 8Q5 5 8 5" stroke="white" strokeWidth="2" fill="none" strokeLinecap="round" /></svg>
           <span>
-            {HEART_POINTS.pass} points for a pass, {HEART_POINTS.angry} for an angry pass or {HEART_POINTS.solve} for a solve.
+            {HEART_POINTS.pass} Heat for a pass, {HEART_POINTS.angry} for an angry pass or {HEART_POINTS.solve} for a solve.
             {' '}{current.heartCap === 1
               ? 'A one‑heart cap turns off extra lives.'
-              : 'You only earn points below the heart cap.'}
+              : 'You only earn Heat below the heart cap.'}
           </span>
         </p>
         {crowded && <p role="alert">You need at least {count} seats for everyone here.</p>}

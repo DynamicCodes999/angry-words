@@ -261,7 +261,7 @@ test('tile bonuses and quoted hint costs match the actual score on every weekday
     assert.equal(bonus, date === 12 ? 100 : 50)
     assert.equal(totalOf(toView({ ...won, guesses: ['anger'] })), bonus)
     assert.equal(totalOf(toView(won)) - totalOf(toView({ ...won, hinted: true })), bonus)
-    assert.match(realHint(day).means!, new RegExp(`${bonus} points`))
+    assert.match(realHint(day).means!, new RegExp(`${bonus} Heat`))
   }
 })
 

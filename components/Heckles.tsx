@@ -1,5 +1,6 @@
 import { memo } from 'react'
 import { HECKLES } from '@/lib/copy'
+import { effectiveTrap, trapById, type TrapId } from '@/lib/shop'
 import { DUCK, type PartyView } from '@/lib/types'
 
 /** Match the things that fly across the table. */
@@ -23,24 +24,59 @@ const drawings = [
   </g>,
 ]
 
-type Props = { view: PartyView; busy: boolean; onThrow: (line: number) => void; out: boolean }
+const trapIcons: Record<TrapId, React.ReactNode> = {
+  duck: drawings[2],
+  ink: (
+    <g>
+      <path fill="#26211f" d="M32 10c7 8 18 15 20 26 2 11-7 20-20 20S10 47 12 36c2-11 13-18 20-26Z" />
+      <circle cx="52" cy="18" r="4.5" fill="#26211f" />
+      <circle cx="13" cy="20" r="3.5" fill="#26211f" />
+      <path stroke="#fffdf6" strokeWidth="3.5" d="M24 34q-2 6 3 10" />
+    </g>
+  ),
+  cipher: (
+    <g>
+      <rect x="10" y="10" width="44" height="44" rx="10" fill="#a268f0" />
+      <path stroke="#fffdf6" strokeWidth="4" d="M22 24l10-6 10 6-10 6-10-6Zm0 16h20M32 30v14" />
+    </g>
+  ),
+  steal: (
+    <g>
+      <circle cx="32" cy="35" r="20" fill="#ff6b35" />
+      <circle cx="32" cy="35" r="14" fill="#fffaf0" />
+      <path d="M24 10h16M32 10v5M32 27v8l7 4" />
+      <path stroke="#d42a1e" strokeWidth="4" d="M46 16l8-6" />
+    </g>
+  ),
+}
 
-export const Heckles = memo(function Heckles({ view, busy, onThrow, out }: Props) {
+type Props = {
+  view: PartyView
+  busy: boolean
+  equippedTrap: TrapId
+  onThrow: (line: number, trap?: TrapId) => void
+  out: boolean
+}
+
+export const Heckles = memo(function Heckles({ view, busy, equippedTrap, onThrow, out }: Props) {
+  const activeTrap = effectiveTrap(equippedTrap, !!view.settings.rated)
+  const swappedForRanked = activeTrap !== equippedTrap
+  const trapMeta = trapById(activeTrap)
   const armed = view.duck?.phase === 'armed'
-  const prompt = armed ? 'Duck trap set!' : view.heckle ? 'Let him catch his breath…'
-    : !view.duck ? 'Make them guess twice!' : out ? 'You’re out. Get even!' : 'Throw something at Norm!'
+  const prompt = armed ? `${trapById(view.duck?.kind ?? 'duck').name} set!` : view.heckle ? 'Let him catch his breath…'
+    : !view.duck ? `Drop your ${trapMeta.name.toLowerCase()}!` : out ? 'You’re out. Get even!' : 'Throw something at Norm!'
   return (
-    <div className="heckles" role="group" aria-label="Throws and duck trap">
+    <div className="heckles" role="group" aria-label="Throws and trap">
       <p>{prompt}</p>
       {HECKLES.map(({ item }, i) => (
-        <button type="button" key={item} onClick={() => onThrow(i)}
+        <button type="button" key={item} onClick={() => onThrow(i, i === DUCK ? activeTrap : undefined)}
           className={i === DUCK ? 'duck-trap' : undefined}
-          title={i === DUCK ? 'Once per round. The next ordinary pass bounces back to the same player.' : undefined}
+          title={i === DUCK ? (swappedForRanked ? `${trapById(equippedTrap).name} is banned in Ranked. Using Duck trap.` : trapMeta.blurb) : undefined}
           disabled={busy || !!view.heckle || (i === DUCK && !!view.duck)}>
           <svg aria-hidden="true" viewBox="0 0 64 64" fill="none" stroke="currentColor" strokeWidth="3.2" strokeLinejoin="round" strokeLinecap="round">
-            {drawings[i]}
+            {i === DUCK ? trapIcons[activeTrap] : drawings[i]}
           </svg>
-          {i !== DUCK ? item : view.duck ? armed ? 'Trap set' : 'Trap used' : 'Duck trap'}
+          {i !== DUCK ? item : view.duck ? armed ? 'Trap set' : 'Trap used' : trapMeta.name}
         </button>
       ))}
     </div>

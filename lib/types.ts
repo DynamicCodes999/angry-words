@@ -1,6 +1,7 @@
 import type { Outfit } from './outfit.ts'
 import type { PartyTrick, RatedSummary, RankFlex } from './rankTiers.ts'
 import type { RoomSettings } from './roomSettings.ts'
+import type { TrapId } from './shop.ts'
 
 /** The faces Norm makes. */
 export type Look = 'mad' | 'happy' | 'laughing' | 'smug'
@@ -44,7 +45,7 @@ export type View = {
   wild?: string
 }
 
-export type Move = { type: 'guess'; word: string } | { type: 'hint' } | { type: 'new' }
+export type Move = { type: 'guess'; word: string } | { type: 'hint' } | { type: 'truth' } | { type: 'new' }
 
 /** Rubber duck's index in HECKLES. */
 export const DUCK = 2
@@ -102,8 +103,8 @@ export type PartyView = {
   nextRound: { inMs: number; first: string | null } | null
   /** A spectator tossed something at Norm. `line` picks from the heckles, `at` tells one yell from the next. */
   heckle: { from: string; line: number; at: number } | null
-  /** The whole room gets one duck trap each round. It outlasts the throw animation. */
-  duck?: { from: string; target: string; phase: 'armed' | 'bounced' | 'spent' }
+  /** The whole room gets one trap each round (duck bounce, ink bomb, cipher hex, or time thief). */
+  duck?: { from: string; target: string; phase: 'armed' | 'bounced' | 'spent'; kind?: TrapId }
   winner: string | null
   /** Settled Elo deltas after a Rated match finishes. */
   ratedResult?: RatedSummary
@@ -125,5 +126,5 @@ export type PartyMove =
   | { type: 'outfit'; code: string; token: string; outfit: Outfit }
   | { type: 'start' | 'again' | 'leave'; code: string; token: string }
   | { type: 'guess'; code: string; token: string; word: string; round?: number; row?: number }
-  | { type: 'heckle'; code: string; token: string; line: number; target?: string; round?: number; row?: number }
+  | { type: 'heckle'; code: string; token: string; line: number; trap?: TrapId; target?: string; round?: number; row?: number }
   | { type: 'draft'; code: string; token: string; letters: string; round?: number; row?: number }

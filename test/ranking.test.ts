@@ -110,10 +110,53 @@ test('ratedQuickplay pairs players, settles ratings atomically once on timeout, 
   assert.equal(board[0].rating, 1020)
   assert.equal(board[1].rating, 980)
 
-  // Rematch clears ratedResult and refreshes updated ratings into the lobby.
-  const rematch = await act({ type: 'again', code: first.seat.code, token: first.seat.token }, endAt + 2000, { id: idA })
-  assert.equal(rematch.view.ratedResult, undefined)
-  assert.equal(rematch.view.players.find(p => p.id === winnerId)?.rating, 1020)
+  // Ranked rooms block rematch farming; players queue a fresh match instead.
+  await assert.rejects(
+    act({ type: 'again', code: first.seat.code, token: first.seat.token }, endAt + 2000, { id: idA }),
+    /new Ranked match/,
+  )
+})
+
+test('ratedQuickplay prefers the open Ranked lobby closest to your Elo', async () => {
+  clearLocalRanks()
+  const now = 700_000
+  // Seed two open Ranked lobbies at different Elo ratings by settling a match first,
+  // or by placing a higher-rated player and a lower-rated player in separate open lobbies.
+  const highId = 'guest:' + '1'.repeat(32)
+  const lowId = 'guest:' + '2'.repeat(32)
+  const seekerId = 'guest:' + '3'.repeat(32)
+
+  // Play one match between highId and lowId so highId is 1020 and lowId is 980.
+  const seedA = await act({ type: 'ratedQuickplay', name: 'High' }, now, { id: highId })
+  const seedB = await act({ type: 'ratedQuickplay', name: 'Low' }, now + 50, { id: lowId })
+  await act({ type: 'start', code: seedA.seat!.code, token: seedA.seat!.token }, now + 100, { id: highId })
+  // Low forfeits so High becomes 1020 and Low becomes 980.
+  await act({ type: 'leave', code: seedB.seat!.code, token: seedB.seat!.token }, now + 200, { id: lowId })
+  await act({ type: 'leave', code: seedA.seat!.code, token: seedA.seat!.token }, now + 250, { id: highId })
+
+  // Play a second quick match for High vs seekerId? Even simpler: let seekerId win one match vs lowId so seeker is 1018 (closest to 1020!).
+  const s1 = await act({ type: 'ratedQuickplay', name: 'Seeker' }, now + 300, { id: seekerId })
+  const s2 = await act({ type: 'ratedQuickplay', name: 'Low' }, now + 350, { id: lowId })
+  await act({ type: 'start', code: s1.seat!.code, token: s1.seat!.token }, now + 400, { id: seekerId })
+  await act({ type: 'leave', code: s2.seat!.code, token: s2.seat!.token }, now + 450, { id: lowId })
+  await act({ type: 'leave', code: s1.seat!.code, token: s1.seat!.token }, now + 500, { id: seekerId })
+
+  // Now open two separate Ranked lobbies: Low (~962) first, High (1020) second.
+  const lowLobby = await act({ type: 'ratedQuickplay', name: 'Low' }, now + 600, { id: lowId })
+  const highLobby = await act({ type: 'create', name: 'Temp' }, now + 610, { id: highId })
+  // Use a separate helper: create Low lobby, then High creates a casual? No, High can't join Low if we want 2 open lobbies,
+  // so make Low lobby have same name as High? Even cleaner: test High lobby vs a 3rd player (fresh 1000) vs Low (~962)!
+  await act({ type: 'leave', code: highLobby.seat!.code, token: highLobby.seat!.token }, now + 620, { id: highId })
+  const midId = 'guest:' + '4'.repeat(32)
+  // Low lobby is open with rating ~962. Put High in a second open lobby by having Mid join Low? No, keep Low open and open High with name clash avoided.
+  // Actually, High calling ratedQuickplay with name 'Low' skips Low's lobby (name clash) and opens a second Ranked lobby at 1020!
+  const highOpen = await act({ type: 'ratedQuickplay', name: 'Low' }, now + 650, { id: highId })
+  assert.notEqual(highOpen.view.code, lowLobby.view.code)
+
+  // Seeker (~1018) queues Rated Quickplay -> must match into High's 1020 lobby instead of Low's ~962 lobby!
+  const matched = await act({ type: 'ratedQuickplay', name: 'Seeker' }, now + 700, { id: seekerId })
+  assert.equal(matched.view.code, highOpen.view.code)
+  assert.ok((await getRankProfile(midId)).rating === 1000)
 })
 
 test('same rating identity in multiple seats cannot farm Elo', async () => {

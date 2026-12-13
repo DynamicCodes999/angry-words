@@ -23,6 +23,8 @@ export type Game = {
   answer: string
   guesses: string[]
   hinted: boolean
+  /** Row indices exposed early by a Daily Truth Lens power-up. */
+  exposed?: number[]
   /** Per-player secret letter on Wild Wednesday. Stays gray on every non-winning guess. */
   wild?: string
 }
@@ -59,6 +61,13 @@ export function applyMove(game: Game, move: Move): Game {
   }
   if (!playing) throw new Nope("this round is over.")
   if (move.type === 'hint') return { ...game, hinted: true }
+  if (move.type === 'truth') {
+    const row = game.guesses.length - 1
+    if (row < 0) throw new Nope('Guess a word first.')
+    const perRow = eventOn(game.day)?.lies ?? LIES_PER_ROW
+    if (!perRow[row] || game.exposed?.includes(row)) throw new Nope('Nothing to expose on that row.')
+    return { ...game, exposed: [...(game.exposed ?? []), row] }
+  }
   if (!DICTIONARY.has(move.word)) throw new Nope("that's not a word. try another.")
   if (game.daily && !ANGRY_WORDS.has(move.word)) {
     throw new Nope("Give me a word about anger or conflict.")
@@ -110,7 +119,8 @@ export function mark(guess: string, answer: string): Mark[] {
 
 function rowOf(game: Game, row: number, truths?: readonly Mark[][], wild?: string): Row {
   const perRow = eventOn(game.day)?.lies ?? LIES_PER_ROW
-  const marked = markRow(game, row, perRow[row], statusOf(game) === 'playing' && row === game.guesses.length - 1, truths, wild)
+  const lying = statusOf(game) === 'playing' && row === game.guesses.length - 1 && !game.exposed?.includes(row)
+  const marked = markRow(game, row, perRow[row], lying, truths, wild)
   if (game.daily) marked.rarity = rarityOf(marked.word)
   return marked
 }

@@ -1,0 +1,200 @@
+/* Shared Conrad's Legit Shop trigger button, catalog card styles, and Daily power-up buttons. */
+.shop-trigger,
+a.link.shop-trigger,
+button.link.shop-trigger {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 5px;
+  min-height: 40px;
+  color: var(--ink);
+  font-size: 15px;
+  font-weight: 750;
+  text-decoration: none;
+  text-underline-offset: 3px;
+}
+.shop-trigger > span:first-of-type { text-decoration: underline }
+.shop-trigger .heat-pill,
+.shop-balance {
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+  padding: 2px 8px;
+  background: #ffda56;
+  border: 2px solid var(--ink);
+  border-radius: var(--wobble-small);
+  font-size: 13px;
+  font-weight: 850;
+  font-variant-numeric: tabular-nums;
+  text-decoration: none;
+}
+.shop-trigger svg { width: 20px; height: 20px; flex: none }
+.shop-trigger:hover:not(:disabled) { color: var(--red) }
+
+dialog.shop-dialog {
+  width: min(500px, 94vw);
+  max-height: calc(100dvh - 26px);
+  overflow: auto;
+  overscroll-behavior: contain;
+  padding: clamp(14px, 4.5vw, 22px);
+  background-color: #fffaf0;
+  background-image: radial-gradient(#dbbd8a57 1px, transparent 1.3px);
+  background-size: 14px 14px;
+}
+.shop-dialog::backdrop { background: #28180ec2 }
+.shop-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 8px;
+  padding-right: 40px;
+  margin-bottom: 10px;
+}
+.shop-head h2 { font-size: clamp(19px, 5.2vw, 25px); margin: 0 }
+.shop-balance { font-size: 14px; padding: 4px 10px; box-shadow: 0 2px var(--ink); white-space: nowrap }
+
+.shop-tabs {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 6px;
+  margin-bottom: 12px;
+}
+.shop-tabs button {
+  padding: 7px 4px;
+  font-size: clamp(12px, 3.2vw, 14px);
+  font-weight: 800;
+  background: #fff3cf;
+  box-shadow: 0 2px var(--ink);
+}
+.shop-tabs button[aria-selected='true'] { background: #ffda56 }
+
+.shop-stage {
+  position: relative;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  background: #ffda66;
+  border: 2.5px solid var(--ink);
+  border-radius: var(--wobble);
+  padding: 6px 10px 8px;
+  margin-bottom: 10px;
+  isolation: isolate;
+}
+.shop-stage::before {
+  content: '';
+  position: absolute;
+  inset: 4% 12%;
+  background: #fffced9c;
+  clip-path: polygon(50% 12%,69% 0,67% 19%,91% 6%,77% 32%,99% 30%,83% 49%,99% 68%,74% 63%,86% 91%,62% 77%,63% 97%,50% 84%,36% 100%,36% 81%,12% 96%,21% 68%,0 73%,16% 52%,0 40%,21% 34%,7% 10%,32% 21%,29% 0);
+  z-index: -1;
+}
+.shop-stage .turntable { position: relative; min-width: 0 }
+.shop-stage .stage[data-preview] { width: 100%; height: clamp(150px, 27svh, 215px) }
+.shop-stage:not([data-duo]) .stage[data-preview] { height: clamp(138px, 23svh, 184px) }
+.bill-quip {
+  position: relative;
+  margin: 0 auto 2px;
+  padding: 5px 11px;
+  max-width: 100%;
+  background: #fffdf5;
+  border: 2px solid var(--ink);
+  border-radius: var(--wobble-small);
+  box-shadow: 0 2px var(--ink);
+  font-size: clamp(12.5px, 3.2vw, 13.5px);
+  font-weight: 700;
+  line-height: 1.25;
+  text-align: center;
+  color: var(--ink);
+}
+.bill-quip strong { color: #1d6b42; font-weight: 900 }
+.shop-stage .spin-control { position: absolute; inset: 0; cursor: grab; touch-action: pan-y pinch-zoom; user-select: none }
+.shop-stage .spin-control:active { cursor: grabbing }
+.shop-stage-foot {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  margin-top: 2px;
+}
+.shop-stage-foot strong { font-size: 17px; font-weight: 850 }
+.shop-stage-foot button.link { color: var(--ink); font-weight: 700; min-height: 32px }
+
+.shop-list {
+  display: grid;
+  gap: 8px;
+  list-style: none;
+  padding: 0;
+  margin: 0;
+}
+.shop-card {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 8px;
+  padding: 10px 12px;
+  background: #fffdf6;
+  border: 2px solid var(--ink);
+  border-radius: var(--wobble-small);
+  box-shadow: 0 2px var(--ink);
+  text-align: left;
+}
+.shop-card[data-selected='true'] { background: #fff6d4; border-width: 2.5px }
+.shop-card-info { display: grid; gap: 2px; min-width: 0; cursor: pointer }
+.shop-card-title {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 6px;
+  font-size: 16px;
+  font-weight: 850;
+}
+.shop-card p { font-size: 13px; color: #57453a; line-height: 1.25 }
+.shop-tag {
+  display: inline-block;
+  font-size: 10.5px;
+  font-weight: 850;
+  padding: 2px 6px;
+  border: 1.5px solid var(--ink);
+  border-radius: 6px;
+  line-height: 1.1;
+}
+.shop-tag[data-mode='ranked'] { background: #c5f0cb; color: #194d23 }
+.shop-tag[data-mode='casual'] { background: #ffe0b2; color: #66350c }
+.shop-tag[data-mode='stock'] { background: #e8e0ff; color: #36226b }
+
+.shop-card button.shop-action {
+  padding: 7px 12px;
+  font-size: 14px;
+  font-weight: 800;
+  white-space: nowrap;
+  background: #ffda56;
+  box-shadow: 0 2px var(--ink);
+}
+.shop-card button.shop-action[data-equipped='true'] { background: #c5f0cb }
+.shop-card button.shop-action[data-buy='true'] { background: var(--red); color: #fff }
+.shop-card button.shop-action[data-short='true'] { opacity: 0.65 }
+.shop-card button.shop-action:disabled { opacity: 0.55 }
+
+.shop-note {
+  margin-top: 10px;
+  font-size: 12.5px;
+  color: #5e4c41;
+  text-align: center;
+  line-height: 1.3;
+}
+
+/* Daily power-up buttons in .asks */
+.asks button.powerup-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 4px 10px;
+  font-size: 13.5px;
+  font-weight: 800;
+  background: #ffdf6b;
+  color: var(--ink);
+  border: 2px solid var(--ink);
+  border-radius: var(--wobble-small);
+  box-shadow: 0 2px var(--ink);
+}
+.asks button.powerup-btn:hover:not(:disabled) { background: #ffe993 }

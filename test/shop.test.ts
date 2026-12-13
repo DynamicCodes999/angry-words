@@ -1,0 +1,130 @@
+import '../scripts/in-memory.ts'
+import assert from 'node:assert/strict'
+import { test } from 'node:test'
+import { applyMove as applySolo, dealDaily, Nope, toView } from '../lib/game.ts'
+import { parseMove, parsePartyMove } from '../lib/guard.ts'
+import { preset, readOutfit, unlockedOutfit } from '../lib/outfit.ts'
+import { applyMove as applyParty, toPartyView, type Room } from '../lib/party.ts'
+import { DEFAULT_SETTINGS, ratedSettings } from '../lib/roomSettings.ts'
+import {
+  buyGear,
+  buyPowerup,
+  buyTrap,
+  consumePowerup,
+  creditRage,
+  effectiveTrap,
+  EMPTY_SHOP,
+  equipTrap,
+  SHOP_GEAR,
+  writeShop,
+} from '../lib/shop.ts'
+
+test("Conrad's Legit Shop wallet credits once per ID, buys 3D gear, traps, and power-ups, and enforces Ranked trap bans", () => {
+  writeShop(EMPTY_SHOP, false)
+  creditRage('daily:2026-06-01', 600, false)
+  // Duplicate ID must not double-credit.
+  assert.equal(creditRage('daily:2026-06-01', 600, false).rage, 600)
+
+  // Can't buy item costing more than balance.
+  assert.equal(buyGear(5, false).ok, false)
+
+  // Buy Devil horns (250) -> 350 Rage left.
+  const g = buyGear(1, false)
+  assert.equal(g.ok, true)
+  assert.equal(g.state.rage, 350)
+  assert.deepEqual(g.state.gear, [1])
+
+  // Buy Ink bomb (350) -> 0 Rage left, auto-equipped.
+  const t = buyTrap('ink', false)
+  assert.equal(t.ok, true)
+  assert.equal(t.state.rage, 0)
+  assert.equal(t.state.equippedTrap, 'ink')
+  assert.equal(effectiveTrap('ink', true), 'ink')
+  assert.equal(effectiveTrap('cipher', true), 'duck')
+  assert.equal(effectiveTrap('steal', true), 'duck')
+  assert.equal(effectiveTrap('cipher', false), 'cipher')
+  assert.equal(equipTrap('duck', false).equippedTrap, 'duck')
+
+  // Buy and consume Daily power-ups.
+  creditRage('party:match-1', 300, false)
+  assert.equal(buyPowerup('truth', false).state.powerups.truth, 1)
+  assert.equal(buyPowerup('shield', false).state.powerups.shield, 1)
+  assert.equal(consumePowerup('truth', false), true)
+  assert.equal(consumePowerup('truth', false), false)
+})
+
+test('shopGear validates cleanly on Outfit and survives reward stripping', () => {
+  const base = preset(2)
+  for (const item of SHOP_GEAR) {
+    const equipped = { ...base, shopGear: item.id }
+    assert.deepEqual(readOutfit(equipped), equipped)
+    assert.deepEqual(unlockedOutfit({ ...equipped, reward: 6 }, 0), equipped)
+  }
+  assert.deepEqual(readOutfit({ ...base, shopGear: 0 }), base)
+  assert.equal(readOutfit({ ...base, shopGear: 99 }), null)
+  assert.equal(readOutfit({ ...base, shopGear: -1 }), null)
+})
+
+test('Daily Truth Lens exposes the newest hidden lie without spending a guess', () => {
+  assert.deepEqual(parseMove(JSON.stringify({ type: 'truth' })), { type: 'truth' })
+  // Pick a regular Monday with 1 lie on row 2.
+  let game = { ...dealDaily('2026-06-01'), answer: 'wrath' }
+  game = applySolo(game, { type: 'guess', word: 'anger' })
+  // Row 0 is honest -> truth move rejected.
+  assert.throws(() => applySolo(game, { type: 'truth' }), Nope)
+  game = applySolo(game, { type: 'guess', word: 'brawl' })
+  assert.equal(toView(game).rows[1].hiddenLies, 1)
+  // Truth lens reveals the hidden lie immediately with still only 2 guesses used.
+  game = applySolo(game, { type: 'truth' })
+  const view = toView(game)
+  assert.equal(view.rows.length, 2)
+  assert.equal(view.rows[1].hiddenLies, 0)
+  assert.equal(view.rows[1].lies.length, 1)
+  // Using truth again on the same row fails cleanly.
+  assert.throws(() => applySolo(game, { type: 'truth' }), Nope)
+})
+
+test('swappable Hot Head traps apply ink, cipher, and time steal, while Ranked bans casual-only traps', () => {
+  const token = 'b'.repeat(32)
+  const parsed = parsePartyMove(JSON.stringify({ type: 'heckle', code: 'BCDF', token, line: 2, trap: 'steal', target: 'aaaaaaaa', round: 1, row: 0 }))
+  assert.ok(parsed && parsed.type === 'heckle' && parsed.trap === 'steal')
+  assert.equal(parsePartyMove(JSON.stringify({ type: 'heckle', code: 'BCDF', token, line: 2, trap: 'fake', target: 'aaaaaaaa', round: 1, row: 0 })), null)
+
+  const makeRoom = (rated: boolean): Room => ({
+    code: 'BCDF', seed: 'trap-test', settings: rated ? ratedSettings(2) : DEFAULT_SETTINGS,
+    status: 'playing', host: 'a', round: 1, answer: 'wrath', guesses: [],
+    holder: 'a', direction: 1, reversed: false, fuseLit: 0, turnEndsAt: 20_000, ended: null, heckle: null, winner: null,
+    players: [
+      { id: 'a', token: 'a'.repeat(32), name: 'A', out: false, left: false, solves: 0, rating: 1000 },
+      { id: 'b', token: 'b'.repeat(32), name: 'B', out: false, left: false, solves: 0, rating: 1000 },
+    ],
+  })
+
+  // Casual Ink bomb forces ink trick on the holder.
+  const inkRoom = makeRoom(false)
+  applyParty(inkRoom, inkRoom.players[1], { type: 'heckle', code: 'BCDF', token, line: 2, trap: 'ink', target: 'a', round: 1, row: 0 }, 5_000)
+  assert.equal(toPartyView(inkRoom, 5_000).trick, 'ink')
+
+  // Casual Cipher hex forces wingdings on the holder.
+  const cipherRoom = makeRoom(false)
+  applyParty(cipherRoom, cipherRoom.players[1], { type: 'heckle', code: 'BCDF', token, line: 2, trap: 'cipher', target: 'a', round: 1, row: 0 }, 5_000)
+  assert.equal(toPartyView(cipherRoom, 5_000).trick, 'wingdings')
+
+  // Casual Time thief shaves 4 seconds off turnEndsAt (20_000 -> 16_000), floored at 5s remaining.
+  const stealRoom = makeRoom(false)
+  applyParty(stealRoom, stealRoom.players[1], { type: 'heckle', code: 'BCDF', token, line: 2, trap: 'steal', target: 'a', round: 1, row: 0 }, 5_000)
+  assert.equal(stealRoom.turnEndsAt, 16_000)
+
+  // Ranked blocks Cipher hex and Time thief, but allows Ink bomb.
+  const rankedRoom = makeRoom(true)
+  assert.throws(
+    () => applyParty(rankedRoom, rankedRoom.players[1], { type: 'heckle', code: 'BCDF', token, line: 2, trap: 'cipher', target: 'a', round: 1, row: 0 }, 5_000),
+    /banned in Ranked/,
+  )
+  assert.throws(
+    () => applyParty(rankedRoom, rankedRoom.players[1], { type: 'heckle', code: 'BCDF', token, line: 2, trap: 'steal', target: 'a', round: 1, row: 0 }, 5_000),
+    /banned in Ranked/,
+  )
+  applyParty(rankedRoom, rankedRoom.players[1], { type: 'heckle', code: 'BCDF', token, line: 2, trap: 'ink', target: 'a', round: 1, row: 0 }, 5_000)
+  assert.equal(toPartyView(rankedRoom, 5_000).trick, 'ink')
+})

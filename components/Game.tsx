@@ -18,6 +18,8 @@ import { eventOn, wordBonus } from '@/lib/events'
 import { Norm } from './Norm'
 import { levelsUpTo, scatterBoard, slam, tossNorm } from './rage'
 import { Results } from './Results'
+import { consumePowerup, creditRage, seedShopFromTally } from '@/lib/shop'
+import { useShop, useShopPersistence } from './Shop'
 import * as sound from './sound'
 import { SoundButton } from './SoundButton'
 import { Welcome } from './Welcome'
@@ -40,6 +42,8 @@ export function Game({ start, initialMenu }: { start: View; initialMenu?: boolea
   const session = useRef(EMPTY_TALLY)
   const { choices, ready, storageAvailable } = usePrivacy()
   const rememberStats = ready && storageAvailable && choices.stats
+  const persistShop = useShopPersistence()
+  const shop = useShop()
 
   // Norm
   const [line, setLine] = useState<Line>(() => normSays(start))
@@ -84,6 +88,7 @@ export function Game({ start, initialMenu }: { start: View; initialMenu?: boolea
     if (!ready) return
     if (rememberStats) session.current = EMPTY_TALLY
     const before = rememberStats ? readTally() : session.current
+    if (before.total > 0) seedShopFromTally(before.total, persistShop)
     if (!result || (result.daily ? before.lastDay >= result.day : before.lastPractice === result.id)) {
       setTally(before)
       return
@@ -92,10 +97,12 @@ export function Game({ start, initialMenu }: { start: View; initialMenu?: boolea
     // Older builds automatically saved completed practice scores without a round ID.
     // Migrate a pre-existing total when this browser reopens that results screen.
     const legacy = rememberStats && result === start && !result.daily && before.total > 0 && before.lastPractice === undefined
-    const after = addGame(before, result, legacy ? 0 : totalOf(result))
+    const earned = legacy ? 0 : totalOf(result)
+    const after = addGame(before, result, earned)
     if (rememberStats) saveTally(after)
     else session.current = after
     setTally(after)
+    if (earned > 0) creditRage(`solo:${result.id}`, earned, persistShop)
 
     if (!result.daily) return
     const lost = streakOn(before, result.day)
@@ -372,6 +379,26 @@ export function Game({ start, initialMenu }: { start: View; initialMenu?: boolea
     setLine(copy.realHint(view.day))
   }
 
+  async function useTruthLens() {
+    if (!lastGuess?.hiddenLies || shop.powerups.truth <= 0) return
+    const next = await play({ type: 'truth' })
+    if (!next) return
+    consumePowerup('truth', persistShop)
+    sound.caught()
+    setView(next)
+    setSpotlight('lie')
+    setLine({ says: 'hey! no peeking under my tiles!!', means: 'Truth lens exposed Norm’s hidden lie.', look: 'mad' })
+  }
+
+  function usePrankShield() {
+    if (!prank || shop.powerups.shield <= 0) return
+    if (!consumePowerup('shield', persistShop)) return
+    sound.caught()
+    setPulled(null)
+    setSeconds(0)
+    setLine({ says: 'ugh, you’re no fun.', means: 'Prank shield canceled Norm’s trick for this row.', look: 'mad' })
+  }
+
   async function playAgain() {
     const next = await play({ type: 'new' })
     if (!next) return
@@ -402,7 +429,7 @@ export function Game({ start, initialMenu }: { start: View; initialMenu?: boolea
             <HowToPlay />
           </div>
           <GameTitle disabled={busy || !!scene} onMenu={() => setPlaying(false)} />
-          <span className="score">{points(scene?.effect === 'tax' ? 0 : totalOf(view))} <span>points</span></span>
+          <span className="score">{points(scene?.effect === 'tax' ? 0 : totalOf(view))} <span>Heat</span></span>
         </header>
         {todayEvent && !over && (
           <p className="day-event" role="note">
@@ -433,6 +460,16 @@ export function Game({ start, initialMenu }: { start: View; initialMenu?: boolea
                 <button type="button" className="rage-quit" onClick={rageQuit} disabled={busy || scene !== null}>
                   Rage quit
                 </button>
+                {shop.powerups.truth > 0 && (lastGuess?.hiddenLies ?? 0) > 0 && (
+                  <button type="button" className="powerup-btn" onClick={useTruthLens} disabled={busy || scene !== null}>
+                    Truth lens (×{shop.powerups.truth})
+                  </button>
+                )}
+                {shop.powerups.shield > 0 && prank && (
+                  <button type="button" className="powerup-btn" onClick={usePrankShield} disabled={busy || scene !== null}>
+                    Prank shield (×{shop.powerups.shield})
+                  </button>
+                )}
               </div>
             )}
           </div>

@@ -6,4 +6,6 @@ export type PublicRoom = {
   host: string
   count: number
   settings: RoomSettings
+  /** Average player rating for open Ranked lobbies. */
+  rating?: number
 }

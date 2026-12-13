@@ -8,10 +8,11 @@ import { mark, markRow, Nope } from './game.ts'
 import { blockedNickname, displayNickname } from './nickname.ts'
 import { preset, type Outfit } from './outfit.ts'
 import { getRankSnapshot, prepareRatedSettlement, type RankSnapshot } from './ranking.ts'
-import { matchRating, rankedTurnSeconds, trickTierFor, type PartyTrick, type RatedSummary, type RankFlex } from './rankTiers.ts'
+import { matchRating, rankedTurnSeconds, STARTING_RATING, trickTierFor, type PartyTrick, type RatedSummary, type RankFlex } from './rankTiers.ts'
 import { hasRedis, redis, redisOrDev, subscribe } from './redis.ts'
 import { DEFAULT_SETTINGS, HEART_POINTS, ratedSettings, type RoomSettings } from './roomSettings.ts'
 import { roll } from './secret.ts'
+import { RANKED_TRAPS, type TrapId } from './shop.ts'
 import { DUCK, type Draft, type PartyMove, type PartyView, type Seat } from './types.ts'
 import { ANGRY_WORDS, CLUES, deck } from './words.ts'
 
@@ -256,6 +257,7 @@ export async function act(move: PartyMove, now = Date.now(), rating?: RatingCont
 }
 
 /** Join an open Rated room, or create a public Rated 1v1 table waiting for a challenger. */
+/** Join the closest-Elo open Ranked room, or create a public Ranked 1v1 table waiting for a challenger. */
 async function joinRatedQuickplay(
   move: Extract<PartyMove, { type: 'ratedQuickplay' }>,
   now: number,
@@ -264,7 +266,14 @@ async function joinRatedQuickplay(
   const name = checkedName(move.name)
   const ratingId = await getRatingId(true)
   const snap = ratingId ? await getRankSnapshot(ratingId) : undefined
-  const open = (await candidates(now)).filter(c => c.settings.rated)
+  const myRating = snap?.rating ?? STARTING_RATING
+  const open = (await candidates(now))
+    .filter(c => c.settings.rated)
+    .sort((a, b) =>
+      Math.abs((a.rating ?? STARTING_RATING) - myRating) - Math.abs((b.rating ?? STARTING_RATING) - myRating) ||
+      b.count - a.count ||
+      a.listing.localeCompare(b.listing),
+    )
   for (const { code, listing } of open) {
     for (let tries = 0; tries < 8; tries++) {
       const before = await load(code)
@@ -273,6 +282,7 @@ async function joinRatedQuickplay(
       if (room.listing !== listing || room.status !== 'lobby' || !room.settings?.public || !room.settings.rated ||
         !room.players.length || room.players.length >= room.settings.seats) break
       if (room.players.some(p => p.name.toLowerCase() === name.toLowerCase())) break
+      if (ratingId && room.players.some(p => p.ratingId === ratingId)) break
       const player = newPlayer(move.name, room.players, move.outfit, move.auto, ratingId, snap)
       room.players.push(player)
       if (!await save(code, before, room, now, true)) continue
@@ -376,6 +386,7 @@ export function applyMove(room: Room, player: Player, move: Exclude<PartyMove, {
       return
     case 'again':
       if (!isHost || room.status !== 'over') return
+      if (room.settings?.rated) throw new Nope('Find a new Ranked match to play again.')
       delete room.ratedResult
       room.outCount = 0
       room.players = room.players.filter((p) => !p.left).map((p) => ({
@@ -395,8 +406,16 @@ export function applyMove(room: Room, player: Player, move: Exclude<PartyMove, {
       if (move.target !== undefined) {
         if (move.target !== room.holder || move.round !== room.round || move.row !== room.guesses.length) return
         if (move.line === DUCK) {
+          const kind: TrapId = move.trap ?? 'duck'
+          if (room.settings?.rated && !RANKED_TRAPS.has(kind)) throw new Nope('That trap is banned in Ranked.')
           if (room.duck) return
-          room.duck = { from: player.id, target: room.holder, phase: 'armed' }
+          if (kind === 'steal') {
+            const currentEnd = boomAt(room)
+            room.turnEndsAt = Math.max(now + 5_000, currentEnd - 4_000)
+            room.duck = { from: player.id, target: room.holder, phase: 'spent', kind: 'steal' }
+          } else {
+            room.duck = { from: player.id, target: room.holder, phase: 'armed', ...(kind !== 'duck' ? { kind } : {}) }
+          }
         }
       }
       room.heckle = { from: player.id, line: move.line, at: now }
@@ -425,7 +444,7 @@ function guess(room: Room, player: Player, word: string, now: number) {
   // A hot pass sends Norm back the other way. Ordinary passes can still surprise you.
   player.passes = (player.passes ?? 0) + 1
   // Count the pass and keep its row, but send Norm back once with a fresh turn.
-  if (!angry && room.duck?.phase === 'armed' && room.duck.target === player.id) {
+  if (!angry && room.duck?.phase === 'armed' && (room.duck.kind ?? 'duck') === 'duck' && room.duck.target === player.id) {
     room.duck.phase = 'bounced'
     room.reversed = false
     room.turnEndsAt = now + turnLength(room)
@@ -593,6 +612,10 @@ export function toPartyView(room: Room, now: number): PartyView {
     }
   }
 
+  if (playing && room.duck?.phase === 'armed' && room.duck.target === room.holder) {
+    if (room.duck.kind === 'ink') trick = 'ink'
+    else if (room.duck.kind === 'cipher') trick = 'wingdings'
+  }
   const effectiveSettings = settings.rated
     ? { ...settings, turnSeconds: rankedTurnSeconds(matchRating(room.players)) }
     : settings

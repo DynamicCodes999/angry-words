@@ -4,7 +4,7 @@ import { ACCENTS, hairColorOf, SHIRTS, STYLES, TONES, type Outfit } from '@/lib/
 import type { RankFlex } from '@/lib/rankTiers'
 import { INK } from './normArt'
 import { batchStatic, clenchedHand, group, keepShared, oval, paint, part, patch, sculpt, shadow, stroke, type XYZ } from './sculpt'
-import { dressReward } from './gearModel'
+import { dressReward, dressShopGear } from './gearModel'
 
 type Style = typeof STYLES[number]['id']
 
@@ -466,6 +466,10 @@ export function buildPlayer(scene: THREE.Scene, index: number, outfit: Outfit, c
     oval(head, ear, [4, 6.5, 3.8], [s * 44, -5, 6], undefined, compact)
   }
   hairstyle(head, colors.style, hair, fabric, compact)
+  if (outfit.shopGear) {
+    const [crownY, crownZ] = CROWN_FIT[colors.style]
+    dressShopGear(person, head, limbs, outfit.shopGear, crownY, crownZ, compact)
+  }
   batchStatic(head)
 
   // Only the winner needs the crown geometry. Reuse it on rematches.

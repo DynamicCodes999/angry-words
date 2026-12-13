@@ -95,12 +95,12 @@ export function PublicRooms({ busy, refresh, error, onJoin, onRankLoaded }: Prop
           </div>
         ) : (
           <ul>
-            {rooms.map(({ listing, host, count, settings }) => (
+            {rooms.map(({ listing, host, count, settings, rating }) => (
               <li key={listing} data-rated={settings.rated || undefined}>
                 <div>
                   <strong>
                     {host}
-                    {settings.rated && <em className="rated-badge">RANKED · {ratedTableLabel(settings.seats)}</em>}
+                    {settings.rated && <em className="rated-badge">RANKED · {ratedTableLabel(settings.seats)}{rating !== undefined ? ` · ${rating}` : ''}</em>}
                   </strong>
                   <span><Mark name="people" /> {count}/{settings.seats} · {settings.turnSeconds}s · {settings.lives} ♥</span>
                 </div>
