@@ -2,7 +2,7 @@ import 'server-only'
 import { randomBytes } from 'node:crypto'
 import { getAccount } from './auth.ts'
 import { profileKey } from './db.ts'
-import { MIN_RATING, STARTING_RATING, tierFor, type RankedEntry, type RankProfile, type RatedSummary, type RatingChange } from './rankTiers.ts'
+import { flexFor, MIN_RATING, STARTING_RATING, tierFor, type RankedEntry, type RankFlex, type RankProfile, type RatedSummary, type RatingChange } from './rankTiers.ts'
 import { hasRedis, redis } from './redis.ts'
 import { seal, unseal } from './secret.ts'
 
@@ -21,6 +21,7 @@ type StoredRank = {
   peak: number
   games: number
   wins: number
+  streak?: number
   updatedAt: number
 }
 
@@ -63,19 +64,34 @@ export async function getStoredRank(ratingId: string): Promise<StoredRank | null
   }
 }
 
-export async function getRatingNumber(ratingId: string | null | undefined): Promise<number> {
-  if (!ratingId) return STARTING_RATING
+export type RankSnapshot = {
+  rating: number
+  winStreak: number
+  rankFlex?: RankFlex
+}
+
+export async function getRankSnapshot(ratingId: string | null | undefined): Promise<RankSnapshot> {
+  if (!ratingId) return { rating: STARTING_RATING, winStreak: 0 }
   const stored = await getStoredRank(ratingId)
-  return stored?.rating ?? STARTING_RATING
+  if (!stored) return { rating: STARTING_RATING, winStreak: 0 }
+  return {
+    rating: stored.rating,
+    winStreak: stored.streak ?? 0,
+    rankFlex: flexFor(stored.peak, stored.games),
+  }
+}
+
+export async function getRatingNumber(ratingId: string | null | undefined): Promise<number> {
+  return (await getRankSnapshot(ratingId)).rating
 }
 
 export async function getRankProfile(ratingId: string | null): Promise<RankProfile> {
   if (!ratingId) {
-    return { rating: STARTING_RATING, peak: STARTING_RATING, games: 0, wins: 0, tier: tierFor(STARTING_RATING), rank: null }
+    return { rating: STARTING_RATING, peak: STARTING_RATING, games: 0, wins: 0, streak: 0, tier: tierFor(STARTING_RATING), rank: null }
   }
   const stored = await getStoredRank(ratingId)
   if (!stored || stored.games === 0) {
-    return { rating: STARTING_RATING, peak: STARTING_RATING, games: 0, wins: 0, tier: tierFor(STARTING_RATING), rank: null }
+    return { rating: STARTING_RATING, peak: STARTING_RATING, games: 0, wins: 0, streak: 0, tier: tierFor(STARTING_RATING), rank: null }
   }
   let rank: number | null = null
   if (hasRedis) {
@@ -88,12 +104,15 @@ export async function getRankProfile(ratingId: string | null): Promise<RankProfi
     const idx = sorted.findIndex(([id]) => id === ratingId)
     if (idx >= 0) rank = idx + 1
   }
+  const flex = flexFor(stored.peak, stored.games)
   return {
     rating: stored.rating,
     peak: stored.peak,
     games: stored.games,
     wins: stored.wins,
+    streak: stored.streak ?? 0,
     tier: tierFor(stored.rating),
+    ...(flex ? { flex } : {}),
     rank,
   }
 }
@@ -111,6 +130,7 @@ export async function topRanked(limit = TOP_LIMIT): Promise<RankedEntry[]> {
         tier: tierFor(r.rating),
         wins: r.wins,
         games: r.games,
+        ...(r.streak && r.streak >= 3 ? { streak: r.streak } : {}),
       }))
   }
   const [ids] = await redis(['ZREVRANGE', RANK_ZSET, 0, limit - 1])
@@ -132,6 +152,7 @@ export async function topRanked(limit = TOP_LIMIT): Promise<RankedEntry[]> {
         tier: tierFor(r.rating),
         wins: r.wins,
         games: r.games,
+        ...(r.streak && r.streak >= 3 ? { streak: r.streak } : {}),
       })
     } catch {
       // Skip malformed entry.
@@ -148,6 +169,7 @@ export type Competitor = {
   games: number
   wins: number
   peak: number
+  streak?: number
   won: boolean
   left: boolean
   /** Higher means survived longer. Winner gets Infinity. */
@@ -171,6 +193,7 @@ export function computeMultiplayerElo(competitors: readonly Competitor[]): Recor
 
   const place = new Map<string, number>()
   ordered.forEach((c, idx) => place.set(c.id, idx))
+  const brokeHotStreak = competitors.some(c => !c.won && (c.streak ?? 0) >= 3)
 
   const changes: Record<string, RatingChange> = {}
   for (const a of competitors) {
@@ -187,6 +210,8 @@ export function computeMultiplayerElo(competitors: readonly Competitor[]): Recor
     let delta = Math.round((k * scoreDiff) / (n - 1))
     // Reward a real victory with at least +2, and never reward an early quitter.
     if (a.won && delta < 2) delta = 2
+    const bounty = a.won && brokeHotStreak ? 5 : 0
+    delta += bounty
     if (a.left && !a.won && delta > 0) delta = 0
     const after = Math.max(MIN_RATING, a.rating + delta)
     const actualDelta = after - a.rating
@@ -198,6 +223,7 @@ export function computeMultiplayerElo(competitors: readonly Competitor[]): Recor
       after,
       delta: actualDelta,
       ...(afterTier.min > beforeTier.min ? { promoted: afterTier.id } : {}),
+      ...(bounty ? { bounty } : {}),
     }
   }
   return changes
@@ -221,18 +247,19 @@ export type MatchPlayerForRating = {
  */
 export async function prepareRatedSettlement(players: readonly MatchPlayerForRating[], now = Date.now()): Promise<{
   summary: RatedSummary
+  nextMeta?: Record<string, { winStreak: number; rankFlex?: RankFlex }>
   commit: () => Promise<void>
 }> {
   if (players.length < 2) {
-    return { summary: { settled: false, reason: 'Need at least 2 players for a rated match.', changes: {} }, commit: async () => {} }
+    return { summary: { settled: false, reason: 'Need at least 2 players for a ranked match.', changes: {} }, commit: async () => {} }
   }
   const ids = players.map(p => p.ratingId).filter((id): id is string => !!id)
   const unique = new Set(ids)
   if (ids.length !== players.length) {
-    return { summary: { settled: false, reason: 'Missing rating profile. Match unrated.', changes: {} }, commit: async () => {} }
+    return { summary: { settled: false, reason: 'Missing rating profile. Match unranked.', changes: {} }, commit: async () => {} }
   }
   if (unique.size < players.length) {
-    return { summary: { settled: false, reason: 'Same player in multiple seats. Match unrated.', changes: {} }, commit: async () => {} }
+    return { summary: { settled: false, reason: 'Same player in multiple seats. Match unranked.', changes: {} }, commit: async () => {} }
   }
 
   const storedList = await Promise.all(players.map(p => getStoredRank(p.ratingId!)))
@@ -244,6 +271,7 @@ export async function prepareRatedSettlement(players: readonly MatchPlayerForRat
       games: s?.games ?? 0,
       wins: s?.wins ?? 0,
       peak: s?.peak ?? STARTING_RATING,
+      streak: s?.streak ?? 0,
     }
   })
 
@@ -251,6 +279,7 @@ export async function prepareRatedSettlement(players: readonly MatchPlayerForRat
   const updates: { ratingId: string; record: StoredRank }[] = competitors.map((c) => {
     const change = changes[c.id]
     const nextRating = change.after
+    const nextStreak = c.won ? (c.streak ?? 0) + 1 : 0
     return {
       ratingId: c.ratingId!,
       record: {
@@ -259,9 +288,16 @@ export async function prepareRatedSettlement(players: readonly MatchPlayerForRat
         peak: Math.max(c.peak, nextRating),
         games: c.games + 1,
         wins: c.wins + (c.won ? 1 : 0),
+        streak: nextStreak,
         updatedAt: now,
       },
     }
+  })
+
+  const nextMeta: Record<string, { winStreak: number; rankFlex?: RankFlex }> = {}
+  competitors.forEach((c, i) => {
+    const rec = updates[i].record
+    nextMeta[c.id] = { winStreak: rec.streak ?? 0, rankFlex: flexFor(rec.peak, rec.games) }
   })
 
   const commit = async () => {
@@ -277,5 +313,5 @@ export async function prepareRatedSettlement(players: readonly MatchPlayerForRat
     await redis(...commands)
   }
 
-  return { summary: { settled: true, changes }, commit }
+  return { summary: { settled: true, changes }, nextMeta, commit }
 }

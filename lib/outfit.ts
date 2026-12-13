@@ -8,12 +8,24 @@ export const STYLES = [
   { id: 'headphones', name: 'Headphones', hair: '#342333' },
   { id: 'spikes', name: 'Spikes', hair: '#512623' },
   { id: 'pony', name: 'Ponytail', hair: '#f9be40' },
+  { id: 'mohawk', name: 'Mohawk', hair: '#312333' },
+  { id: 'band', name: 'Sweatband', hair: '#4a2b1d' },
 ] as const
 export const SHIRTS = [
   ['Blue', '#347de1'], ['Gold', '#ffb320'], ['Mint', '#14aa89'], ['Purple', '#9455d5'],
   ['Red', '#eb5242'], ['Teal', '#16b4c9'], ['Orange', '#fa7623'], ['Pink', '#e63f87'],
 ] as const
 export const TONES = ['#ffdac1', '#efb47f', '#d18b59', '#a9613e', '#804830', '#543122']
+export const HAIR_COLORS = [
+  ['Black', '#261e26'], ['Espresso', '#4a2d1f'], ['Chestnut', '#824929'], ['Ginger', '#c95322'],
+  ['Blonde', '#f4bf42'], ['Silver', '#cfd5de'], ['Crimson', '#c92a2e'], ['Cobalt', '#2b67d6'],
+] as const
+export const ACCENTS = [
+  { id: 'none', name: 'Default' },
+  { id: 'shades', name: 'Shades' },
+  { id: 'glasses', name: 'Glasses' },
+  { id: 'bandage', name: 'Bandage' },
+] as const
 
 // Keep the IDs stable. Only the equipped item travels to a room, never the streak.
 export const REWARDS = [
@@ -25,20 +37,42 @@ export const REWARDS = [
   { id: 6, days: 60, name: 'Solar flare' },
 ] as const
 
-export type Outfit = { style: number; shirt: number; tone: number; reward?: number }
+export type Outfit = {
+  style: number
+  shirt: number
+  tone: number
+  hair?: number
+  accent?: number
+  reward?: number
+}
+
+export function hairColorOf(outfit: Outfit): string {
+  if (outfit.hair !== undefined && HAIR_COLORS[outfit.hair]) return HAIR_COLORS[outfit.hair][1]
+  return STYLES[outfit.style].hair
+}
 
 export function preset(index: number): Outfit {
   const style = index % STYLES.length
-  return { style, shirt: style, tone: [1, 3, 0, 2, 4, 0, 2, 1][style] }
+  const tones = [1, 3, 0, 2, 4, 0, 2, 1, 3, 4]
+  return { style, shirt: style % SHIRTS.length, tone: tones[style] }
 }
 
 export function readOutfit(input: unknown): Outfit | null {
   if (!input || typeof input !== 'object') return null
-  const { style, shirt, tone, reward } = input as Outfit
+  const { style, shirt, tone, hair, accent, reward } = input as Outfit
   const valid = (value: number, size: number) => Number.isInteger(value) && value >= 0 && value < size
   if (!valid(style, STYLES.length) || !valid(shirt, SHIRTS.length) || !valid(tone, TONES.length)) return null
+  if (hair !== undefined && !valid(hair, HAIR_COLORS.length)) return null
+  if (accent !== undefined && !valid(accent, ACCENTS.length)) return null
   if (reward !== undefined && reward !== 0 && !REWARDS.some(item => item.id === reward)) return null
-  return reward ? { style, shirt, tone, reward } : { style, shirt, tone }
+  return {
+    style,
+    shirt,
+    tone,
+    ...(hair !== undefined ? { hair } : {}),
+    ...(accent ? { accent } : {}),
+    ...(reward ? { reward } : {}),
+  }
 }
 
 export const validStreak = (days: number) => Number.isSafeInteger(days) && days > 0 ? days : 0
@@ -48,7 +82,8 @@ export function unlockedOutfit(outfit: Outfit, best: number): Outfit {
   if (outfit.reward === undefined) return outfit
   const item = REWARDS.find(item => item.id === outfit.reward)
   if (item && validStreak(best) >= item.days) return outfit
-  return { style: outfit.style, shirt: outfit.shirt, tone: outfit.tone }
+  const { reward: _drop, ...rest } = outfit
+  return rest
 }
 
 /** A broken streak resets the run toward the next item. Earned gear stays available. */

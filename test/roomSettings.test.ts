@@ -7,6 +7,7 @@ import { Nope } from '../lib/game.ts'
 import { parsePartyMove } from '../lib/guard.ts'
 import { act, applyMove, catchUp, toPartyView, wakeAt, type Room } from '../lib/party.ts'
 import { DEFAULT_SETTINGS, OPTIONS, readRoomSettings } from '../lib/roomSettings.ts'
+import { STYLES } from '../lib/outfit.ts'
 
 const rules = { public: false, seats: 3, turnSeconds: 8, lives: 2, heartCap: 4, pointsPerHeart: 300 }
 const code = 'BBBC'
@@ -68,7 +69,7 @@ test('public joins require an opaque listing and use the same name and outfit va
     assert.equal(parse({ ...move, name: 1 }), null)
     assert.equal(parse({ ...move, name: 'x'.repeat(41) }), null)
     assert.equal(parse({ ...move, auto: 1 }), null)
-    assert.equal(parse({ ...move, outfit: { ...move.outfit, style: 8 } }), null)
+    assert.equal(parse({ ...move, outfit: { ...move.outfit, style: STYLES.length } }), null)
   }
 })
 

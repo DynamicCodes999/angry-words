@@ -90,7 +90,7 @@ export function PublicRooms({ busy, refresh, error, onJoin, onRankLoaded }: Prop
           <div className="empty-rooms" role="status">
             <OpenSeat />
             {failed ? <><strong>Can’t load rooms</strong><p>Try refreshing or join with a code.</p></> :
-              rooms ? <><strong>No open rooms yet</strong><p>Start a <b>Rated 1v1</b> or switch a room to <b>Public</b> in settings.</p></> :
+              rooms ? <><strong>No open rooms yet</strong><p>Start a <b>Ranked 1v1</b> or switch a room to <b>Public</b> in settings.</p></> :
                 <strong>Checking for rooms…</strong>}
           </div>
         ) : (
@@ -100,11 +100,11 @@ export function PublicRooms({ busy, refresh, error, onJoin, onRankLoaded }: Prop
                 <div>
                   <strong>
                     {host}
-                    {settings.rated && <em className="rated-badge">RATED · {ratedTableLabel(settings.seats)}</em>}
+                    {settings.rated && <em className="rated-badge">RANKED · {ratedTableLabel(settings.seats)}</em>}
                   </strong>
                   <span><Mark name="people" /> {count}/{settings.seats} · {settings.turnSeconds}s · {settings.lives} ♥</span>
                 </div>
-                <button type="button" aria-label={`Join ${host}’s ${settings.rated ? 'rated ' : ''}room`} disabled={busy}
+                <button type="button" aria-label={`Join ${host}’s ${settings.rated ? 'ranked ' : ''}room`} disabled={busy}
                   onClick={e => onJoin(e, listing)}>Join <Mark name="arrow" /></button>
               </li>
             ))}
@@ -127,7 +127,7 @@ export function PublicRooms({ busy, refresh, error, onJoin, onRankLoaded }: Prop
             <div className="empty-rooms" role="status">
               <OpenSeat />
               <strong>No ranked players yet</strong>
-              <p>Finish a <b>Rated</b> Hot Head match to claim #1 on the board.</p>
+              <p>Finish a <b>Ranked</b> Hot Head match to claim #1 on the board.</p>
             </div>
           ) : (
             <ol className="ranked-list">
@@ -135,7 +135,7 @@ export function PublicRooms({ busy, refresh, error, onJoin, onRankLoaded }: Prop
                 <li key={`${entry.rank}-${entry.name}`}>
                   <span className="rank-pos">#{entry.rank}</span>
                   <div>
-                    <strong>{entry.name}</strong>
+                    <strong>{entry.name}{entry.streak && entry.streak >= 3 ? ` 🔥${entry.streak}` : ''}</strong>
                     <small>
                       <em className="tier-pill" data-tier={entry.tier.id}>{entry.tier.name}</em>
                       {' '}{entry.wins}W-{entry.games - entry.wins}L

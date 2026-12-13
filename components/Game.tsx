@@ -14,7 +14,7 @@ import { Board } from './Board'
 import { HowToPlay } from './HowToPlay'
 import { editDraft, Keyboard, useGameKeys } from './Keyboard'
 import { GameTitle } from './Menu'
-import { wordBonus } from '@/lib/events'
+import { eventOn, wordBonus } from '@/lib/events'
 import { Norm } from './Norm'
 import { levelsUpTo, scatterBoard, slam, tossNorm } from './rage'
 import { Results } from './Results'
@@ -390,6 +390,7 @@ export function Game({ start, initialMenu }: { start: View; initialMenu?: boolea
     return <Welcome day={view.day} resume={resume} tally={tally} onPlay={() => { setPlaying(true); window.scrollTo(0, 0) }} />
   }
 
+  const todayEvent = view.daily ? eventOn(view.day) : undefined
   return (
     <>
       <main className="game" ref={screen} data-rage={levelsUpTo(rage)} data-prank={prank} data-letters={prank ? draft.length : undefined}
@@ -403,6 +404,12 @@ export function Game({ start, initialMenu }: { start: View; initialMenu?: boolea
           <GameTitle disabled={busy || !!scene} onMenu={() => setPlaying(false)} />
           <span className="score">{points(scene?.effect === 'tax' ? 0 : totalOf(view))} <span>points</span></span>
         </header>
+        {todayEvent && !over && (
+          <p className="day-event" role="note">
+            <strong>{todayEvent.name}</strong>
+            <span>{todayEvent.rule}</span>
+          </p>
+        )}
 
         <section className="norm" aria-label="Norm">
           <Norm rage={rage} look={nag ? 'mad' : line.look} says={nag || line.says} />

@@ -1,5 +1,5 @@
 import type { Outfit } from './outfit.ts'
-import type { RatedSummary } from './rankTiers.ts'
+import type { PartyTrick, RatedSummary, RankFlex } from './rankTiers.ts'
 import type { RoomSettings } from './roomSettings.ts'
 
 /** The faces Norm makes. */
@@ -61,8 +61,12 @@ export type PartyPlayer = {
   lives: number
   /** Progress toward the next life. Zero while at the heart cap. */
   points: number
-  /** Public Hot Head Elo rating shown in Rated lobbies and matches. */
+  /** Public Hot Head Elo rating shown in Ranked lobbies and matches. */
   rating?: number
+  /** Active Ranked win streak (3+ displays fire on the 3D name tag). */
+  winStreak?: number
+  /** Ranked-exclusive 3D cosmetic tier unlocked by peak rating. */
+  rankFlex?: RankFlex
 }
 
 /** Everything a player in a Hot Head room is allowed to know. The word stays hidden until the round is over. */
@@ -86,6 +90,8 @@ export type PartyView = {
   reversed: boolean
   /** Whoever has Norm gets their on-screen keyboard knocked into ABC order. */
   dropped: boolean
+  /** Classic Angry Words typing trick Norm pulls on the active player (scales with Elo in Ranked). */
+  trick?: PartyTrick
   /** What the word means. He lets it slip once he's mad enough. */
   clue: string | null
   /** Also revealed when a departure ends a match before the fuse blows. */

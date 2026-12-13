@@ -280,6 +280,10 @@
   display: inline-block;
   rotate: 180deg;
 }
+/* In Hot Head, keep past guesses readable and flip only the active typing row. */
+.game.party[data-prank='flip'] .board { rotate: none; pointer-events: auto }
+.game.party[data-prank='flip'] .row[data-typing] { transition: rotate 300ms ease-out }
+.game.party[data-prank='flip']:not([data-letters='0'], [data-letters='5']) .row[data-typing] { rotate: 180deg }
 @media (prefers-reduced-motion: no-preference) {
   .play-area[data-duck="bounced"] .key:not([data-wide]) span { animation: duck-flip 320ms ease-out }
   @keyframes duck-flip { from { rotate: 0deg } }
@@ -521,8 +525,19 @@ dialog.closet {
 .style-name { display: flex; justify-content: space-between; align-items: center; margin-top: 3px }
 .style-name strong { font-size: 21px; font-weight: 800 }
 .closet .style-name button.link { min-height: 40px; color: var(--ink); font-weight: 600 }
-.palette { display: flex; flex-wrap: wrap; margin: 4px 0 10px; padding: 0; border: 0; min-width: 0 }
-.palette legend { font-size: 16px; font-weight: 750; padding: 0 }
+.palette { display: flex; flex-wrap: wrap; margin: 4px 0 8px; padding: 0; border: 0; min-width: 0 }
+.palette legend, .accent-picker legend { font-size: 15px; font-weight: 750; padding: 0 }
+.accent-picker { margin: 4px 0 10px; padding: 0; border: 0; min-width: 0 }
+.accent-picker > div { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 6px; margin-top: 5px }
+.accent-picker button {
+  padding: 6px 4px;
+  font-size: 13px;
+  font-weight: 750;
+  background: #fff8e6;
+  box-shadow: 0 2px var(--ink);
+  min-height: 36px;
+}
+.accent-picker button[aria-pressed='true'] { background: #ffda56 }
 .palette label { position: relative; display: grid; place-items: center; width: 12.5%; height: 44px; cursor: pointer }
 .palette label span {
   display: grid;

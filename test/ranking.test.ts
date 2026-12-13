@@ -3,9 +3,9 @@ import assert from 'node:assert/strict'
 import { test } from 'node:test'
 import { candidates } from '../lib/directory.ts'
 import { parsePartyMove } from '../lib/guard.ts'
-import { act, lookAt } from '../lib/party.ts'
+import { act, lookAt, toPartyView, type Room } from '../lib/party.ts'
 import { clearLocalRanks, computeMultiplayerElo, getRankProfile, topRanked } from '../lib/ranking.ts'
-import { STARTING_RATING, tierFor } from '../lib/rankTiers.ts'
+import { flexFor, rankedTurnSeconds, STARTING_RATING, tierFor, trickTierFor } from '../lib/rankTiers.ts'
 import { DEFAULT_SETTINGS, ratedSettings, readRoomSettings } from '../lib/roomSettings.ts'
 
 test('rated room settings enforce competitive rules while preserving casual settings', () => {
@@ -128,4 +128,86 @@ test('same rating identity in multiple seats cannot farm Elo', async () => {
   assert.equal(afterLeave.view.ratedResult?.settled, false)
   assert.match(afterLeave.view.ratedResult?.reason ?? '', /Same player/)
   assert.equal((await getRankProfile(sameId)).games, 0)
+})
+
+test('ranked rooms reject settings edits and scale Norm tricks by Elo tier (plus casual tricks)', async () => {
+  clearLocalRanks()
+  const now = 950_000
+  const a = await act({ type: 'ratedQuickplay', name: 'One' }, now, { id: 'guest:' + 'd'.repeat(32) })
+  await assert.rejects(
+    act({ type: 'settings', code: a.seat!.code, token: a.seat!.token, settings: DEFAULT_SETTINGS }, now + 50),
+    /fixed rules/,
+  )
+
+  // Tier progression check.
+  assert.equal(trickTierFor(850).chance, 0)
+  assert.equal(trickTierFor(850).pool.length, 0)
+  assert.ok(trickTierFor(1000).chance > 0 && !trickTierFor(1000).pool.includes('wingdings'))
+  assert.ok(trickTierFor(1500).pool.includes('wingdings'))
+  assert.ok(trickTierFor(1800).chance > trickTierFor(1200).chance)
+
+  // Low-Elo Ranked room never gets extra Norm tricks; high-Elo Ranked room gets frequent tricks.
+  const makeRoom = (rated: boolean, rating: number): Room => ({
+    code: 'BCDF', seed: 'elo-tricks', settings: rated ? ratedSettings(2) : DEFAULT_SETTINGS,
+    status: 'playing', host: 'a', round: 1, answer: 'wrath', guesses: [{ word: 'crane', by: 'a' }],
+    holder: 'b', direction: 1, reversed: false, fuseLit: 0, turnEndsAt: 20_000, ended: null, heckle: null, winner: null,
+    players: [
+      { id: 'a', token: 'a'.repeat(32), name: 'A', out: false, left: false, solves: 0, rating },
+      { id: 'b', token: 'b'.repeat(32), name: 'B', out: false, left: false, solves: 0, rating },
+    ],
+  })
+  let lowHits = 0, highHits = 0, casualHits = 0
+  for (let round = 1; round <= 40; round++) {
+    const low = makeRoom(true, 850); low.round = round
+    const high = makeRoom(true, 1800); high.round = round
+    const casual = makeRoom(false, 1000); casual.round = round
+    if (toPartyView(low, 1000).trick) lowHits++
+    if (toPartyView(high, 1000).trick) highHits++
+    if (toPartyView(casual, 1000).trick) casualHits++
+  }
+  assert.equal(lowHits, 0)
+  assert.ok(highHits >= 20, `expected frequent high-Elo tricks, got ${highHits}/40`)
+  assert.ok(casualHits >= 3, `expected casual Hot Head tricks, got ${casualHits}/40`)
+})
+
+test('high-Elo Ranked speeds up the turn clock, unlocks 3D flex tiers, tracks 3+ win streaks and pays streak bounties', () => {
+  // Faster clock at Furious (12s) and Meltdown (10s).
+  assert.equal(rankedTurnSeconds(1000), 15)
+  assert.equal(rankedTurnSeconds(1449), 15)
+  assert.equal(rankedTurnSeconds(1450), 12)
+  assert.equal(rankedTurnSeconds(1699), 12)
+  assert.equal(rankedTurnSeconds(1700), 10)
+
+  // Ranked-exclusive 3D cosmetics unlock by peak rating.
+  assert.equal(flexFor(1249, 5), undefined)
+  assert.equal(flexFor(1250, 0), undefined)
+  assert.equal(flexFor(1250, 1), 'heated')
+  assert.equal(flexFor(1450, 1), 'furious')
+  assert.equal(flexFor(1700, 1), 'meltdown')
+
+  // Breaking a 3+ Ranked win streak awards +5 bounty Elo.
+  const bountyMatch = computeMultiplayerElo([
+    { id: 'champ', name: 'Champ', rating: 1200, games: 10, wins: 8, peak: 1200, streak: 4, won: false, left: false, outOrder: 1, solves: 0, passes: 2 },
+    { id: 'slayer', name: 'Slayer', rating: 1200, games: 10, wins: 5, peak: 1200, streak: 0, won: true, left: false, outOrder: Infinity, solves: 1, passes: 3 },
+  ])
+  assert.equal(bountyMatch.slayer.bounty, 5)
+  assert.equal(bountyMatch.slayer.delta, 17) // 12 base Elo + 5 bounty
+  assert.equal(bountyMatch.champ.bounty, undefined)
+
+  // toPartyView surfaces the faster clock, winStreak (3+), and rankFlex.
+  const highRoom: Room = {
+    code: 'BCDF', seed: 'fast-clock', settings: ratedSettings(2),
+    status: 'playing', host: 'a', round: 1, answer: 'wrath', guesses: [],
+    holder: 'a', direction: 1, reversed: false, fuseLit: 0, turnEndsAt: 10_000, ended: null, heckle: null, winner: null,
+    players: [
+      { id: 'a', token: 'a'.repeat(32), name: 'A', out: false, left: false, solves: 0, rating: 1750, winStreak: 4, rankFlex: 'meltdown' },
+      { id: 'b', token: 'b'.repeat(32), name: 'B', out: false, left: false, solves: 0, rating: 1700, winStreak: 1, rankFlex: 'furious' },
+    ],
+  }
+  const view = toPartyView(highRoom, 0)
+  assert.equal(view.settings.turnSeconds, 10)
+  assert.equal(view.players[0].winStreak, 4)
+  assert.equal(view.players[0].rankFlex, 'meltdown')
+  assert.equal(view.players[1].winStreak, undefined)
+  assert.equal(view.players[1].rankFlex, 'furious')
 })

@@ -2,7 +2,7 @@ import assert from 'node:assert/strict'
 import { test } from 'node:test'
 import { addDays } from '../lib/days.ts'
 import { parsePartyMove } from '../lib/guard.ts'
-import { preset, readOutfit, REWARDS, rewardProgress, unlockedOutfit } from '../lib/outfit.ts'
+import { ACCENTS, HAIR_COLORS, hairColorOf, preset, readOutfit, REWARDS, rewardProgress, STYLES, unlockedOutfit } from '../lib/outfit.ts'
 import { addGame, EMPTY_TALLY } from '../lib/tally.ts'
 import type { View } from '../lib/types.ts'
 
@@ -63,4 +63,17 @@ test('rooms accept only known gear IDs and never retain extra fields such as the
     }
     for (const invalid of [-1, 0.5, 7, true, '1', null, [], {}]) assert.equal(parse(invalid), null)
   }
+})
+
+test('custom hair colors, face accents, and new styles validate cleanly and stay preserved', () => {
+  const custom = { style: STYLES.length - 1, shirt: 2, tone: 3, hair: HAIR_COLORS.length - 1, accent: ACCENTS.length - 1 }
+  assert.deepEqual(readOutfit(custom), custom)
+  assert.equal(hairColorOf(custom), HAIR_COLORS[HAIR_COLORS.length - 1][1])
+  assert.equal(hairColorOf(preset(0)), STYLES[0].hair)
+  // Stripping a locked reward keeps hair and accent choices intact.
+  assert.deepEqual(unlockedOutfit({ ...custom, reward: 6 }, 0), custom)
+  // Default accent (0) normalizes away to keep outfits compact.
+  assert.deepEqual(readOutfit({ ...preset(1), accent: 0 }), preset(1))
+  assert.equal(readOutfit({ ...custom, hair: HAIR_COLORS.length }), null)
+  assert.equal(readOutfit({ ...custom, accent: ACCENTS.length }), null)
 })

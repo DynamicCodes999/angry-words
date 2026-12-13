@@ -1,6 +1,7 @@
 import * as THREE from 'three'
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js'
-import { SHIRTS, STYLES, TONES, type Outfit } from '@/lib/outfit'
+import { ACCENTS, hairColorOf, SHIRTS, STYLES, TONES, type Outfit } from '@/lib/outfit'
+import type { RankFlex } from '@/lib/rankTiers'
 import { INK } from './normArt'
 import { batchStatic, clenchedHand, group, keepShared, oval, paint, part, patch, sculpt, shadow, stroke, type XYZ } from './sculpt'
 import { dressReward } from './gearModel'
@@ -16,6 +17,8 @@ type BodyGeoms = {
   head: THREE.BufferGeometry
   stripe: THREE.BufferGeometry
   ring: THREE.BufferGeometry
+  halo: THREE.BufferGeometry
+  spark: THREE.BufferGeometry
 }
 const bodyGeoms: { full?: BodyGeoms; compact?: BodyGeoms } = {}
 function buildRingGeometry() {
@@ -47,6 +50,8 @@ function playerGeometries(compact: boolean): BodyGeoms {
     head: keepShared(sculpt([[0, -40, 0], [27, -35, 28], [41, -20, 37], [42, 9, 37], [35, 31, 32], [0, 42, 0]], 0.76, true, compact)),
     stripe: keepShared(new THREE.CylinderGeometry(29.1, 29, 3, compact ? 14 : 32, 1, true)),
     ring: buildRingGeometry(),
+    halo: keepShared(new THREE.TorusGeometry(29, 3.2, compact ? 6 : 8, compact ? 20 : 32)),
+    spark: keepShared(new THREE.OctahedronGeometry(4.8)),
   })
 }
 
@@ -144,6 +149,25 @@ function hairstyle(head: THREE.Group, style: Style, hair: THREE.MeshLambertMater
       const lock = part(head, spike, hair, [i * 15, 34 - i * i * 3, 6], [0, 0, -i * 0.36])
       oval(lock, light, [1.8, 7.5, 2], [-2, 17, 10.7], [-0.35, 0, -0.24], compact)
     }
+  } else if (style === 'mohawk') {
+    // Shaved sides with a central ridge of tall cartoon spikes front to back.
+    hairBase.scale.set(22, 34, 41)
+    hairBase.position.set(0, 14, -7)
+    const fin = sculpt([[0, 0, 0], [11, 9, 14], [8, 25, 11], [0, 42, 0, -4]], 1, false, compact)
+    for (const [y, z, tilt] of [[38, 16, 0.24], [43, -2, -0.04], [38, -20, -0.34], [25, -34, -0.78]] as const) {
+      part(head, fin, hair, [0, y, z], [tilt, 0, 0])
+      oval(head, light, [2.4, 7, 2.4], [-3, y + 18, z + 5], [tilt, 0, 0], compact)
+    }
+  } else if (style === 'band') {
+    // Athletic cloth headband around the brow with two fluttering tails in back.
+    glint(oval(head, hair, [38, 15, 22], [0, 34, 15], undefined, compact))
+    part(head, sculpt([[43, 18, 41], [47, 20, 45], [47, 30, 45], [44, 32, 42]], 1, false, compact), fabric)
+    stroke(head, trim, 1.3, [-39, 25, 24], [-20, 25, 40], [0, 25, 45], [20, 25, 40], [39, 25, 24])
+    oval(head, fabric, [8, 7, 7], [0, 24, -46], undefined, compact)
+    for (const side of [-1, 1]) {
+      const tail = patch(head, fabric, [side * 5, 21, -49], [0, 4], [side * 22, -6], [side * 19, -15], [-side * 2, -4])
+      tail.rotation.y = -side * 0.28
+    }
   } else {
     oval(head, hair, [22, 42, 24], [31, 15, -29], [0, 0, 0.68], compact)
     oval(head, fabric, [19, 15, 18], [22, 42, -17], undefined, compact)
@@ -156,6 +180,7 @@ function hairstyle(head: THREE.Group, style: Style, hair: THREE.MeshLambertMater
 const CROWN_FIT: Record<Style, [number, number]> = {
   cap: [49, -4], puffs: [43, -4], quiff: [49, 6], bob: [44, -6],
   beanie: [55, -6], headphones: [45, -4], spikes: [44, 2], pony: [43, 0],
+  mohawk: [53, -4], band: [47, -2],
 }
 
 function winnerCrown(head: THREE.Group, style: Style) {
@@ -198,7 +223,7 @@ function winnerCrown(head: THREE.Group, style: Style) {
 }
 
 /** The eyes and expressions are drawn once per state change, even at an eight-player table. */
-function portrait(skin: string, style: Style, compact: boolean) {
+function portrait(skin: string, style: Style, accentId: typeof ACCENTS[number]['id'], compact: boolean) {
   const canvas = document.createElement('canvas')
   // Preserve both blink frames, at the drawing's native resolution on phones.
   const scale = compact ? 1 : 2
@@ -211,8 +236,10 @@ function portrait(skin: string, style: Style, compact: boolean) {
   ctx.translate(100, 100)
   ctx.lineCap = ctx.lineJoin = 'round'
   ctx.strokeStyle = INK
-  const glasses = style === 'quiff'
-  const bold = style === 'spikes' || style === 'cap'
+  const shades = accentId === 'shades'
+  const glasses = !shades && (accentId === 'glasses' || (accentId === 'none' && style === 'quiff'))
+  const bandage = accentId === 'bandage'
+  const bold = style === 'spikes' || style === 'cap' || style === 'mohawk' || style === 'band'
   const grin = style === 'puffs' || style === 'pony'
   const dark = new THREE.Color(skin).g < 0.14
   function dot(x: number, y: number, rx: number, ry: number, color: string) {
@@ -271,7 +298,22 @@ function portrait(skin: string, style: Style, compact: boolean) {
         const brow = bold ? 'M7 -13Q16 -20 24 -18' : 'M9 -16Q16 -21 23 -16'
         ctx.stroke(new Path2D(state === 'mad' ? 'M6 -11Q15 -14 25 -21' : state === 'panic' ? 'M6 -21Q16 -21 24 -14' : brow))
       }
-      if (glasses) {
+      if (shades) {
+        const lens = new Path2D('M3 -11 L30 -11 Q32 8 17 8 Q3 8 3 -11 Z')
+        ctx.fillStyle = '#1f1b24'
+        ctx.fill(lens)
+        ctx.lineWidth = 2.8
+        ctx.strokeStyle = INK
+        ctx.stroke(lens)
+        ctx.beginPath()
+        ctx.moveTo(0, -8)
+        ctx.lineTo(3, -8)
+        ctx.stroke()
+        ctx.strokeStyle = '#ffffffb8'
+        ctx.lineWidth = 2.4
+        ctx.stroke(new Path2D('M9 -7 L15 -1 M15 -7 L19 -3'))
+        ctx.strokeStyle = INK
+      } else if (glasses) {
         ctx.beginPath()
         ctx.arc(16, -3, 14, 0, Math.PI * 2)
         ctx.moveTo(0, -3)
@@ -282,6 +324,20 @@ function portrait(skin: string, style: Style, compact: boolean) {
         ctx.lineWidth = 2.2
         ctx.stroke(new Path2D('M19 -13Q24 -12 26 -7'))
       }
+      ctx.restore()
+    }
+    if (bandage) {
+      ctx.save()
+      ctx.translate(-22, 12)
+      ctx.rotate(-0.24)
+      const strip = new Path2D('M-11 -4.5 L11 -4.5 Q13 0 11 4.5 L-11 4.5 Q-13 0 -11 -4.5 Z')
+      ctx.fillStyle = '#fff5e4'
+      ctx.fill(strip)
+      ctx.lineWidth = 2.2
+      ctx.strokeStyle = INK
+      ctx.stroke(strip)
+      ctx.fillStyle = '#e8cba8'
+      ctx.fillRect(-3.5, -3.5, 7, 7)
       ctx.restore()
     }
     ctx.strokeStyle = dark ? '#ffb07b88' : '#8b3d2380'
@@ -336,9 +392,10 @@ function portrait(skin: string, style: Style, compact: boolean) {
   return { texture, draw }
 }
 
-export function buildPlayer(scene: THREE.Scene, index: number, outfit: Outfit, compact = false) {
+export function buildPlayer(scene: THREE.Scene, index: number, outfit: Outfit, compact = false, rankFlex?: RankFlex) {
   const style = STYLES[outfit.style]
-  const colors = { style: style.id, shirt: SHIRTS[outfit.shirt][1], skin: TONES[outfit.tone], hair: style.hair }
+  const accentId = ACCENTS[outfit.accent ?? 0]?.id ?? 'none'
+  const colors = { style: style.id, shirt: SHIRTS[outfit.shirt][1], skin: TONES[outfit.tone], hair: hairColorOf(outfit) }
   const root = group(scene)
   const person = group(root)
   const fabric = paint(colors.shirt)
@@ -399,7 +456,7 @@ export function buildPlayer(scene: THREE.Scene, index: number, outfit: Outfit, c
   batchStatic(person)
 
   const head = group(person, [0, 99, 0])
-  const face = portrait(colors.skin, colors.style, compact)
+  const face = portrait(colors.skin, colors.style, accentId, compact)
   const cheeks = paint(0xffffff)
   cheeks.map = face.texture
   part(head, geoms.head, cheeks)
@@ -413,6 +470,37 @@ export function buildPlayer(scene: THREE.Scene, index: number, outfit: Outfit, c
 
   // Only the winner needs the crown geometry. Reuse it on rematches.
   let crown: THREE.Group | undefined
+
+  // Ranked-exclusive 3D flex cosmetics unlocked by peak Elo (Heated / Furious / Meltdown).
+  let rankHalo: THREE.Group | undefined
+  let rankOrbit: THREE.Group | undefined
+  if (rankFlex) {
+    const [crownY, crownZ] = CROWN_FIT[colors.style]
+    rankHalo = group(head, [0, crownY + 23, crownZ])
+    const haloColor = rankFlex === 'meltdown' ? '#ffe047' : rankFlex === 'furious' ? '#ffbe26' : '#ff8c24'
+    const haloMat = paint(haloColor)
+    part(rankHalo, geoms.halo, haloMat, [0, 0, 0], [Math.PI / 2, 0, 0])
+    if (rankFlex === 'furious' || rankFlex === 'meltdown') {
+      // Golden boss tie on the chest, matching Norm's own office tie.
+      const tieGold = paint('#ffca2b')
+      const tieStripe = paint('#fff4b8', false)
+      const bossTie = group(person, [0, 48, 22])
+      patch(bossTie, tieGold, [0, -10, 0], [-4, 10], [-7, -7], [0, -13], [7, -7], [4, 10])
+      patch(bossTie, tieStripe, [0, -10, 2], [-5, -3], [4, 3], [3.5, 4.8], [-4.5, -1.2])
+      patch(bossTie, tieGold, [0, 3, 2], [-6, 4], [-4, -3], [4, -3], [6, 4])
+      batchStatic(bossTie)
+    }
+    if (rankFlex === 'meltdown') {
+      rankOrbit = group(rankHalo)
+      const flare = paint('#ff4d1c')
+      const glint = paint('#fff29c', false)
+      for (let i = 0; i < 3; i++) {
+        const a = (i * Math.PI * 2) / 3
+        part(rankOrbit, geoms.spark, i % 2 ? glint : flare, [Math.cos(a) * 38, 0, Math.sin(a) * 38])
+      }
+      batchStatic(rankOrbit)
+    }
+  }
 
   // Corner marks keep the active seat visible during a jump.
   const ring = group(root)
@@ -443,6 +531,12 @@ export function buildPlayer(scene: THREE.Scene, index: number, outfit: Outfit, c
     const tumble = out ? pulse(knocked, 0.52) : 0
     moveGear?.(t ? t + index * 0.42 : 0, Math.max(hop, tumble, toss * 0.4))
     const sit = out ? (t ? THREE.MathUtils.smootherstep(t - knocked, 0.22, 0.54) : 1) : 0
+    if (rankHalo) {
+      const [crownY] = CROWN_FIT[colors.style]
+      rankHalo.position.y = crownY + 23 + Math.sin(t * 3.4 + index) * 3
+      rankHalo.rotation.z = Math.sin(t * 2.1 + index) * 0.08
+    }
+    if (rankOrbit) rankOrbit.rotation.y = t * 2.2 + index
     ring.scale.setScalar(1 + Math.sin(t * (mad ? 10 : 6)) * 0.07)
     const beat = Math.sin(t * (2.6 + 0.15 * (index % 4)) + index * 2.4)
     const blink = (t + index * 1.61) % (4.3 + index * 0.18)

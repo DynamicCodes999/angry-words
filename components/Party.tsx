@@ -5,7 +5,7 @@ import { useRouter } from 'next/navigation'
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type SyntheticEvent } from 'react'
 import { SettingsButton, usePrivacy } from '@/components/Privacy'
 import { HECKLES, NO_WIFI, partyLine, TOO_SHORT, type Line } from '@/lib/copy'
-import { ratedTableLabel, STARTING_RATING, tierFor, type RankProfile } from '@/lib/rankTiers'
+import { matchRating, ratedTableLabel, STARTING_RATING, tierFor, trickTierFor, type RankProfile } from '@/lib/rankTiers'
 import { DUCK, type Draft, type PartyMove, type PartyView, type Seat } from '@/lib/types'
 import { AnswerTiles, Cover, GameTitle, Mark } from './Menu'
 import { preset, readOutfit, STYLES, unlockedOutfit, type Outfit } from '@/lib/outfit'
@@ -361,6 +361,7 @@ function Door({ player, clearError, code, oops, busy, send }: DoorProps) {
           <div className="door-rank" aria-label={`Your Hot Head rating is ${myRank.rating}, ${myRank.tier.name}`}>
             <span className="tier-pill" data-tier={myRank.tier.id}>{myRank.tier.name}</span>
             <strong>{myRank.rating}</strong>
+            {myRank.streak >= 3 && <span className="streak-fire" title={`${myRank.streak} Ranked wins in a row`}>🔥{myRank.streak}</span>}
             <small>{myRank.games ? `${myRank.wins}W-${myRank.games - myRank.wins}L${myRank.rank ? ` · #${myRank.rank}` : ''}` : 'Unranked'}</small>
           </div>
         )}
@@ -400,7 +401,7 @@ function Door({ player, clearError, code, oops, busy, send }: DoorProps) {
             <>
               <button type="button" className="command rated-play" disabled={busy} onClick={e => go(e, { type: 'ratedQuickplay', name })}>
                 <Mark name="bolt" />
-                {busy && action === 'ratedQuickplay' ? 'Matching…' : 'Rated 1v1'}
+                {busy && action === 'ratedQuickplay' ? 'Matching…' : 'Ranked 1v1'}
                 <Mark name="arrow" />
               </button>
               <button type="button" className="command create-room" disabled={busy} onClick={e => go(e, { type: 'create', name })}>
@@ -483,6 +484,7 @@ function LobbyControls({ onCustomize, view, me, busy, onStart, onSettings, oops 
   const self = view.players.find((p) => p.id === me)
   const myRating = self?.rating ?? STARTING_RATING
   const myTier = tierFor(myRating)
+  const trickTier = trickTierFor(matchRating(view.players))
   return (
     <div className="room-actions">
       <div className="ticket">
@@ -497,9 +499,9 @@ function LobbyControls({ onCustomize, view, me, busy, onStart, onSettings, oops 
       </div>
       <div className="lobby-controls">
         {view.settings.rated && (
-          <div className="rated-hud" aria-label="Rated match info">
+          <div className="rated-hud" aria-label="Ranked match info">
             <div>
-              <span>Rated table</span>
+              <span>Ranked table</span>
               <strong>{ratedTableLabel(view.settings.seats)}</strong>
             </div>
             <div>
@@ -513,16 +515,24 @@ function LobbyControls({ onCustomize, view, me, busy, onStart, onSettings, oops 
           </div>
         )}
         <div className="room-options">
-          <strong>
-            {view.settings.rated && <em className="rated-badge">RATED</em>}
-            {' '}{view.settings.public ? 'Public' : 'Private'} · {view.settings.turnSeconds}s · {view.settings.lives} ♥
-          </strong>
-          <RoomSettingsButton settings={view.settings} count={view.players.length} busy={busy}
-            onSave={view.host === me ? onSettings : undefined} error={oops?.says} />
+          {view.settings.rated ? (
+            <strong>
+              <em className="rated-badge">RANKED</em>
+              {' '}{view.settings.turnSeconds}s · {view.settings.lives} ♥ · Tricks: {trickTier.label}
+            </strong>
+          ) : (
+            <>
+              <strong>{view.settings.public ? 'Public' : 'Private'} · {view.settings.turnSeconds}s · {view.settings.lives} ♥</strong>
+              <RoomSettingsButton settings={view.settings} count={view.players.length} busy={busy}
+                onSave={view.host === me ? onSettings : undefined} error={oops?.says} />
+            </>
+          )}
         </div>
         {view.host === me ? (
           <button type="button" className="primary start" onClick={onStart} disabled={busy || view.players.length < 2}>
-            {view.players.length < 2 ? 'Waiting for players…' : <>Start game <Mark name="arrow" /></>}
+            {view.players.length < 2
+              ? (view.settings.rated ? 'Waiting for opponent…' : 'Waiting for players…')
+              : <>{view.settings.rated ? 'Start ranked match' : 'Start game'} <Mark name="arrow" /></>}
           </button>
         ) : (
           <p className="waiting">Waiting for {host?.name} to start.</p>
@@ -635,8 +645,10 @@ function Table({ view, me, onStart, onSettings, onCustomize, oops, setOops, busy
       setStamp({ text: 'BOOM', happy: false, key: `fake${view.round}` })
       slam(screen.current, 4)
     } else if (!endedNow && passedNow) {
-      if (view.holder === me) sound.yourTurn()
-      else if (view.rows.length > was.rows.length) sound.pass(!!view.rows.at(-1)?.angry)
+      if (view.holder === me) {
+        if (view.trick) sound.prank(view.trick)
+        else sound.yourTurn()
+      } else if (view.rows.length > was.rows.length) sound.pass(!!view.rows.at(-1)?.angry)
     }
     if (heckledNow && !endedNow && !bouncedNow && view.heckle) sound.throwItem(view.heckle.line)
   }, [view, lobby, me, menu, setOops])
@@ -700,8 +712,13 @@ function Table({ view, me, onStart, onSettings, onCustomize, oops, setOops, busy
   const first = view.nextRound?.first === me ? 'You’re up' : `${nameOf(view.nextRound?.first ?? null)} starts`
   const thrower = view.heckle && nameOf(view.heckle.from)
   const heckle = view.heckle && HECKLES[view.heckle.line]
+  const activeTrick = mine ? view.trick : undefined
+  const cipherStyle = activeTrick === 'wingdings' ? view.round + view.rows.length : undefined
   return (
-    <main className={lobby ? "game party lobby" : "game party match"} data-over={over || undefined} ref={screen} data-rage={lobby ? undefined : levelsUpTo(view.rage)}>
+    <main className={lobby ? "game party lobby" : "game party match"} data-over={over || undefined} ref={screen}
+      data-rage={lobby ? undefined : levelsUpTo(view.rage)}
+      data-prank={activeTrick}
+      data-letters={activeTrick ? draft.length : undefined}>
       <header>
         <button type="button" className="leave" disabled={busy} onClick={onLeave}>
           <Mark name="back" /> Leave
@@ -761,7 +778,9 @@ function Table({ view, me, onStart, onSettings, onCustomize, oops, setOops, busy
             </div>}
             {!view.ended && <BestGuess rows={rows} />}
             <div className="history" ref={history}>
-              <Board rows={rows} draft={mine ? draft : typing} room active={mine} invalid={mine ? invalid : 0} size={view.ended ? rows.length : rows.length + 1} />
+              <Board rows={rows} draft={mine ? draft : typing} room active={mine} invalid={mine ? invalid : 0}
+                echo={activeTrick === 'echo'} cipher={cipherStyle}
+                size={view.ended ? rows.length : rows.length + 1} />
             </div>
           </div>
           {view.ended ? (
@@ -773,7 +792,8 @@ function Table({ view, me, onStart, onSettings, onCustomize, oops, setOops, busy
               </p>}
             </div>
           ) : mine ? (
-            <Keyboard rows={view.rows} disabled={busy} ready={draft.length === 5} dropped={view.dropped} onPress={onKeyPress} />
+            <Keyboard rows={activeTrick === 'blackout' ? [] : view.rows} disabled={busy} ready={draft.length === 5}
+              dropped={view.dropped} cipher={cipherStyle} onPress={onKeyPress} />
           ) : (
             <Heckles view={view} out={!!out} busy={busy} onThrow={onHeckle} />
           )}
@@ -825,6 +845,9 @@ function Standings({ view, me, busy, onAgain, error }: StandingsProps) {
           <p className="rank-promoted">
             Promoted to <em className="tier-pill" data-tier={promotedTier.id}>{promotedTier.name}</em>!
           </p>
+        )}
+        {myChange?.bounty && (
+          <p className="rank-promoted">Streak broken! +{myChange.bounty} bounty Elo</p>
         )}
         {rated && view.ratedResult && !view.ratedResult.settled && view.ratedResult.reason && (
           <p className="unrated-note">{view.ratedResult.reason}</p>

@@ -3,6 +3,7 @@ import assert from 'node:assert/strict'
 import { test } from 'node:test'
 import { Nope } from '../lib/game.ts'
 import { parsePartyMove } from '../lib/guard.ts'
+import { STYLES } from '../lib/outfit.ts'
 import { act, applyMove, catchUp, isChange, listen, toPartyView, wakeAt, type Player, type Room } from '../lib/party.ts'
 
 const player = (id: string): Player => ({ id, token: id.repeat(32), name: id, out: false, left: false, solves: 0 })
@@ -277,7 +278,7 @@ test('validates character presets on create, join and lobby edits', () => {
     const parsed = parsePartyMove(JSON.stringify({ ...move, outfit: { ...outfit, extra: 'ignore' } }))
     assert.ok(parsed && 'outfit' in parsed)
     assert.deepEqual(parsed.outfit, outfit)
-    for (const wrong of [null, 1, {}, { style: 8 }, { tone: -1 }, { shirt: 8 }, { style: 0.4 }, { tone: '1' }]) {
+    for (const wrong of [null, 1, {}, { style: STYLES.length }, { tone: -1 }, { shirt: 8 }, { style: 0.4 }, { tone: '1' }]) {
       const value = typeof wrong === 'object' && wrong && Object.keys(wrong).length ? { ...outfit, ...wrong } : wrong
       assert.equal(parsePartyMove(JSON.stringify({ ...move, outfit: value })), null)
     }

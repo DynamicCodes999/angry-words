@@ -1,4 +1,4 @@
-import { SHIRTS, STYLES, TONES, type Outfit } from '@/lib/outfit'
+import { ACCENTS, hairColorOf, SHIRTS, STYLES, TONES, type Outfit } from '@/lib/outfit'
 import { INK } from './normArt'
 
 const sides = [-1, 1]
@@ -6,10 +6,15 @@ const cream = '#fff4db'
 
 /** Instant cover while the rooftop loads. Match the model's face origin and feet at y=99. */
 export function PlayerPortrait({ outfit, back = false }: { outfit: Outfit; back?: boolean }) {
-  const { id, hair } = STYLES[outfit.style]
+  const { id } = STYLES[outfit.style]
+  const hair = hairColorOf(outfit)
+  const accent = ACCENTS[outfit.accent ?? 0]?.id ?? 'none'
+  const shades = accent === 'shades'
+  const glasses = !shades && (accent === 'glasses' || (accent === 'none' && id === 'quiff'))
+  const bandage = accent === 'bandage'
   const shirt = SHIRTS[outfit.shirt][1]
   const skin = TONES[outfit.tone]
-  const bold = id === 'cap' || id === 'spikes'
+  const bold = id === 'cap' || id === 'spikes' || id === 'mohawk' || id === 'band'
   const grin = id === 'puffs' || id === 'pony'
   return (
     <svg className="player-portrait" aria-hidden="true" viewBox="-72 -84 144 192" fill={hair}
@@ -53,8 +58,20 @@ export function PlayerPortrait({ outfit, back = false }: { outfit: Outfit; back?
           <ellipse cx="15" cy="-3" rx="5.9" ry={bold ? 6.6 : 7.8} fill="#22151a" stroke="none" />
           <circle cx={15 - s * 1.9} cy="-6" r="2.2" fill="white" stroke="none" />
           <path d={bold ? 'M7-13Q16-20 24-18' : 'M9-16Q16-21 23-16'} strokeWidth={bold ? 4.5 : 3.3} />
-          {id === 'quiff' && <><circle cx="16" cy="-3" r="14" /><path d="M0-3H2" /></>}
+          {shades ? (
+            <>
+              <path fill="#1f1b24" d="M3-11H30Q32 8 17 8Q3 8 3-11Z" strokeWidth="2.8" />
+              <path d="M0-8H3" strokeWidth="2.8" />
+              <path stroke="#ffffffb8" strokeWidth="2.4" d="M9-7l6 6M15-7l4 4" />
+            </>
+          ) : glasses && <><circle cx="16" cy="-3" r="14" /><path d="M0-3H2" /></>}
         </g>)}
+        {bandage && (
+          <g transform="translate(-22 12) rotate(-14)">
+            <rect x="-11" y="-4.5" width="22" height="9" rx="3" fill="#fff5e4" strokeWidth="2.2" />
+            <rect x="-3.5" y="-3.5" width="7" height="7" fill="#e8cba8" stroke="none" />
+          </g>
+        )}
         {grin ? <path fill={cream} d="M-12 12Q-11 26 0 26Q10 26 12 12Q0 15-12 12Z" />
           : <path fill="none" d={bold ? 'M-9 17Q4 24 11 12' : 'M-10 15Q0 27 10 15'} />}
       </>}
@@ -94,6 +111,17 @@ export function PlayerPortrait({ outfit, back = false }: { outfit: Outfit; back?
         {sides.map(s => <ellipse key={s} cx={s * 49} rx="13" ry="20" fill={shirt} strokeWidth="6" />)}
       </>}
       {id === 'spikes' && <path d="M-41-13L-56-42L-29-33L-35-57L-9-44L10-69L15-44L39-60L33-34L56-42L41-13L31-22Q4-31-29-23Z" />}
+      {id === 'mohawk' && <path d="M-12-26L-16-56L-4-47L0-75L6-47L16-58L12-26Q0-31-12-26Z" />}
+      {id === 'band' && (
+        <g fill={shirt}>
+          <path d="M-44-18V-31Q0-36 44-31V-18Q0-22-44-18Z" />
+          <path fill="none" stroke={cream} strokeWidth="2.4" d="M-38-24Q0-28 38-24" />
+          {back && <>
+            <circle cy="-24" r="7" />
+            <path d="M-5-21L-24-8L-19-1L-2-14ZM5-21L24-8L19-1L2-14Z" />
+          </>}
+        </g>
+      )}
     </svg>
   )
 }

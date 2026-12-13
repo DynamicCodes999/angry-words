@@ -1,6 +1,7 @@
 import * as THREE from 'three'
 import { CSS2DObject, CSS2DRenderer } from 'three/addons/renderers/CSS2DRenderer.js'
 import type { Look, PartyPlayer, PartyView } from '@/lib/types'
+import type { RankFlex } from '@/lib/rankTiers'
 import { stageScale } from '@/lib/framing'
 import { stageRenderer } from './stageRenderer'
 import { INK } from './normArt'
@@ -25,13 +26,14 @@ function label(parent: THREE.Group, className: string) {
 }
 
 function sameOutfit(a: Outfit, b: Outfit) {
-  return a.shirt === b.shirt && a.style === b.style && a.tone === b.tone && (a.reward ?? 0) === (b.reward ?? 0)
+  return a.shirt === b.shirt && a.style === b.style && a.tone === b.tone &&
+    a.hair === b.hair && (a.accent ?? 0) === (b.accent ?? 0) && (a.reward ?? 0) === (b.reward ?? 0)
 }
 
-function figure(scene: THREE.Scene, index: number, outfit: Outfit, compact: boolean) {
-  const model = buildPlayer(scene, index, outfit, compact)
+function figure(scene: THREE.Scene, index: number, outfit: Outfit, compact: boolean, rankFlex?: RankFlex) {
+  const model = buildPlayer(scene, index, outfit, compact, rankFlex)
   const tag = label(model.root, 'tag')
-  return { ...model, index, outfit, tag, home: new THREE.Vector3() }
+  return { ...model, index, outfit, rankFlex, tag, home: new THREE.Vector3() }
 }
 
 type Figure = ReturnType<typeof figure>
@@ -49,12 +51,18 @@ function dress(model: Figure, player: PartyPlayer, view: PartyView, me: string, 
   const tag = model.tag.element
   const lives = view.status === 'playing' && view.settings.heartCap > 1 && !player.out ? player.lives : 0
   tag.textContent = mine ? 'You' : player.name
-  if (lives && !mine) tag.dataset.hearts = `♥${lives}`
+  const prefix = [
+    player.winStreak && player.winStreak >= 3 ? `🔥${player.winStreak}` : '',
+    lives && !mine ? `♥${lives}` : '',
+  ].filter(Boolean).join(' ')
+  if (prefix) tag.dataset.hearts = prefix
   else delete tag.dataset.hearts
+  if (player.winStreak && player.winStreak >= 3) tag.dataset.streak = String(player.winStreak)
+  else delete tag.dataset.streak
   if (view.settings.rated && player.rating !== undefined) tag.dataset.rating = String(player.rating)
   else delete tag.dataset.rating
   tag.title = player.name
-  tag.setAttribute('aria-label', [player.name, mine && 'you', view.settings.rated && player.rating !== undefined && `rating ${player.rating}`, lives && (lives === 1 ? '1 life' : lives + ' lives'), holder && 'has Norm', won && 'winner', player.left ? 'left' : player.out && 'out'].filter(Boolean).join(', '))
+  tag.setAttribute('aria-label', [player.name, mine && 'you', player.winStreak && player.winStreak >= 3 && `${player.winStreak} win streak`, view.settings.rated && player.rating !== undefined && `rating ${player.rating}`, lives && (lives === 1 ? '1 life' : lives + ' lives'), holder && 'has Norm', won && 'winner', player.left ? 'left' : player.out && 'out'].filter(Boolean).join(', '))
   tag.toggleAttribute('data-me', mine)
   tag.toggleAttribute('data-holder', holder)
   tag.toggleAttribute('data-won', won)
@@ -257,7 +265,7 @@ export function createWorld(box: HTMLElement, ready: () => void, fail: () => voi
     const mine = Math.max(0, players.findIndex((p) => p.id === me))
     for (const [id, model] of figures) {
       const current = players[model.index]
-      if (current?.id === id && sameOutfit(current.outfit, model.outfit)) continue
+      if (current?.id === id && sameOutfit(current.outfit, model.outfit) && current.rankFlex === model.rankFlex) continue
       model.tag.element.remove()
       scene.remove(model.root)
       disposeModel(model.root)
@@ -268,7 +276,7 @@ export function createWorld(box: HTMLElement, ready: () => void, fail: () => voi
       if (player.id === me && (player.out || view.winner === me)) home.z -= 46
       let model = figures.get(player.id)
       if (!model) {
-        model = figure(scene, index, player.outfit, compact)
+        model = figure(scene, index, player.outfit, compact, player.rankFlex)
         model.root.position.copy(home)
         if (player.id === me) model.root.rotation.y = Math.PI - 0.27
         figures.set(player.id, model)

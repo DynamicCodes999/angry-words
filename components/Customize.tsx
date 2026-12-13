@@ -1,7 +1,7 @@
 'use client'
 
 import { useRef, useState, useSyncExternalStore } from 'react'
-import { preset, SHIRTS, STYLES, TONES, unlockedOutfit, validStreak, type Outfit } from '@/lib/outfit'
+import { ACCENTS, HAIR_COLORS, preset, SHIRTS, STYLES, TONES, unlockedOutfit, validStreak, type Outfit } from '@/lib/outfit'
 import { readTally } from '@/lib/tally'
 import { Mark } from './Menu'
 import { usePrivacy } from './Privacy'
@@ -120,8 +120,30 @@ export function Customize({ outfit, showPlayer, disabled, onSave }: Props) {
           </div>
           <Palette label="Skin tone" colors={TONES.map((tone, i) => ['Tone ' + (i + 1), tone])} selected={draft.tone}
             onSelect={(tone) => setDraft({ ...draft, tone })} />
+          <Palette label="Hair" colors={HAIR_COLORS} selected={draft.hair ?? -1}
+            onSelect={(hair) => setDraft({ ...draft, hair })} />
           <Palette label="Jersey" colors={SHIRTS} selected={draft.shirt}
             onSelect={(shirt) => setDraft({ ...draft, shirt })} />
+          <fieldset className="accent-picker">
+            <legend>Face</legend>
+            <div>
+              {ACCENTS.map((item, i) => (
+                <button
+                  key={item.id}
+                  type="button"
+                  aria-pressed={(draft.accent ?? 0) === i}
+                  onClick={() => {
+                    const next = { ...draft }
+                    if (i === 0) delete next.accent
+                    else next.accent = i
+                    setDraft(next)
+                  }}
+                >
+                  {item.name}
+                </button>
+              ))}
+            </div>
+          </fieldset>
           <StreakGear best={best} selected={draft.reward ?? 0} onSelect={reward => setDraft({ ...draft, reward })} />
           <button className="primary command" type="button" disabled={disabled || locked} onClick={() => {
             onSave(wearable)

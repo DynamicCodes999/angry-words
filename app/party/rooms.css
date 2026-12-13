@@ -20,6 +20,7 @@
   font-variant-numeric: tabular-nums;
 }
 .door-rank strong { font-size: 18px; font-weight: 850 }
+.door-rank .streak-fire { font-size: 14px; font-weight: 850; color: #c92619 }
 .door-rank small { font-size: 13px; font-weight: 650; color: #57453a }
 
 .rated-badge, .tier-pill {
@@ -191,6 +192,7 @@
 }
 
 .party .tag[data-hearts]::before { content: attr(data-hearts) ' ' }
+.party .tag[data-streak] { border-color: #d43818; box-shadow: 0 2px #d43818 }
 .party .tag[data-rating]::after {
   content: ' · ' attr(data-rating);
   font-size: 0.84em;

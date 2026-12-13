@@ -293,6 +293,16 @@ export function partyLine(view: PartyView, me: string): Line {
   const holder = name(view.holder)
 
   if (view.status === 'lobby') {
+    if (view.settings.rated) {
+      if (view.players.length < 2) {
+        return { says: 'Waiting for a challenger…', means: 'Ranked 1v1 uses fixed rules (15s, 2 lives).', look: 'smug' }
+      }
+      return {
+        says: view.host === me ? 'Challenger is here! Start the duel!' : 'Challenger is here! Mind the fuse.',
+        means: 'Higher Ranked Elo makes Norm pull more tricks.',
+        look: 'smug',
+      }
+    }
     if (view.host === me) {
       if (view.settings.public && view.players.length === 1) {
         return { says: 'Doors open. Who’s feeling brave?', means: 'Players can find this room in Quickplay or join by code.', look: 'smug' }
@@ -352,6 +362,17 @@ export function partyLine(view: PartyView, me: string): Line {
   if (view.faking) return { says: 'BOOM. made you flinch.', means: "False alarm. Keep playing!", look: 'laughing' }
 
   const last = view.rows.at(-1)
+  if (mine && view.trick) {
+    const trickLines = {
+      flip: { says: 'upside down turn. good luck.', means: 'Your typing row flips upside down until 5 letters.' },
+      mirror: { says: 'backwards turn! keep up.', means: 'Your letters fill right to left this turn.' },
+      blackout: { says: 'hid your key colors. remember them?', means: 'Keyboard hint colors are hidden this turn.' },
+      ink: { says: 'oops, spilled ink on your row.', means: 'Norm covered your letters until all 5 are typed.' },
+      echo: { says: 'echo… echo… echo…', means: 'Every letter echoes across the empty boxes.' },
+      wingdings: { says: 'changed your font. figure it out.', means: 'Keys stay in their normal QWERTY spots.' },
+    } as const
+    return { ...trickLines[view.trick], look: 'smug' }
+  }
   if (last?.angry && view.dropped) {
     const pass = view.reversed ? 'Reversed!' : 'Hot pass!'
     return {

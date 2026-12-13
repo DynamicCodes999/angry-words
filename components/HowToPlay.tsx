@@ -22,11 +22,11 @@ export function HowToPlay({ menu = false, party = false }: { menu?: boolean; par
         <h2 id="how-to-play">{party ? 'How Hot Head works' : 'How to play'}</h2>
         {party ? (
           <ol className="rules">
-            <li>Use Quickplay to find a waiting group, pick a public room or enter a friend’s code. Try Rated 1v1 or switch Room settings to Rated for standard 15s / 2-life matches that track your Hot Head rating.</li>
-            <li>Hosting? Your room starts private. Open Room settings in the lobby to change the rules or choose Public so anyone can join.</li>
+            <li>Use Quickplay to find a waiting group, pick a public room or enter a friend’s code. Try Ranked 1v1 for fixed 2-life duels (15s clock, speeding up to 12s at Furious and 10s at Meltdown). Climb to Heated (1250+), Furious (1450+), and Meltdown (1700+) to unlock a Halo, Gold Tie, and Orbiting Sparks, and win 3+ Ranked matches in a row to light a fire streak on your name tag.</li>
+            <li>Hosting a casual room? It starts private. Open Room settings in the lobby to change the rules or choose Public so anyone can join.</li>
             <li>Everyone shares one secret word. When Norm lands on you, enter a new five-letter word to pass him on.</li>
             <li>After two guesses, the star pins the earlier word with the most real greens. Yellows break ties. The newest guess has to wait for the next one.</li>
-            <li>Play an angry word like WRATH to put the next player’s keys in ABC order. With three or more players left, it also reverses direction.</li>
+            <li>Play an angry word like WRATH to put the next player’s keys in ABC order (and reverse direction with 3+ players). Norm also pulls classic tricks like upside-down rows, backwards typing, ink spills, hidden key colors, and rare symbol fonts. In Ranked, higher Elo makes Norm pull tricks more often.</li>
             <li>You get 20 seconds by default. Run out of time and you lose a heart. Lose your last one and you’re out. Rejected guesses don’t reset the clock.</li>
             <li>Below the heart cap, earn 50 points per pass, 100 for an angry pass or 250 for a solve. Check Room settings for the points needed to earn a heart.</li>
             <li>Waiting or out? Throw something at Norm. The room gets one throw every three seconds.</li>

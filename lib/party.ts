@@ -7,8 +7,8 @@ import { DICTIONARY } from './dictionary.ts'
 import { mark, markRow, Nope } from './game.ts'
 import { blockedNickname, displayNickname } from './nickname.ts'
 import { preset, type Outfit } from './outfit.ts'
-import { getRatingNumber, prepareRatedSettlement } from './ranking.ts'
-import type { RatedSummary } from './rankTiers.ts'
+import { getRankSnapshot, prepareRatedSettlement, type RankSnapshot } from './ranking.ts'
+import { matchRating, rankedTurnSeconds, trickTierFor, type PartyTrick, type RatedSummary, type RankFlex } from './rankTiers.ts'
 import { hasRedis, redis, redisOrDev, subscribe } from './redis.ts'
 import { DEFAULT_SETTINGS, HEART_POINTS, ratedSettings, type RoomSettings } from './roomSettings.ts'
 import { roll } from './secret.ts'
@@ -41,8 +41,12 @@ export type Player = {
   points?: number
   /** Server-only rating identity. Never included in PartyView. */
   ratingId?: string
-  /** Public Hot Head Elo rating shown in Rated rooms. */
+  /** Public Hot Head Elo rating shown in Ranked rooms. */
   rating?: number
+  /** Active Ranked win streak (3+ shows fire on the 3D name tag). */
+  winStreak?: number
+  /** Ranked-exclusive 3D cosmetic unlocked by peak rating. */
+  rankFlex?: RankFlex
   /** Increasing elimination order (1 = first out). Used for 2-8 player Elo placements. */
   outOrder?: number
 }
@@ -122,12 +126,17 @@ function matchPlayersForRating(room: Room) {
 }
 
 async function settleRated(room: Room, beforeSaved: string, now: number): Promise<Room> {
-  const { summary, commit } = await prepareRatedSettlement(matchPlayersForRating(room), now)
+  const { summary, nextMeta, commit } = await prepareRatedSettlement(matchPlayersForRating(room), now)
   room.ratedResult = summary
   if (summary.settled) {
     for (const p of room.players) {
       const change = summary.changes[p.id]
       if (change) p.rating = change.after
+      const meta = nextMeta?.[p.id]
+      if (meta) {
+        p.winStreak = meta.winStreak
+        p.rankFlex = meta.rankFlex
+      }
     }
   }
   if (await save(room.code, beforeSaved, room, now)) {
@@ -153,9 +162,9 @@ export async function act(move: PartyMove, now = Date.now(), rating?: RatingCont
 
   if (move.type === 'create') {
     const ratingId = await getRatingId(false)
-    const ratingNum = ratingId ? await getRatingNumber(ratingId) : undefined
+    const snap = ratingId ? await getRankSnapshot(ratingId) : undefined
     for (let tries = 0; tries < 8; tries++) {
-      const player = newPlayer(move.name, [], move.outfit, false, ratingId, ratingNum)
+      const player = newPlayer(move.name, [], move.outfit, false, ratingId, snap)
       const room = newRoom(newCode(), player)
       if (await save(room.code, null, room, now)) return { view: toPartyView(room, now), seat: seatOf(room, player) }
     }
@@ -174,8 +183,8 @@ export async function act(move: PartyMove, now = Date.now(), rating?: RatingCont
     let player: Player | undefined
     if (move.type === 'join') {
       const ratingId = await getRatingId(!!room.settings?.rated)
-      const ratingNum = ratingId ? await getRatingNumber(ratingId) : undefined
-      player = newPlayer(move.name, room.players, move.outfit, move.auto, ratingId, ratingNum)
+      const snap = ratingId ? await getRankSnapshot(ratingId) : undefined
+      player = newPlayer(move.name, room.players, move.outfit, move.auto, ratingId, snap)
     } else {
       player = room.players.find((p) => p.token === move.token)
     }
@@ -192,14 +201,25 @@ export async function act(move: PartyMove, now = Date.now(), rating?: RatingCont
     if (move.type === 'settings' && room.settings?.rated && !player.ratingId) {
       const ratingId = await getRatingId(true)
       if (ratingId) {
+        const snap = await getRankSnapshot(ratingId)
         player.ratingId = ratingId
-        player.rating = await getRatingNumber(ratingId)
+        player.rating = snap.rating
+        player.winStreak = snap.winStreak
+        player.rankFlex = snap.rankFlex
       }
     }
     if ((move.type === 'start' || move.type === 'again') && room.settings?.rated) {
       await Promise.all(room.players.map(async (p) => {
-        if (p.ratingId) p.rating = await getRatingNumber(p.ratingId)
+        if (!p.ratingId) return
+        const snap = await getRankSnapshot(p.ratingId)
+        p.rating = snap.rating
+        p.winStreak = snap.winStreak
+        p.rankFlex = snap.rankFlex
       }))
+      if (move.type === 'start' && room.status === 'playing') {
+        // Re-sync initial turn clock to the refreshed high-Elo speed.
+        room.turnEndsAt = now + turnLength(room)
+      }
     }
     let commitRating: (() => Promise<void>) | undefined
     if (room.status === 'over' && room.settings?.rated && !room.ratedResult) {
@@ -209,6 +229,11 @@ export async function act(move: PartyMove, now = Date.now(), rating?: RatingCont
         for (const p of room.players) {
           const change = settled.summary.changes[p.id]
           if (change) p.rating = change.after
+          const meta = settled.nextMeta?.[p.id]
+          if (meta) {
+            p.winStreak = meta.winStreak
+            p.rankFlex = meta.rankFlex
+          }
         }
         commitRating = settled.commit
       }
@@ -238,7 +263,7 @@ async function joinRatedQuickplay(
 ) {
   const name = checkedName(move.name)
   const ratingId = await getRatingId(true)
-  const ratingNum = ratingId ? await getRatingNumber(ratingId) : undefined
+  const snap = ratingId ? await getRankSnapshot(ratingId) : undefined
   const open = (await candidates(now)).filter(c => c.settings.rated)
   for (const { code, listing } of open) {
     for (let tries = 0; tries < 8; tries++) {
@@ -248,7 +273,7 @@ async function joinRatedQuickplay(
       if (room.listing !== listing || room.status !== 'lobby' || !room.settings?.public || !room.settings.rated ||
         !room.players.length || room.players.length >= room.settings.seats) break
       if (room.players.some(p => p.name.toLowerCase() === name.toLowerCase())) break
-      const player = newPlayer(move.name, room.players, move.outfit, move.auto, ratingId, ratingNum)
+      const player = newPlayer(move.name, room.players, move.outfit, move.auto, ratingId, snap)
       room.players.push(player)
       if (!await save(code, before, room, now, true)) continue
       if (!hasRedis) dev.news.emit(code, CHANGED)
@@ -256,7 +281,7 @@ async function joinRatedQuickplay(
     }
   }
   for (let tries = 0; tries < 8; tries++) {
-    const player = newPlayer(move.name, [], move.outfit, move.auto, ratingId, ratingNum)
+    const player = newPlayer(move.name, [], move.outfit, move.auto, ratingId, snap)
     const room = newRoom(newCode(), player, ratedSettings(2))
     if (await save(room.code, null, room, now)) return { view: toPartyView(room, now), seat: seatOf(room, player) }
   }
@@ -285,8 +310,8 @@ async function joinPublic(
         break
       }
       const ratingId = await getRatingId(!!room.settings.rated)
-      const ratingNum = ratingId ? await getRatingNumber(ratingId) : undefined
-      const player = newPlayer(move.name, room.players, move.outfit, move.auto, ratingId, ratingNum)
+      const snap = ratingId ? await getRankSnapshot(ratingId) : undefined
+      const player = newPlayer(move.name, room.players, move.outfit, move.auto, ratingId, snap)
       room.players.push(player)
       if (!await save(code, before, room, now, true)) continue
       if (!hasRedis) dev.news.emit(code, CHANGED)
@@ -331,6 +356,7 @@ export function applyMove(room: Room, player: Player, move: Exclude<PartyMove, {
       return
     case 'settings':
       if (!isHost || player.left) throw new Nope('Only the host can change room settings.')
+      if (room.settings?.rated) throw new Nope('Ranked rooms use fixed rules.')
       if (room.status !== 'lobby') throw new Nope('Change room settings between games.')
       if (move.settings.seats < room.players.length) throw new Nope('Keep a seat for everyone already here.')
       room.settings = move.settings
@@ -525,7 +551,11 @@ export function wakeAt(room: Room, now: number): number | null {
 }
 
 const heatSpan = (room: Room) => HEAT_MIN + (roll(room.seed, room.round, 'fuse') % (HEAT_MAX - HEAT_MIN))
-const turnLength = (room: Room) => (room.settings ?? DEFAULT_SETTINGS).turnSeconds * 1000
+const turnLength = (room: Room) => {
+  const settings = room.settings ?? DEFAULT_SETTINGS
+  if (settings.rated) return rankedTurnSeconds(matchRating(room.players)) * 1000
+  return settings.turnSeconds * 1000
+}
 const boomAt = (room: Room) => room.turnEndsAt ?? Math.max(room.fuseLit + turnLength(room), room.safeUntil ?? 0)
 
 /** About half the rounds, Norm fakes blowing up somewhere in the middle. */
@@ -544,15 +574,40 @@ export function toPartyView(room: Room, now: number): PartyView {
   const truths = marking.guesses.map((word) => mark(word, room.answer))
   const last = room.guesses.length - 1
 
+  const lastAngry = last >= 0 && ANGRY_WORDS.has(room.guesses[last].word)
+  let trick: PartyTrick | undefined
+  if (playing && last >= 0 && room.duck?.phase !== 'bounced') {
+    if (settings.rated) {
+      const tier = trickTierFor(matchRating(room.players))
+      if (tier.pool.length && (roll(room.seed, room.round, last, 'trick-hit') % 100) < tier.chance) {
+        trick = tier.pool[roll(room.seed, room.round, last, 'trick-pick') % tier.pool.length]
+      }
+    } else {
+      const chance = lastAngry ? 35 : 22
+      if ((roll(room.seed, room.round, last, 'trick-hit') % 100) < chance) {
+        const pool: readonly PartyTrick[] = burnt >= 4
+          ? ['flip', 'mirror', 'blackout', 'ink', 'echo', 'wingdings']
+          : ['flip', 'mirror', 'blackout', 'ink', 'echo']
+        trick = pool[roll(room.seed, room.round, last, 'trick-pick') % pool.length]
+      }
+    }
+  }
+
+  const effectiveSettings = settings.rated
+    ? { ...settings, turnSeconds: rankedTurnSeconds(matchRating(room.players)) }
+    : settings
+
   return {
     code: room.code,
-    settings,
+    settings: effectiveSettings,
     status: room.status,
     host: room.host,
-    players: room.players.map(({ id, name, out, left, solves, passes = 0, outfit, lives, points = 0, rating }, i) => ({
+    players: room.players.map(({ id, name, out, left, solves, passes = 0, outfit, lives, points = 0, rating, winStreak, rankFlex }, i) => ({
       id, name, out, left, solves, passes, outfit: outfit ?? preset(i), points,
-      lives: out ? 0 : room.status === 'lobby' ? settings.lives : lives ?? settings.lives,
+      lives: out ? 0 : room.status === 'lobby' ? effectiveSettings.lives : lives ?? effectiveSettings.lives,
       ...(settings.rated && rating !== undefined ? { rating } : {}),
+      ...(winStreak && winStreak >= 3 ? { winStreak } : {}),
+      ...(rankFlex ? { rankFlex } : {}),
     })),
     round: room.round,
     // Keep the angry flag for the hot-pass animation.
@@ -563,7 +618,8 @@ export function toPartyView(room: Room, now: number): PartyView {
     faking: fakeAt !== null && now >= fakeAt && now < fakeAt + FAKE_OUT,
     reversed: playing && room.reversed,
     dropped: playing && room.duck?.phase !== 'bounced' && last >= 0 &&
-      (ANGRY_WORDS.has(room.guesses[last].word) || roll(room.seed, room.round, last, 'drop') % 100 < 12),
+      (lastAngry || roll(room.seed, room.round, last, 'drop') % 100 < 12),
+    ...(trick ? { trick } : {}),
     ...(room.status === 'over' ? { finalWord: room.answer } : {}),
     clue: room.status === 'over' || room.ended || burnt >= 3 ? CLUES[room.answer] : null,
     ended: room.ended && { how: room.ended.how, who: room.ended.who, answer: room.ended.answer },
@@ -611,7 +667,7 @@ function checkedName(typed: string) {
   return name
 }
 
-function newPlayer(typed: string, others: Player[], outfit?: Outfit, auto = false, ratingId?: string | null, rating?: number): Player {
+function newPlayer(typed: string, others: Player[], outfit?: Outfit, auto = false, ratingId?: string | null, snap?: RankSnapshot): Player {
   const name = checkedName(typed)
   if (others.some((p) => p.name.toLowerCase() === name.toLowerCase())) throw new NicknameError('somebody already took that name')
   // Players who skip customization get a distinct available silhouette.
@@ -628,7 +684,7 @@ function newPlayer(typed: string, others: Player[], outfit?: Outfit, auto = fals
     left: false,
     solves: 0,
     ...(ratingId ? { ratingId } : {}),
-    ...(rating !== undefined ? { rating } : {}),
+    ...(snap ? { rating: snap.rating, winStreak: snap.winStreak, ...(snap.rankFlex ? { rankFlex: snap.rankFlex } : {}) } : {}),
   }
 }
 

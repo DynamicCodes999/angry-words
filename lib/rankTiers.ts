@@ -4,6 +4,7 @@ export const STARTING_RATING = 1000
 export const MIN_RATING = 100
 
 export type RankTierId = 'calm' | 'mild' | 'steaming' | 'heated' | 'furious' | 'meltdown'
+export type RankFlex = 'heated' | 'furious' | 'meltdown'
 
 export type RankTier = {
   id: RankTierId
@@ -25,7 +26,9 @@ export type RankProfile = {
   peak: number
   games: number
   wins: number
+  streak: number
   tier: RankTier
+  flex?: RankFlex
   rank: number | null
 }
 
@@ -36,6 +39,7 @@ export type RankedEntry = {
   tier: RankTier
   wins: number
   games: number
+  streak?: number
 }
 
 export type RatingChange = {
@@ -44,6 +48,7 @@ export type RatingChange = {
   after: number
   delta: number
   promoted?: RankTierId
+  bounty?: number
 }
 
 export type RatedSummary = {
@@ -57,6 +62,46 @@ export function tierFor(rating: number): RankTier {
     if (rating >= RANK_TIERS[i].min) return RANK_TIERS[i]
   }
   return RANK_TIERS[0]
+}
+
+/** Ranked-exclusive 3D cosmetic tier unlocked by reaching Heated / Furious / Meltdown peak Elo. */
+export function flexFor(peak: number, games = 1): RankFlex | undefined {
+  if (games <= 0) return undefined
+  if (peak >= 1700) return 'meltdown'
+  if (peak >= 1450) return 'furious'
+  if (peak >= 1250) return 'heated'
+  return undefined
+}
+
+/** High-Elo Ranked matches speed up the turn clock: 15s -> 12s (Furious) -> 10s (Meltdown). */
+export function rankedTurnSeconds(rating: number): number {
+  if (rating >= 1700) return 10
+  if (rating >= 1450) return 12
+  return 15
+}
+
+export type PartyTrick = 'flip' | 'mirror' | 'blackout' | 'ink' | 'echo' | 'wingdings'
+
+export type TrickTier = {
+  label: string
+  chance: number
+  pool: readonly PartyTrick[]
+}
+
+/** Higher Ranked Elo unlocks harder Norm tricks and higher trigger odds. */
+export function trickTierFor(rating: number): TrickTier {
+  if (rating < 950) return { label: 'None', chance: 0, pool: [] }
+  if (rating < 1100) return { label: 'Light', chance: 18, pool: ['blackout', 'echo'] }
+  if (rating < 1250) return { label: 'Medium', chance: 32, pool: ['blackout', 'echo', 'flip', 'ink'] }
+  if (rating < 1450) return { label: 'Heavy', chance: 48, pool: ['blackout', 'echo', 'flip', 'ink', 'mirror'] }
+  if (rating < 1700) return { label: 'Furious', chance: 65, pool: ['flip', 'ink', 'mirror', 'blackout', 'echo', 'wingdings'] }
+  return { label: 'Meltdown', chance: 80, pool: ['flip', 'ink', 'mirror', 'wingdings', 'blackout'] }
+}
+
+export function matchRating(players: readonly { rating?: number }[]): number {
+  if (!players.length) return STARTING_RATING
+  const total = players.reduce((sum, p) => sum + (p.rating ?? STARTING_RATING), 0)
+  return Math.round(total / players.length)
 }
 
 export function ratedTableLabel(seats: number): string {
