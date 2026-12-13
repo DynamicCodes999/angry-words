@@ -18,8 +18,8 @@ export function normSays(view: View, call?: number): Line {
   if (status === 'won') {
     const lines =
       rows.length <= 3
-        ? [`fine, it was ${word}. who told you?`, `${word}. i barely had time to get mad.`]
-        : [`fine. it was ${word}. took you long enough.`, `${word}. you got lucky.`]
+        ? [`okay nerd, it was ${word}. who leaked it to you?`, `${word}. chill out tryhard, i wasn't even mad yet.`]
+        : [`ugh fine, ${word}. took you long enough, punk.`, `${word}. pure luck bro. you're still buns.`]
     return { says: pick(lines, seed), means: 'You won!', look: 'happy' }
   }
   if (status === 'lost') {
@@ -27,19 +27,19 @@ export function normSays(view: View, call?: number): Line {
     if (close && word) {
       const at = close.marks.findIndex(mark => mark !== 'hit')
       return {
-        says: `${close.word.toUpperCase()}? one letter off. that hurts.`,
+        says: `${close.word.toUpperCase()}? one letter off bro, you choked so hard.`,
         means: `Swap the ${close.word[at].toUpperCase()} for ${word[at]} and you had ${word}.`,
         look: 'smug',
       }
     }
     return {
-      says: pick([`it was ${word}. want a seventh guess?`, `${word}. i was rooting against you.`], seed),
+      says: pick([`it was ${word}. ur buns dude, want a 7th try?`, `${word}. massive skill issue, punk.`], seed),
       means: 'You lost this one.',
     }
   }
   if (rows.length === 0 && !view.daily) {
     return {
-      says: pick(["practice? you could use it.", 'another one? you must love losing'], seed),
+      says: pick(["practice mode? yeah bro, you desperately need it.", "back in practice? certified buns."], seed),
       means: "Any five-letter word works in practice. Your streak is safe.",
     }
   }
@@ -47,7 +47,7 @@ export function normSays(view: View, call?: number): Line {
   if (rows.length === 0 && event) return { says: event.hello, means: 'Use five-letter words about anger, fights or getting even.' }
   if (rows.length === 0) {
     return {
-      says: pick(["i'm norm. go on, guess my word.", "name a five-letter word. i dare you."], seed),
+      says: pick(["alright punk, i'm norm. drop a guess.", "five letters, something angry. don't embarrass yourself, nerd."], seed),
       means: 'Try five letters about anger or a fight, like IRATE or PUNCH.',
     }
   }
@@ -66,7 +66,7 @@ export function normSays(view: View, call?: number): Line {
   if (rows.length === 2) {
     const [count, is] = hidden === 1 ? ['one', 'is'] : ['two', 'are']
     return {
-      says: pick([`i lied about ${count} of those. good luck.`, `${count} of those colors ${is} fake.`], seed),
+      says: pick([`oh by the way, i lied about ${count} of those. good luck.`, `psst... ${count} of those colors ${is} totally fake.`], seed),
       means: 'Tap a fake tile. Catch him on your next guess to block a typing trick.',
       look: 'smug',
     }
@@ -81,13 +81,13 @@ export function normSays(view: View, call?: number): Line {
   const confession = `${that} ${lie} ${was} fake.`
   const verdict = judgeCall(exposed, call)
   const caught = left > 1
-    ? pick(['hey! you blocked my typing trick.', 'you caught me. no typing trick this turn.'], seed)
-    : pick(['who tipped you off?', 'fine, you caught me.', 'quit reading my face.'], seed)
+    ? pick(["ugh, alright nerd, no typing trick this turn.", "okay punk, you caught me. i'll chill for one turn."], seed)
+    : pick(["who snitched?!", "alright nerd, you caught me.", "quit staring at my face, weirdo."], seed)
   const reaction = verdict === 'caught'
     ? caught
     : verdict === 'missed'
-      ? pick(['i told the truth on that one!', 'you fell for it.', 'wrong tile. again?'], seed)
-      : left === 1 ? confession : `fine, ${confession}`
+      ? pick(["nah bro, i actually told the truth on that one!", "haha fell right for it, ur buns dude.", "wrong tile punk. wanna embarrass yourself again?"], seed)
+      : left === 1 ? confession : `alright, ${confession}`
   return {
     says: left === 1 ? `${reaction} last guess.` : reaction,
     means: `${truth[0].toUpperCase()}${truth.slice(1)}. Your new row has ${hidden === 1 ? 'a wrong color' : 'two wrong colors'} too.`,
@@ -108,12 +108,12 @@ export function roast(rows: Row[], game: string) {
   const { greens, yellows } = colorsOf(rows)
   const dead = deadLetter(rows)
 
-  if (greens === 5) return 'all green? check again.'
-  if (greens === 4) return pick(['four greens. stop making me nervous.', 'i felt that one.', 'one more green and i walk.'], seed)
-  if (dead) return pick([`${dead} again? it was gray last time.`, `you and that ${dead}. let it go.`], seed)
-  if (greens + yellows === 0) return pick([`${word.toUpperCase()}? a perfect zero.`, 'five letters. five misses.', 'you missed the entire alphabet i picked.'], seed)
-  if (greens === 0) return pick(['right letters. terrible aim.', 'you missed every seat.', 'all those letters and nobody’s home.'], seed)
-  return pick([`${greens} green, that's it?`, `wow ${greens} green. want a cookie?`, `i’ll allow ${greens} green. for now.`], seed)
+  if (greens === 5) return 'wait, all green? hold up nerd, check again.'
+  if (greens === 4) return pick(["four greens?? chill out nerd, back off.", "bro stop sweating so hard.", "one more green and i'm flipping the table, punk."], seed)
+  if (dead) return pick([`${dead} again? bro wtf was that answer, it was gray.`, `bro ${dead} is literally dead. ur buns dude.`], seed)
+  if (greens + yellows === 0) return pick([`${word.toUpperCase()}?? bro wtf was that answer.`, '0 for 5. ur actually buns dude.', 'not a single hit punk. did you close your eyes?'], seed)
+  if (greens === 0) return pick(['right letters, awful aim bro.', 'zero greens? straight up skill issue.', 'all those yellows and zero greens, nerd.'], seed)
+  return pick([`${greens} green? ur buns dude, that's it?`, `oh wow, ${greens} green. want a medal, nerd?`, `fine, take your ${greens} green, punk.`], seed)
 }
 
 export function stampFor(rows: Row[]) {
@@ -203,13 +203,13 @@ export const rageQuit = (times: number): Line => ({
   look: 'laughing',
 })
 const RAGE_QUITS = [
-  'i glued that button down.',
-  'go ahead. press it harder.',
-  "it’s not even plugged in.",
-  "keep going maybe it'll work",
-  'you good?',
-  'you STILL clicking it',
-  'i can do this all day.',
+  'nice try punk, i glued that button down.',
+  'go ahead bro, mash it harder.',
+  "it’s not even plugged in, nerd.",
+  "keep clicking maybe you'll stop being buns",
+  'bro you good?',
+  'you STILL clicking it?? actual bot behavior',
+  'cry about it, i can do this all day.',
 ]
 
 // Everything else
@@ -259,16 +259,16 @@ export function welcomeBack(tally: Tally, day: string): string | null {
 
 /** For players who stop typing. */
 export const NAGS = [
-  'helloooo',
-  'waiting for the letters to move?',
-  'my grandma guesses faster than this',
-  'stop staring at me and guess',
-  "take your time i'm only on fire",
-  'BRO GUESS SOMETHING',
-  'i’ve aged three years.',
-  'you’re making my tie go gray.',
-  'did your keyboard leave?',
-  'i can hear you thinking. barely.',
+  'helloooo? anybody home, nerd?',
+  'bro you waiting for the letters to type themselves?',
+  'my grandma types faster than this, punk',
+  'quit staring at me and guess already bro',
+  "no rush, i'm literally on fire over here",
+  'BRO JUST GUESS SOMETHING',
+  "hurry up dude, ur cooked anyway.",
+  'did your brain just lag out?',
+  'hello? did your keyboard rage quit before you did?',
+  'all that thinking just to guess something buns.',
 ]
 
 export const guesses = (n: number) => (n === 1 ? '1 guess' : `${n} guesses`)
@@ -318,29 +318,29 @@ export function partyLine(view: PartyView, me: string): Line {
 
   if (view.status === 'over') {
     const last = view.ended ? ` The last word was ${view.ended.answer.toUpperCase()}.` : ''
-    if (view.winner === me) return { says: 'ok you survived me. this time', means: `You're the last one left. You win.${last}`, look: 'smug' }
-    return { says: 'i demand a rematch.', means: `${name(view.winner)} is the last one standing.${last}`, look: 'laughing' }
+    if (view.winner === me) return { says: 'alright punk, you survived me. this time.', means: `You're the last one left. You win.${last}`, look: 'smug' }
+    return { says: 'cooked! run it back, nerd.', means: `${name(view.winner)} is the last one standing.${last}`, look: 'laughing' }
   }
 
   if (view.ended) {
     const { how, who, answer } = view.ended
     const word = answer.toUpperCase()
     if (how === 'solved' && who === me) {
-      return { says: `ugh fine you got it. ${word}`, means: "You guessed the word, so nobody's out this round. A new word is coming.", look: 'happy' }
+      return { says: `ugh fine nerd, you got it. ${word}`, means: "You guessed the word, so nobody's out this round. A new word is coming.", look: 'happy' }
     }
     if (how === 'solved') {
-      return { says: `${name(who)} got it. it was ${word}`, means: `${name(who)} guessed the word, so nobody's out this round. A new word is coming.`, look: 'happy' }
+      return { says: `${name(who)} actually got it. it was ${word}`, means: `${name(who)} guessed the word, so nobody's out this round. A new word is coming.`, look: 'happy' }
     }
     const survivor = view.players.find(p => p.id === who && !p.out)
     if (survivor) {
       const left = survivor.lives === 1 ? '1 life' : `${survivor.lives} lives`
       return {
-        says: who === me ? `BOOM. ${left} left!` : `BOOM. ${survivor.name} has ${left} left!`,
+        says: who === me ? `BOOM. ur buns dude, ${left} left!` : `BOOM. ${survivor.name} got cooked, ${left} left!`,
         means: `${who === me ? 'You have' : survivor.name + ' has'} ${left} left. The word was ${word}.`,
       }
     }
-    if (who === me) return { says: 'BOOM. you are DONE', means: `Norm blew up while you had him, so you're out. The word was ${word}.` }
-    return { says: `BOOM. bye ${name(who)}`, means: `${name(who)} had Norm when he blew up, so they're out. The word was ${word}.` }
+    if (who === me) return { says: 'BOOM. ur COOKED dude, sit down', means: `Norm blew up while you had him, so you're out. The word was ${word}.` }
+    return { says: `BOOM. bye ${name(who)}, skill issue`, means: `${name(who)} had Norm when he blew up, so they're out. The word was ${word}.` }
   }
 
   const mine = view.holder === me

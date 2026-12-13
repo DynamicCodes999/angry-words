@@ -949,6 +949,28 @@ body:has(.fire[data-rage~='4']) { background-color: #ffeadb }
 body:has(.fire[data-rage~='5']) { background-color: #ffdcc2 }
 body:has(.fire[data-rage~='6']) { background-color: #ffc6a3 }
 
+/* Pulsing red screen vignette when Norm starts fuming (rage 4..6). */
+body::after {
+  content: '';
+  position: fixed;
+  inset: 0;
+  z-index: 4;
+  pointer-events: none;
+  opacity: 0;
+  transition: opacity 420ms ease-out;
+  background: radial-gradient(ellipse at center, transparent 52%, rgba(210, 26, 14, 0.42) 86%, rgba(165, 10, 6, 0.72) 100%);
+  box-shadow: inset 0 0 90px 14px rgba(196, 18, 10, 0.36);
+}
+body:has(.game[data-rage~='4'])::after { opacity: 0.32 }
+body:has(.game[data-rage~='5'])::after { opacity: 0.72 }
+body:has(.game[data-rage~='6'])::after { opacity: 1 }
+@media (prefers-reduced-motion: no-preference) {
+  body:has(.game[data-rage~='5'])::after { animation: rage-vignette 1.15s ease-in-out infinite alternate }
+  body:has(.game[data-rage~='6'])::after { animation: rage-vignette-max 0.68s ease-in-out infinite alternate }
+  @keyframes rage-vignette { from { opacity: 0.52 } to { opacity: 0.84 } }
+  @keyframes rage-vignette-max { from { opacity: 0.72 } to { opacity: 1 } }
+}
+
 .game[data-rage~='4'] {
   --soft: #453e3b;
 }

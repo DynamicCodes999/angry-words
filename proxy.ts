@@ -48,4 +48,4 @@ function contentSecurityPolicy(nonce: string, ads: boolean, path: string) {
   ].join('; ')
 }
 
-export const config = { matcher: '/((?!api|_next/static|icon.svg|ads.txt).*)' }
+export const config = { matcher: '/((?!api|_next/static|_vercel|icon.svg|ads.txt).*)' }

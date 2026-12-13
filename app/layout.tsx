@@ -1,3 +1,4 @@
+import { Analytics } from '@vercel/analytics/next'
 import { adSettings } from '@/lib/ads'
 import { adRegion } from '@/lib/adRegion'
 import { PrivacyProvider } from '@/components/Privacy'
@@ -51,6 +52,7 @@ export default async function Layout({ children }: { children: React.ReactNode }
           availability={eligibility === 'signal' || ads.enabled ? eligibility : 'off'}>
           {children}
         </PrivacyProvider>
+        <Analytics />
       </body>
     </html>
   )
