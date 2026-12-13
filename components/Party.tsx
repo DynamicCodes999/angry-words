@@ -4,9 +4,9 @@ import Link from 'next/link'
 import { useRouter } from 'next/navigation'
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type SyntheticEvent } from 'react'
 import { SettingsButton, usePrivacy } from '@/components/Privacy'
-import { HECKLES, NO_WIFI, partyLine, TOO_SHORT, type Line } from '@/lib/copy'
+import { HECKLES, NO_WIFI, partyLine, points, TOO_SHORT, type Line } from '@/lib/copy'
 import { matchRating, ratedTableLabel, STARTING_RATING, tierFor, trickTierFor, type RankProfile } from '@/lib/rankTiers'
-import { creditRage, type TrapId } from '@/lib/shop'
+import { creditRage, partyHeatReward, type TrapId } from '@/lib/shop'
 import { DUCK, type Draft, type PartyMove, type PartyView, type Seat } from '@/lib/types'
 import { AnswerTiles, Cover, GameTitle, Mark } from './Menu'
 import { preset, readOutfit, STYLES, unlockedOutfit, type Outfit } from '@/lib/outfit'
@@ -602,14 +602,31 @@ function Table({ view, me, onStart, onSettings, onCustomize, oops, setOops, busy
   const shop = useShop()
   const persistShop = useShopPersistence()
 
-  // Credit earned Heat once when a Hot Head match finishes.
-  useEffect(() => {
-    if (view.status !== 'over') return
+  // Credit dynamic Heat once when a Hot Head or Ranked match finishes.
+  const matchHeat = useMemo(() => {
+    if (view.status !== 'over') return 0
     const player = view.players.find(p => p.id === me)
-    if (!player) return
-    const earned = player.passes * 25 + player.solves * 100 + (view.winner === me ? 150 : 0)
-    if (earned > 0) creditRage(`party:${view.code}:${view.round}:${view.winner ?? 'none'}`, earned, persistShop)
-  }, [view.status, view.code, view.round, view.winner, view.players, me, persistShop])
+    if (!player) return 0
+    const myChange = view.ratedResult?.settled ? view.ratedResult.changes[me] : undefined
+    return partyHeatReward({
+      won: view.winner === me,
+      rated: !!view.settings.rated,
+      players: view.players.length,
+      passes: player.passes,
+      solves: player.solves,
+      livesLeft: player.out ? 0 : player.lives,
+      heartCap: view.settings.heartCap,
+      rounds: view.round,
+      points: player.points,
+      ratingDelta: myChange?.delta,
+      winStreak: player.winStreak,
+    })
+  }, [view.status, view.winner, view.settings.rated, view.settings.heartCap, view.players, view.round, view.ratedResult, me])
+
+  useEffect(() => {
+    if (view.status !== 'over' || matchHeat <= 0) return
+    creditRage(`party:${view.code}:${view.round}:${view.winner ?? 'none'}`, matchHeat, persistShop)
+  }, [view.status, view.code, view.round, view.winner, matchHeat, persistShop])
 
   const over = view.status === 'over'
   const lobby = view.status === 'lobby'
@@ -802,7 +819,7 @@ function Table({ view, me, onStart, onSettings, onCustomize, oops, setOops, busy
       {lobby ? (
         <LobbyControls {...{ view, me, busy, onStart, onCustomize, onSettings, oops }} />
       ) : over ? (
-        <Standings view={view} me={me} busy={busy} onAgain={onAgain} onNextRanked={onNextRanked} onLeave={onLeave} error={oops?.says} />
+        <Standings view={view} me={me} busy={busy} heat={matchHeat} onAgain={onAgain} onNextRanked={onNextRanked} onLeave={onLeave} error={oops?.says} />
       ) : (
         <div className="play-area" data-duck={view.duck?.phase}>
           <div className="table">
@@ -866,9 +883,9 @@ function useCountdown(inMs: number | undefined, turn: string | number) {
   return seconds
 }
 
-type StandingsProps = { error?: string; view: PartyView; me: string; busy: boolean; onAgain: () => void; onNextRanked: () => void; onLeave: () => void }
+type StandingsProps = { error?: string; view: PartyView; me: string; busy: boolean; heat: number; onAgain: () => void; onNextRanked: () => void; onLeave: () => void }
 
-function Standings({ view, me, busy, onAgain, onNextRanked, onLeave, error }: StandingsProps) {
+function Standings({ view, me, busy, heat, onAgain, onNextRanked, onLeave, error }: StandingsProps) {
   const winner = view.players.find((p) => p.id === view.winner)
   const host = view.players.find((p) => p.id === view.host)
   const rated = !!view.settings.rated
@@ -879,6 +896,7 @@ function Standings({ view, me, busy, onAgain, onNextRanked, onLeave, error }: St
     <div className="final-panel">
       <div className="reveal" role="status">
         <strong>{winner ? winner.id === me ? 'You win!' : `${winner.name} wins!` : 'Nobody wins'}</strong>
+        {heat > 0 && <p className="heat-earned">+🔥 {points(heat)} Heat</p>}
         {promotedTier && (
           <p className="rank-promoted">
             Promoted to <em className="tier-pill" data-tier={promotedTier.id}>{promotedTier.name}</em>!

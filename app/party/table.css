@@ -80,6 +80,11 @@
   background: #ffdf66;
   border-radius: var(--wobble-small);
 }
+.turn[data-mine] {
+  background: #fff4c2;
+  border-color: var(--ink);
+  box-shadow: 0 3px var(--ink), 0 0 0 3px #ffcb4780;
+}
 .turn-clock[data-low] { background: #bb2218; color: #fff }
 .reconnecting {
   position: absolute;
@@ -268,7 +273,9 @@
   background: #fff9e9;
   font-size: clamp(12px, 3.4vw, 16px);
   font-weight: 750;
+  transition: transform .12s ease-out, background-color .14s;
 }
+.heckles button:active:not(:disabled) { transform: translateY(2px) }
 .heckles button:disabled { opacity: 1; color: #746c61; background: #ece5db }
 .heckles button:disabled svg { filter: grayscale(.85) }
 .heckles .duck-trap:not(:disabled) { background: #ffdb51 }
@@ -309,6 +316,20 @@
 .standings .rating-delta[data-sign='down'] { color: #c0241a }
 .standings .rating-delta[data-sign='flat'] { color: #6b5b4f }
 .reveal .rank-promoted { font-weight: 800; color: #9c1e16 }
+.reveal .heat-earned {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  margin: 4px auto 2px;
+  padding: 3px 11px;
+  background: #ffda56;
+  color: var(--ink);
+  border: 2px solid var(--ink);
+  border-radius: var(--wobble-small);
+  box-shadow: 0 2px var(--ink);
+  font-size: 14.5px;
+  font-weight: 850;
+}
 .reveal .unrated-note { font-size: 13px; color: #675548; font-weight: 650 }
 .standings [data-winner] { background: #fff1b8; font-weight: 800 }
 .standings .mark { margin-right: 3px }
@@ -316,8 +337,14 @@
   .quip p { animation: speak .2s ease-out }
   @keyframes speak { from { transform: scale(.88) translateY(2px) } }
   .turn[data-mine] strong { animation: handoff .34s ease-out }
+  .turn-clock[data-low] { animation: low-pulse .45s ease-in-out infinite alternate }
+  .final-panel { animation: panel-pop .28s cubic-bezier(.22, 1, .36, 1) }
+  .reveal .heat-earned { animation: heat-pop .38s .12s cubic-bezier(.22, 1, .36, 1) backwards }
   .temper[aria-valuenow='5'] i:last-child { animation: warning .8s ease-in-out infinite alternate }
   @keyframes handoff { 0% { transform: translateY(-4px) rotate(-4deg) } 60% { transform: rotate(2deg) } }
+  @keyframes low-pulse { to { transform: scale(1.08) } }
+  @keyframes panel-pop { from { transform: translateY(10px) scale(0.97); opacity: 0.4 } }
+  @keyframes heat-pop { from { transform: scale(0.8) rotate(-3deg); opacity: 0 } }
   @keyframes warning { to { background: #ffae79 } }
 }
 
@@ -477,7 +504,7 @@ button.link.customize, .lobby-links button.link {
   text-underline-offset: 3px;
 }
 .customize > svg { width: 26px; rotate: 6deg }
-.lobby-links { display: flex; align-items: center; justify-content: center; flex-wrap: wrap; gap: 0 20px }
+.lobby-links { display: flex; align-items: center; justify-content: center; flex-wrap: wrap; gap: 10px }
 .lobby-links button.link:hover { color: var(--red) }
 dialog.closet {
   width: min(470px, 94vw);
@@ -611,7 +638,7 @@ dialog.closet {
   color: var(--paper);
   border-radius: var(--wobble-small);
 }
-.party.cover-menu .menu-links { width: 100%; gap: clamp(10px, 2.25vw, 30px) }
+.party.cover-menu .menu-links { width: 100%; flex-wrap: wrap; justify-content: center; gap: 10px }
 @media (min-width: 800px) and (max-width: 900px) {
   .party.cover-menu .menu-links .link { font-size: 16px }
 }

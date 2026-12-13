@@ -1,8 +1,8 @@
 import * as THREE from 'three'
 import { INK } from './normArt'
-import { batchStatic, group, oval, paint, part, patch, relief, sculpt, type XYZ } from './sculpt'
+import { batchStatic, group, oval, paint, part, patch, relief, sculpt, stroke, type XYZ } from './sculpt'
 
-type Limbs = { arm: THREE.Group }[]
+type Limbs = { arm: THREE.Group; side: number }[]
 
 // Mirror the mount, retaining one set of geometries and materials per player.
 function pair(mount: THREE.Group, build: (side: THREE.Group) => void) {
@@ -360,39 +360,86 @@ export function dressShopGear(
     return
   }
   if (shopGear === 3) {
-    // Viking helm: steel dome, golden rim, and twin curved cream horns.
-    const steel = paint('#8b96a6')
-    const gold = paint('#ffca2d')
-    const ivory = paint('#fff5dc')
-    const helm = group(head, [0, crownY - 12, crownZ])
-    oval(helm, steel, [46, 28, 45], [0, 12, 0], undefined, compact)
-    part(helm, new THREE.TorusGeometry(43, 4.2, compact ? 6 : 8, compact ? 20 : 32), gold, [0, 4, 0], [Math.PI / 2, 0, 0])
-    oval(helm, gold, [7, 8, 7], [0, 39, 0], undefined, compact)
-    const tusk = sculpt([[0, 0, 0], [8, 4, 8], [6, 17, 6, 6], [3.5, 31, 3.5, 16], [0, 41, 0, 22]], 1, false, compact)
+    // Viking helm: replaces the hat. A riveted steel half-dome with gold bands,
+    // a short nose guard, and ivory horns that sweep out and curl upward.
+    const steel = paint('#97a2b2')
+    const shine = paint('#d8e0ea', false)
+    const gold = paint('#ffc531')
+    const ivory = paint('#fff3d6')
+    const tip = paint('#d9c49c', false)
+    const seg = compact ? 14 : 28
+    const helm = group(head, [0, 20, -2])
+    const dome = part(helm, new THREE.SphereGeometry(1, seg, compact ? 7 : 14, 0, Math.PI * 2, 0, Math.PI / 2), steel)
+    dome.scale.set(46, 35, 45)
+    // Soft highlight across the dome.
+    oval(helm, shine, [11, 6, 3], [-18, 24, 32], [-0.6, -0.45, 0.2], compact)
+    // Thick gold rim and crossing bands over the crown.
+    part(helm, new THREE.TorusGeometry(46, 4.4, compact ? 6 : 8, seg), gold, [0, 0, 0], [Math.PI / 2, 0, 0])
+    const front: [number, number, number][] = []
+    const across: [number, number, number][] = []
+    for (let i = 0; i <= 8; i++) {
+      const a = (i / 8) * Math.PI
+      front.push([0, 35.6 * Math.sin(a), 45.6 * Math.cos(a)])
+      across.push([46.6 * Math.cos(a), 35.6 * Math.sin(a), 0])
+    }
+    stroke(helm, gold, 3.2, ...front)
+    stroke(helm, gold, 2.6, ...across)
+    // Rivets around the rim.
+    for (let i = 0; i < 10; i++) {
+      const a = (i / 10) * Math.PI * 2 + Math.PI / 10
+      oval(helm, shine, [2.4, 2.4, 2.4], [Math.sin(a) * 47, 2, Math.cos(a) * 46], undefined, compact)
+    }
+    // Short nose guard between the eyes.
+    part(helm, new THREE.BoxGeometry(7, 15, 3.5), steel, [0, -6, 45])
+    oval(helm, gold, [4.6, 3, 2.6], [0, -13, 46], undefined, compact)
+    // Top knob.
+    oval(helm, gold, [6.5, 6, 6.5], [0, 36, 0], undefined, compact)
+    // Horns: out from the sides, then curling up and back in.
+    const horn = sculpt([
+      [0, 0, 0], [9.5, 3, 9.5], [8, 14, 8, -2], [6, 25, 6, -7], [4, 34, 4, -13], [2, 41, 2, -19], [0, 45, 0, -23],
+    ], 1, false, compact)
     for (const side of [-1, 1]) {
-      const sideMount = group(helm, [side * 39, 14, 2])
-      sideMount.rotation.set(0.15, 0, -side * 1.15)
-      if (side < 0) sideMount.scale.x = -1
-      part(sideMount, tusk, ivory)
-      oval(sideMount, gold, [9.5, 4.5, 9.5], [0, 1, 0], undefined, compact)
+      const mount = group(helm, [side * 41, 14, 0])
+      mount.rotation.set(0.12, 0, -side * 0.95)
+      if (side < 0) mount.scale.x = -1
+      part(mount, horn, ivory)
+      oval(mount, tip, [2.4, 4, 2.4], [-22, 43, 0], [0, 0, 0.5], compact)
+      // Gold socket where the horn meets the helm.
+      part(mount, new THREE.CylinderGeometry(10.5, 11.5, 6, compact ? 10 : 18), gold, [0, 1, 0])
     }
     batchStatic(helm)
     return
   }
   if (shopGear === 4) {
-    // Rage shoulders: spiky flame pauldrons on both shoulders.
-    const red = paint('#e8321c')
-    const orange = paint('#ff8c1e')
-    const gold = paint('#ffda3b', false)
-    const spike = sculpt([[0, 0, 0], [11, 6, 10], [7, 18, 7, 5], [0, 30, 0, 10]], 1, false, compact)
-    for (const side of [-1, 1]) {
-      const pauldron = group(person, [side * 29, 58, 0])
-      if (side < 0) pauldron.scale.x = -1
-      oval(pauldron, red, [15, 10, 15], [2, 0, 0], [0, 0, -0.2], compact)
-      part(pauldron, spike, red, [5, 5, -3], [0, 0, -0.45])
-      part(pauldron, spike, orange, [3, 6, 5], [0.2, 0, -0.25]).scale.setScalar(0.82)
-      oval(pauldron, gold, [6, 6, 6], [4, 6, 2], undefined, compact)
-      batchStatic(pauldron)
+    // Flame shoulders: dark iron pauldrons on the outside of each arm, gold
+    // trim, and a fan of flame tongues licking outward and up.
+    const iron = paint('#3a2f3c')
+    const plate = paint('#54465a')
+    const gold = paint('#ffc531')
+    const red = paint('#f0401e')
+    const orange = paint('#ff9022')
+    const yellow = paint('#ffd93b')
+    const tongue = sculpt([[0, 0, 0], [6, 3, 5], [5, 10, 4.5, 1.5], [3, 17, 3, 3.5], [0, 23, 0, 5]], 1, false, compact)
+    for (const { arm, side } of limbs) {
+      const pad = group(arm, [side * 7, 1, 0])
+      if (side < 0) pad.scale.x = -1
+      // Layered plates, widest at the bottom, angled out over the arm.
+      oval(pad, iron, [13, 7.5, 13.5], [0, 0, 0], [0, 0, -0.32], compact)
+      oval(pad, plate, [11, 5.5, 11.5], [2.5, 4, 0], [0, 0, -0.42], compact)
+      part(pad, new THREE.TorusGeometry(12.6, 1.8, compact ? 5 : 7, compact ? 14 : 24), gold, [-0.5, -2.5, 0], [Math.PI / 2, 0.32, 0])
+      oval(pad, gold, [2.6, 2.6, 2.6], [3, 8, 6], undefined, compact)
+      // Flames: back, middle and front tongues fanning outward.
+      const flames: [THREE.MeshLambertMaterial, number, number, number][] = [
+        [red, -0.25, -5, 1.05],
+        [red, -0.85, 1, 1],
+        [orange, -0.5, 5, 0.85],
+        [yellow, -0.6, 3, 0.55],
+      ]
+      for (const [mat, tilt, z, size] of flames) {
+        const f = part(pad, tongue, mat, [6, 6, z], [0, 0, tilt])
+        f.scale.setScalar(size)
+      }
+      batchStatic(pad)
     }
     return
   }

@@ -465,7 +465,9 @@ export function buildPlayer(scene: THREE.Scene, index: number, outfit: Outfit, c
     oval(head, skin, [10, 13, 10], [s * 40, -5, 0], undefined, compact)
     oval(head, ear, [4, 6.5, 3.8], [s * 44, -5, 6], undefined, compact)
   }
-  hairstyle(head, colors.style, hair, fabric, compact)
+  // The Viking helm replaces whatever hat or hairdo is on top. Keep the hair at the back and sides.
+  if (outfit.shopGear === 3) oval(head, hair, [44, 34, 41], [0, 6, -9], undefined, compact)
+  else hairstyle(head, colors.style, hair, fabric, compact)
   if (outfit.shopGear) {
     const [crownY, crownZ] = CROWN_FIT[colors.style]
     dressShopGear(person, head, limbs, outfit.shopGear, crownY, crownZ, compact)

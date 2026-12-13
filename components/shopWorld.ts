@@ -279,21 +279,54 @@ function buildShowcaseProp(item: PreviewItem, compact: boolean) {
     for (const s of [-1, 1]) patch(root, red, [s * 8, 46, 32], [0, 0], [s * 10, 6], [s * 10, -6])
     oval(root, red, [4, 4, 4], [0, 46, 33], undefined, compact)
   } else if (item === 'ink') {
-    const purple = paint('#362152')
-    const glow = paint('#9f4dff', false)
-    const cork = paint('#c78a4e')
-    const fuse = paint('#f0dbb4')
-    // Fat bubbling cartoon ink bomb flask!
-    oval(root, purple, [38, 38, 38], [0, 46, 0], undefined, compact)
-    oval(root, glow, [13, 18, 8], [-15, 52, 32], [0, -0.35, 0.25], compact)
-    // Dripping ink crown around the neck.
-    part(root, new THREE.CylinderGeometry(14, 17, 22, seg), purple, [0, 86, 0])
-    part(root, new THREE.TorusGeometry(16, 4.2, 6, seg), purple, [0, 96, 0], [Math.PI / 2, 0, 0])
-    part(root, new THREE.CylinderGeometry(11, 10, 14, seg), cork, [0, 102, 0])
-    // Curving braided fuse + glowing spark star!
-    stroke(root, fuse, 3.2, [0, 108, 0], [8, 122, 4], [22, 124, 6], [29, 118, 6])
-    oval(root, paint('#ff6622'), [10, 10, 10], [31, 116, 6], undefined, compact)
-    oval(root, paint('#fff49c', false), [5.5, 5.5, 5.5], [31, 116, 6], undefined, compact)
+    // Classic cartoon bomb, packed with ink: glossy dark shell, violet ink
+    // oozing from the collar, a drop emblem, and a lit fuse.
+    const shell = paint('#2a2140')
+    const gloss = paint('#7564b0', false)
+    const ink = paint('#8b3ff5')
+    const inkDeep = paint('#5a1fb0', false)
+    const steel = paint('#a4adbd')
+    const steelDark = paint('#6d7486', false)
+    const fuse = paint('#ead6a8')
+    const cream = paint('#fff4e4')
+    const flame = paint('#ff6a1f')
+    const spark = paint('#ffe14a', false)
+
+    oval(root, shell, [37, 37, 37], [0, 44, 0], undefined, compact)
+    // Highlights.
+    oval(root, gloss, [9, 15, 4], [-15, 58, 30], [0.3, -0.45, 0.4], compact)
+    oval(root, cream, [3.2, 3.2, 2], [-21, 67, 27], undefined, compact)
+
+    // Ink pooled around the collar, with drips running down the shell.
+    oval(root, ink, [24, 6, 24], [0, 77, 0], undefined, compact)
+    for (let i = 0; i < 6; i++) {
+      const a = (i / 6) * Math.PI * 2 + 0.35
+      const len = 9 + (i * 7) % 9
+      const drip = group(root, [Math.sin(a) * 30, 64, Math.cos(a) * 30])
+      drip.rotation.set(-0.58 * Math.cos(a), 0, 0.58 * Math.sin(a))
+      oval(drip, ink, [5, len, 4.5], [0, -len * 0.55, 0], undefined, compact)
+      oval(drip, ink, [6.2, 6.6, 5.8], [0, -len * 1.1, 0], undefined, compact)
+    }
+
+    // Ink drop emblem on the front.
+    patch(root, cream, [0, 38, 36.4], [0, 13], [-8, 0], [-7, -7], [0, -10], [7, -7], [8, 0])
+    patch(root, inkDeep, [0, 37, 36.9], [0, 8], [-4.6, 0], [-4, -4.2], [0, -6], [4, -4.2], [4.6, 0])
+
+    // Steel collar and cap.
+    part(root, new THREE.CylinderGeometry(13, 15, 13, seg), steel, [0, 83, 0])
+    part(root, new THREE.TorusGeometry(13.4, 2.6, 6, seg), steelDark, [0, 89.5, 0], [Math.PI / 2, 0, 0])
+    part(root, new THREE.CylinderGeometry(8, 9, 4, seg), steelDark, [0, 91, 0])
+
+    // Curving fuse and a spiky spark.
+    stroke(root, fuse, 3.4, [0, 92, 0], [3, 101, 2], [11, 108, 4], [21, 109, 4], [28, 104, 3])
+    const tipAt: [number, number, number] = [29, 103, 3]
+    oval(root, flame, [8, 8, 8], tipAt, undefined, compact)
+    oval(root, spark, [4.6, 4.6, 4.6], tipAt, undefined, compact)
+    const ray = new THREE.ConeGeometry(2, 11, 5)
+    for (let i = 0; i < 7; i++) {
+      const a = (i / 7) * Math.PI * 2
+      part(root, ray, spark, [tipAt[0] + Math.cos(a) * 10, tipAt[1] + Math.sin(a) * 10, tipAt[2]], [0, 0, a - Math.PI / 2])
+    }
   } else if (item === 'cipher') {
     const obsidian = paint('#2b243b')
     const cyan = paint('#52f2ff', false)
@@ -423,10 +456,11 @@ function buildInterior(scene: THREE.Scene, compact: boolean) {
   oval(duck, duckYellow, [15, 11, 13], [0, 0, 0], undefined, compact)
   oval(duck, duckYellow, [9.5, 9.5, 9.5], [9, 12, 2], undefined, compact)
   oval(duck, paint('#ff7c24'), [7, 3.2, 4.5], [17, 11, 2], undefined, compact)
-  const flask = group(leftShelf, [12, 20, 4])
+  const flask = group(leftShelf, [12, 18, 4])
   oval(flask, inkPurple, [14, 14, 14], [0, 0, 0], undefined, compact)
-  part(flask, new THREE.CylinderGeometry(5, 6, 12, compact ? 8 : 14), inkPurple, [0, 14, 0])
-  oval(flask, paint('#ffcf44'), [4.5, 4.5, 4.5], [3, 24, 0], undefined, compact)
+  oval(flask, paint('#8b3ff5'), [9, 3, 9], [0, 12, 0], undefined, compact)
+  part(flask, new THREE.CylinderGeometry(5, 6, 6, compact ? 8 : 14), paint('#a4adbd'), [0, 15, 0])
+  oval(flask, paint('#ffcf44'), [3.5, 3.5, 3.5], [6, 22, 0], undefined, compact)
   part(leftShelf, new THREE.BoxGeometry(34, 28, 30), red, [54, 20, 0])
   batchStatic(leftShelf)
 

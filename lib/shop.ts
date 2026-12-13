@@ -60,6 +60,36 @@ export function effectiveTrap(equipped: TrapId, rated: boolean): TrapId {
   return equipped
 }
 
+export type PartyHeatInput = {
+  won: boolean
+  rated: boolean
+  players: number
+  passes: number
+  solves: number
+  livesLeft: number
+  heartCap: number
+  rounds: number
+  points: number
+  ratingDelta?: number
+  winStreak?: number
+}
+
+/** Dynamic Heat payout based on Hot Head / Ranked match performance. */
+export function partyHeatReward(input: PartyHeatInput): number {
+  const {
+    won, rated, players, passes, solves, livesLeft, heartCap, rounds, points,
+    ratingDelta = 0, winStreak = 0,
+  } = input
+  const field = Math.max(0, players - 2) * (won ? 25 : 8)
+  const base = won ? (rated ? 180 : 120) : (rated ? 40 : 25)
+  const perf = passes * 22 + solves * 85 + Math.min(200, Math.floor(points * 0.25)) + Math.min(8, Math.max(0, rounds - 1)) * 12
+  const survival = won ? livesLeft * 25 + (heartCap > 1 && livesLeft >= heartCap ? 40 : 0) : 0
+  const ranked = rated
+    ? (ratingDelta > 0 ? Math.min(120, ratingDelta * 3) : 0) + (won && winStreak >= 2 ? Math.min(90, (winStreak - 1) * 20) : 0)
+    : 0
+  return Math.max(20, Math.round((base + field + perf + survival + ranked) / 5) * 5)
+}
+
 export type ShopState = {
   /** Spendable Heat earned from Daily, Practice, and Hot Head. */
   rage: number

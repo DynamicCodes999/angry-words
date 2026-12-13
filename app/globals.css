@@ -1456,7 +1456,21 @@ dialog .about p {
 .rarity-scale { display: flex; flex-wrap: wrap; gap: 6px 12px; font-size: 14px }
 @media (prefers-reduced-motion: no-preference) {
   .rarity { animation: appear .28s .4s backwards }
+  .norm .face { animation: norm-breathe 3.2s ease-in-out infinite }
+  .norm .flames { transform-origin: 100px 72px; animation: flame-flicker .55s ease-in-out infinite alternate }
+  .norm .steam { transform-origin: 100px 72px; animation: steam-puff 1.1s ease-in-out infinite alternate }
+  .norm .vein { transform-origin: 124px 41px; animation: vein-throb .65s ease-in-out infinite alternate }
+  .norm .sweat { transform-origin: 143px 62px; animation: sweat-drop 1.4s ease-in-out infinite }
+  .speech .says { animation: say-pop .22s cubic-bezier(.22, 1, .36, 1) }
+  @keyframes norm-breathe { 50% { transform: translateY(-2px) scaleY(1.015) } }
+  @keyframes flame-flicker { from { transform: scale(1, 0.96) rotate(-1.5deg) } to { transform: scale(1.04, 1.06) rotate(1.5deg) } }
+  @keyframes steam-puff { from { transform: translateY(1px) scale(0.95); opacity: 0.88 } to { transform: translateY(-3px) scale(1.05); opacity: 1 } }
+  @keyframes vein-throb { from { transform: scale(0.92) } to { transform: scale(1.12) } }
+  @keyframes sweat-drop { 0%, 100% { transform: translateY(0); opacity: 0.9 } 50% { transform: translateY(3px); opacity: 1 } }
+  @keyframes say-pop { from { transform: scale(0.96) translateY(2px); opacity: 0.5 } }
 }
+.asks button { transition: transform .12s ease-out, background-color .14s }
+.asks button:active:not(:disabled) { transform: translateY(2px) }
 @media (max-height: 605px) {
   .table[data-daily] .board { --tile: 32px }
 }

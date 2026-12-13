@@ -15,6 +15,7 @@ import {
   effectiveTrap,
   EMPTY_SHOP,
   equipTrap,
+  partyHeatReward,
   SHOP_GEAR,
   writeShop,
 } from '../lib/shop.ts'
@@ -127,4 +128,23 @@ test('swappable Hot Head traps apply ink, cipher, and time steal, while Ranked b
   )
   applyParty(rankedRoom, rankedRoom.players[1], { type: 'heckle', code: 'BCDF', token, line: 2, trap: 'ink', target: 'a', round: 1, row: 0 }, 5_000)
   assert.equal(toPartyView(rankedRoom, 5_000).trick, 'ink')
+})
+
+test('Hot Head and Ranked Heat scales with the result and how well you played', () => {
+  const base = { won: true, rated: false, players: 2, passes: 3, solves: 0, livesLeft: 1, heartCap: 1, rounds: 2, points: 150 }
+  const casualWin = partyHeatReward(base)
+  const casualLoss = partyHeatReward({ ...base, won: false, livesLeft: 0 })
+  const busyWin = partyHeatReward({ ...base, passes: 8, solves: 2, rounds: 5, points: 900 })
+  const crowdWin = partyHeatReward({ ...base, players: 6 })
+  const rankedWin = partyHeatReward({ ...base, rated: true, ratingDelta: 18, winStreak: 3 })
+  const rankedLossDelta = partyHeatReward({ ...base, rated: true, won: false, livesLeft: 0, ratingDelta: -15 })
+
+  assert.ok(casualWin > casualLoss)
+  assert.ok(busyWin > casualWin)
+  assert.ok(crowdWin > casualWin)
+  assert.ok(rankedWin > casualWin)
+  assert.ok(rankedLossDelta >= 20)
+  for (const amount of [casualWin, casualLoss, busyWin, crowdWin, rankedWin, rankedLossDelta]) {
+    assert.equal(amount % 5, 0)
+  }
 })

@@ -34,9 +34,9 @@ export function ShopButton({ from, initialTab, disabled }: ShopButtonProps) {
 
   if (disabled) {
     return (
-      <span className="link shop-trigger" aria-disabled="true">
+      <span className="daily-return shop-trigger" aria-disabled="true">
         <svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.3" strokeLinecap="round" strokeLinejoin="round">
-          <path d="M5 9h14l-1.5 11h-11Z" fill="#ffdf6b" />
+          <path d="M5 9h14l-1.5 11h-11Z" fill="#fff4cf" />
           <path d="M9 9V6.5a3 3 0 0 1 6 0V9" />
         </svg>
         <span>Shop</span>
@@ -46,9 +46,9 @@ export function ShopButton({ from, initialTab, disabled }: ShopButtonProps) {
   }
 
   return (
-    <Link className="link shop-trigger" href={href} aria-label={`Conrad's Legit Shop (${shop.rage} Heat)`}>
+    <Link className="daily-return shop-trigger" href={href} aria-label={`Conrad's Legit Shop (${shop.rage} Heat)`}>
       <svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.3" strokeLinecap="round" strokeLinejoin="round">
-        <path d="M5 9h14l-1.5 11h-11Z" fill="#ffdf6b" />
+        <path d="M5 9h14l-1.5 11h-11Z" fill="#fff4cf" />
         <path d="M9 9V6.5a3 3 0 0 1 6 0V9" />
       </svg>
       <span>Shop</span>

@@ -1,35 +1,22 @@
 /* Shared Conrad's Legit Shop trigger button, catalog card styles, and Daily power-up buttons. */
-.shop-trigger,
-a.link.shop-trigger,
-button.link.shop-trigger {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  gap: 5px;
-  min-height: 40px;
-  color: var(--ink);
-  font-size: 15px;
-  font-weight: 750;
-  text-decoration: none;
-  text-underline-offset: 3px;
-}
-.shop-trigger > span:first-of-type { text-decoration: underline }
 .shop-trigger .heat-pill,
 .shop-balance {
   display: inline-flex;
   align-items: center;
   gap: 3px;
-  padding: 2px 8px;
-  background: #ffda56;
+  padding: 2px 7px;
+  background: #fff8df;
   border: 2px solid var(--ink);
   border-radius: var(--wobble-small);
-  font-size: 13px;
+  font-size: 0.84em;
   font-weight: 850;
   font-variant-numeric: tabular-nums;
+  line-height: 1.1;
+  white-space: nowrap;
+  flex: none;
   text-decoration: none;
 }
-.shop-trigger svg { width: 20px; height: 20px; flex: none }
-.shop-trigger:hover:not(:disabled) { color: var(--red) }
+.shop-trigger svg { width: 1.15em; height: 1.15em; flex: none }
 
 dialog.shop-dialog {
   width: min(500px, 94vw);

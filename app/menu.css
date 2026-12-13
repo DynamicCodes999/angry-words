@@ -187,9 +187,10 @@
 }
 .menu-extras .menu-links {
   flex-wrap: wrap;
-  gap: 0 clamp(10px, 4vw, 24px);
+  justify-content: center;
+  gap: 10px;
 }
-.menu-extras .menu-links > :is(a, button.link) {
+.menu-extras .menu-links > :is(a, button.link):not(.daily-return) {
   min-height: 42px;
   font-size: clamp(14px, 4vw, 17px);
   font-weight: 600;
@@ -558,21 +559,32 @@ dialog button.close {
   .game-tools button.link { min-width: 28px }
   .game:not(.party) header .game-title { font-size: clamp(20px, 5.7vw, 32px) }
 }
-:is(a, button).daily-return, .menu-links a.daily-return {
+:is(a, button, span).daily-return,
+.menu-links :is(a, button, span).daily-return,
+.menu-extras .menu-links > :is(a, button, span).daily-return,
+.lobby-links :is(a, button, span).daily-return {
   display: inline-flex;
   justify-content: center;
   align-items: center;
   gap: 6px;
-  padding: 11px 16px;
+  min-height: 44px;
+  padding: 9px 14px;
   text-decoration: none;
-  font-size: clamp(16px, 2vw, 20px);
+  font-size: clamp(14px, 1.8vw, 17px);
   font-weight: 800;
   background: var(--near);
   border: 2.5px solid var(--ink);
   color: var(--ink);
   border-radius: var(--wobble-small);
   box-shadow: 0 4px var(--ink);
-  line-height: 1.25;
+  line-height: 1.2;
+  white-space: nowrap;
 }
-:is(a, button).daily-return:hover:not(:disabled) { background: #ffdf70; color: var(--ink) }
+:is(a, button).daily-return:hover:not(:disabled),
+.menu-links :is(a, button).daily-return:hover:not(:disabled),
+.lobby-links :is(a, button).daily-return:hover:not(:disabled) {
+  background: #ffdf70;
+  color: var(--ink);
+}
 :is(a, button).daily-return:active:not(:disabled) { translate: 0 3px; box-shadow: 0 1px var(--ink) }
+span.daily-return[aria-disabled='true'] { opacity: 0.6; cursor: default }

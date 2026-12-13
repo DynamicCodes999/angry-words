@@ -14,7 +14,7 @@ export function HowToPlay({ menu = false, party = false }: { menu?: boolean; par
 
   return (
     <>
-      <button type="button" className="link" onClick={open} aria-label={menu ? undefined : 'Rules'}>
+      <button type="button" className={menu ? 'daily-return how-to-play-btn' : 'link'} onClick={open} aria-label={menu ? undefined : 'Rules'}>
         <Mark name="help" />{menu && ' How to play'}
       </button>
       <dialog ref={dialog} tabIndex={-1} aria-labelledby="how-to-play">

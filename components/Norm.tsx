@@ -91,6 +91,7 @@ export function Norm({ rage, look = 'mad', says }: Props) {
         <path fill="#000" opacity=".13" stroke="none" d="M114 101C119 111 117 120 108 123 101 125 95 125 91 124 104 121 113 114 114 101Z" />
         <ellipse cx="93" cy="107" rx="4.5" ry="3" fill="#fff" stroke="none" opacity=".75" />
 
+        {mad && (mood === 2 || mood === 3) && <Sweat />}
         {mad && mood >= 3 && <Vein color={mood >= 5 ? '#5c0a06' : '#d42a1e'} />}
         {look === 'laughing' && <Tears />}
       </g>
@@ -177,7 +178,8 @@ function Eyes({ mood, look, skin }: { mood: number; look: Look; skin: string }) 
         {pupils.map((x) => (
           <g key={x} stroke="none">
             <circle cx={x} cy="88" r={pupil} fill={INK} />
-            {!pinned && <circle cx={x + 1.8} cy="86.2" r="1.6" fill="#fff" />}
+            {!pinned && <circle cx={x + 1.8} cy="86.2" r="1.7" fill="#fff" />}
+            {!pinned && <circle cx={x - 1.4} cy="90" r="0.9" fill="#fff" opacity=".8" />}
           </g>
         ))}
       </g>
@@ -269,7 +271,9 @@ const Shirt = () => (
     <path d={SHIRT} />
     <path fill="#d79d79" stroke="none" d="M74 160H126L100 186Z" />
     <path fill="#3a8745" d="M94 193L87 208H113L106 193Z" />
+    <path fill="#9ddb75" stroke="none" d="M91 198L108 193.5 109.5 197 90 202ZM88.5 204L111 199 112.5 202.5 87.5 207Z" />
     <path fill="#2b6a35" stroke="none" d="M101 195H105L110 206H101Z" />
+    <path fill="#ffc441" strokeWidth="2.4" d="M92 200.5H105" />
     <path fill="#3a8745" d="M91 181H109L106 193H94Z" />
     <Both>
       <path fill="#fff" d="M70 160L100 184 84 200 60 172Z" />
@@ -317,7 +321,15 @@ const Steam = () => (
 
 /** The cartoon sign for a popping vein. */
 const Vein = ({ color }: { color: string }) => (
-  <path stroke={color} strokeWidth="4.5" d="M114 38Q121 38 121 31M127 31Q127 38 134 38M134 44Q127 44 127 51M121 51Q121 44 114 44" />
+  <path className="vein" stroke={color} strokeWidth="4.5" d="M114 38Q121 38 121 31M127 31Q127 38 134 38M134 44Q127 44 127 51M121 51Q121 44 114 44" />
+)
+
+/** A nervous cartoon sweat drop before Norm hits full steam. */
+const Sweat = () => (
+  <g className="sweat">
+    <path fill="#9de2ff" strokeWidth="3.2" d="M143 52C149 62 151 69 143 72 135 69 137 62 143 52Z" />
+    <circle cx="141.5" cy="64" r="1.8" fill="#fff" stroke="none" />
+  </g>
 )
 
 const Tears = () => (
