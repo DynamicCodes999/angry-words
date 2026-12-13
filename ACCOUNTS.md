@@ -4,12 +4,12 @@
 
 | Environment | Already configured | What remains |
 | --- | --- | --- |
-| Vercel Production | Google sign-in, Neon Free with all three migrations verified, Upstash, a web push certificate, a dedicated Analytics property and the public privacy contact settings | [Deploy the updated game](LAUNCH.md), sign in once, grant your own UID admin access and verify the features below |
+| Vercel Production | Verified Google sign-in and owner dashboard, Neon Free with all three migrations verified, Upstash, a web push certificate, a dedicated Analytics property and the public privacy contact settings | [Connect the domain](LAUNCH.md), check sign-in on the new address, and verify push delivery and opt-in analytics on a device |
 | Vercel Preview | The `angry-words-test` Stripe sandbox is connected. A $5 USD Checkout session was created and expired unpaid. | Preview has no sign-in or webhook setup. Test the complete payment flow locally with isolated services. |
 
 **Live Stripe payments are off.** The sandbox check verified session creation only. No money moved. After release, check that [billing status](https://angry-words.vercel.app/api/billing/status) reports `"mode":"off"` in Production.
 
-For this release, start with [sign-in and admin access](#3-sign-in-and-grant-yourself-admin-access) after deployment. Sections 1 and 2 document the existing configuration. There is no need to create another database or Firebase project for Production.
+The owner's Google account is already the sole game admin. Keep the existing Firebase project, Neon database and `ADMIN_USER_IDS` when switching domains. The owner's Firebase user ID stays the same.
 
 ## Keep the projects separate
 
@@ -54,6 +54,7 @@ The following Vercel Production variables were configured for this setup. Keep t
 | Variable | Source |
 | --- | --- |
 | `APP_ORIGIN` | `https://angry-words.vercel.app` |
+| `ADMIN_USER_IDS` | The owner's verified Angry Words Firebase UID |
 | `FIREBASE_PROJECT_ID` | `angry-words-game-7a39` |
 | `FIREBASE_WEB_API_KEY` and `FIREBASE_APP_ID` | Firebase Project settings → General → Angry Words Web → SDK configuration |
 | `FIREBASE_USE_VERCEL_OIDC` | `true` |
@@ -68,7 +69,9 @@ The Firebase web configuration is returned to the browser. Private keys, Stripe 
 
 After release, review the public operator name and email link on the [privacy page](https://angry-words.vercel.app/privacy). Confirm the mailbox is monitored before inviting players. Redeploy after changing environment variables. See [the launch guide](LAUNCH.md) for the Git steps.
 
-## 3. Sign in and grant yourself admin access
+## 3. Verify owner access
+
+For a domain change, use the new hostname in these checks and skip steps 3 and 4. Those two steps are for setting up a fresh environment.
 
 1. Once the updated build is deployed with all three Neon migrations, visit [account status](https://angry-words.vercel.app/api/account) in a signed-out browser. Expect `{"enabled":true,"profile":null}`. This checks configuration. A real sign-in tests the identity exchange and database.
 2. Open [Account](https://angry-words.vercel.app/account), choose **Continue with Google**, allow the popup, and sign in. Save a nickname. Reload to confirm that it persists.

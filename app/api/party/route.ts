@@ -41,6 +41,8 @@ export async function GET(request: Request) {
       let wake: ReturnType<typeof setTimeout> | undefined
       let asked = 0
       let online: string | undefined
+      let authorized = false
+      let pulse: (() => Promise<boolean>) | undefined
 
       async function refresh() {
         const mine = ++asked
@@ -48,20 +50,30 @@ export async function GET(request: Request) {
         // A newer look is already on its way.
         if (mine !== asked || done.signal.aborted) return
         if (online && !seen?.online) void endPresence(online)
-        if (!seen) {
+        if (!seen?.authorized) {
           write('event: gone\ndata: {}\n\n')
           return stop()
         }
         if (seen.online && seen.online !== online) void touchSeat(seen.online)
+        authorized = true
         online = seen.online
+        pulse = seen.pulse
+        void pulse?.().catch(() => {})
         write(`data: ${JSON.stringify(seen.view)}\n\n`)
         clearTimeout(wake)
         if (seen.wakeAt) wake = setTimeout(() => refresh().catch(stop), seen.wakeAt - Date.now() + 30)
       }
 
+      async function pingHost() {
+        const current = pulse
+        // A missed subscription update must not leave a host watching an old lobby.
+        if (current && !await current() && pulse === current && !done.signal.aborted) await refresh()
+      }
+
       const ping = setInterval(() => {
         write(': still here\n\n')
         if (online && !done.signal.aborted) void touchSeat(online)
+        if (!done.signal.aborted) void pingHost().catch(stop)
       }, PING_EVERY)
       const end = setTimeout(() => stop(), STREAM_LASTS)
       stop = () => {
@@ -78,7 +90,7 @@ export async function GET(request: Request) {
       }
       request.signal.addEventListener('abort', () => stop())
 
-      listen(code!, (message) => (isChange(message) ? refresh().catch(stop) : write(`event: draft\ndata: ${message}\n\n`)), done.signal)
+      listen(code!, (message) => (isChange(message) ? refresh().catch(stop) : authorized && write(`event: draft\ndata: ${message}\n\n`)), done.signal)
         .catch(() => {})
         .finally(() => stop())
       // How long the browser waits before reconnecting once this stream ends.
@@ -102,6 +114,11 @@ export async function POST(request: Request) {
 
   const move = parsePartyMove(await request.text())
   if (!move) return refuse(400, 'something broke. reload the page')
+
+  if (move.type === 'create' && isFlooding(request, 'host', 10)) return refuse(429, 'Wait a minute before creating another room.')
+  if (!('token' in move) && move.type !== 'create' && isFlooding(request, 'join', 40)) {
+    return refuse(429, 'Too many attempts. Try joining again in a minute.')
+  }
 
   try {
     const result = await roomMove(move, await cookies())

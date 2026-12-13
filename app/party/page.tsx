@@ -4,6 +4,8 @@ import { PrivacyLinks } from '@/components/Privacy'
 import { isRoomCode } from '@/lib/guard'
 import { partyOn } from '@/lib/party'
 import './table.css'
+import './rooms.css'
+import './room-settings.css'
 
 export const metadata: Metadata = {
   title: 'Hot Head | Angry Words',

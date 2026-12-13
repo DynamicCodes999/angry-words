@@ -2,7 +2,7 @@
 
 import { useRouter } from 'next/navigation'
 import { useEffect, useMemo, useRef, useState } from 'react'
-import { callRecord, type Calls } from '@/lib/calls'
+import { callRecord, judgeCall, type Calls } from '@/lib/calls'
 import * as copy from '@/lib/copy'
 import { normSays, points, rageOf, totalOf, type Line } from '@/lib/copy'
 import { today, untilNextWord } from '@/lib/days'
@@ -16,7 +16,7 @@ import { editDraft, Keyboard, useGameKeys } from './Keyboard'
 import { GameTitle } from './Menu'
 import { wordBonus } from '@/lib/events'
 import { Norm } from './Norm'
-import { levelsUpTo, slam } from './rage'
+import { levelsUpTo, scatterBoard, slam, tossNorm } from './rage'
 import { Results } from './Results'
 import { Welcome } from './Welcome'
 import { reportGuess } from './PlayAnalytics'
@@ -62,10 +62,14 @@ export function Game({ start, initialMenu }: { start: View; initialMenu?: boolea
 
   const guesses = view.rows.length
   const lastGuess = view.rows.at(-1)
+  // A call can only be judged once the next accepted word has exposed it.
+  // Deriving the reward from that row keeps it through edits and rejected guesses.
+  const exposed = view.rows.at(-2)
+  const verdict = exposed && judgeCall(exposed, calls[guesses - 2])
   const over = !scene && view.status !== 'playing'
   const pranked = pulled?.guess === guesses
   const prank = !scene && pranked ? pulled.prank : undefined
-  const upcoming = scene || pranked ? undefined : tricks.pranks[guesses + 1]
+  const upcoming = scene || pranked || verdict === 'caught' ? undefined : tricks.pranks[guesses + 1]
   const { rows, rage } = scene ?? {
     rows: view.rows,
     rage: view.status === 'playing' ? Math.min(5, rageOf(view) + complaints) : rageOf(view),
@@ -99,6 +103,12 @@ export function Game({ start, initialMenu }: { start: View; initialMenu?: boolea
   }, [ready, rememberStats, result, start])
 
   useGameKeys(press)
+
+  useEffect(() => {
+    if (view.status !== 'playing') return
+    if (verdict === 'caught') tossNorm(screen.current)
+    if (verdict === 'missed') scatterBoard(screen.current, guesses)
+  }, [verdict, guesses, view.status])
 
   // Sleeping tabs can miss midnight. Keep completed results open for sharing.
   useEffect(() => {
@@ -150,7 +160,9 @@ export function Game({ start, initialMenu }: { start: View; initialMenu?: boolea
     if (key === 'enter') return submit()
     if (invalid) {
       setInvalid(0)
-      setLine(normSays(view))
+      // Keep the current effect or earned reprieve visible while the player edits.
+      const persistent = prank && prank !== 'yoink' && prank !== 'autocorrect' && prank !== 'timer'
+      setLine(persistent ? copy.FIRST_LETTER[prank] : normSays(view, calls[guesses - 2]))
     }
     setSpotlight('')
     setDoubts(0)
@@ -313,7 +325,9 @@ export function Game({ start, initialMenu }: { start: View; initialMenu?: boolea
   function rageQuit() {
     setRageQuits(rageQuits + 1)
     complain(copy.rageQuit(rageQuits + 1))
-    slam(screen.current, Math.min(6, rageQuits + 2))
+    const force = Math.min(6, rageQuits + 2)
+    slam(screen.current?.querySelector('.table') ?? null, force)
+    scatterBoard(screen.current, force)
   }
 
   async function askForHint() {
@@ -344,7 +358,8 @@ export function Game({ start, initialMenu }: { start: View; initialMenu?: boolea
 
   return (
     <>
-      <main className="game" ref={screen} data-rage={levelsUpTo(rage)} data-prank={prank} data-bluff={scene?.effect} data-spotlight={spotlight || undefined}>
+      <main className="game" ref={screen} data-rage={levelsUpTo(rage)} data-prank={prank} data-letters={prank ? draft.length : undefined}
+        data-bluff={scene?.effect} data-spotlight={spotlight || undefined}>
         <header>
           <div className="game-tools">
             <SettingsButton />

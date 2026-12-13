@@ -34,7 +34,7 @@ The tiles change color after each guess.
 
 On most days, after your first guess, one tile in your newest row shows the wrong color. When you guess again, that tile gets circled in red and flips to its real color. Every row above your newest one can be trusted.
 
-Tap a tile in the dashed row to call Norm's bluff. Tap again to clear your pick or choose another tile. The next accepted guess reveals whether you caught him. On Friday either lie counts. On Sunday all tiles are honest. The optional tally appears in results and shared text, lasts until you refresh or start a new puzzle, and leaves points and streaks alone.
+Tap a tile in the dashed row to call Norm's bluff. Tap again to clear your pick or choose another tile. Your next accepted guess reveals whether you caught him. Catch a lie on row two or three and Norm does a somersault and loses his next typing trick. Miss and he bounces your tiles. On Friday either lie counts. On Sunday all tiles are honest. The optional tally appears in results and shared text, lasts until you refresh or start a new puzzle, and leaves points and streaks alone.
 
 ## Norm
 
@@ -42,14 +42,16 @@ Norm is the guy at the top of the screen. He gets angrier with every guess you m
 
 At midnight UTC, everyone gets the same new word and the same new set of tricks. Consecutive days share no typing tricks or fake-outs. Reloading keeps the schedule. Each practice round gets its own draw.
 
-The first guess is safe. While you type guesses two through five, Norm might flip the board, rearrange the keys, steal a letter, start a fake timer or briefly autocorrect your word to RELAX. He can also make a row read backwards, spill ink on it, hide keyboard colors, echo the last letter or move the row to the bottom of the board.
+The first guess is safe. On guess two, Norm flips the board upside down, spins it a quarter turn per letter or drops your letters to the bottom. All three snap back when the word is complete. Keep typing normally.
+
+On guesses three through five he can make your typing row dodge between empty lines, rearrange the keys, read a row backwards, steal a letter, start a fake timer or briefly autocorrect your word to RELAX. He can also spill ink, hide the key colors or echo every letter. All twelve tricks get a turn in each three-day block.
 
 On two of the middle turns, a miss can prompt a fake win, loss, erased board, score deduction, extra guess or resignation. Norm comes clean in a couple of seconds. Your saved guesses and points are safe.
 
 - The final guess can go straight through, get a second opinion from Norm or get stuck on his fake progress bar.
 - When you win, he might congratulate you, demand a recount or briefly turn the winning row gray. Every color stays real on Sunday.
 - The first hint is a different useless tip each day. Ask again for a real one.
-- The Rage quit button doesn't do anything. It just counts how many times you pressed it.
+- Rage quit sends a ripple through the tiles. Norm counts how many times you press it and keeps the game going.
 - If you lose, you have to say sorry to Norm before you can play again.
 - If you take too long, he nags you.
 
@@ -73,14 +75,21 @@ Fridays and weekends change the rules:
 
 ## Hot Head
 
-Hot Head is the party mode, for 2 to 8 people on their own phones or computers. One person starts a room and sends the others the link or the four-letter room code. You see the rooftop from behind your own character. The other players line the edges in passing order. The server checks nicknames for common profanity when players create or join a room. With **Remember my player** enabled, only an accepted nickname gets saved.
+Hot Head is the party mode, for 2 to 8 people on their own phones or computers. Rooms start private. Share the link or four-letter code to invite friends. Switch to **Public** to list your host nickname, occupancy and rules. Anyone can pick a listed room or choose **Quickplay** to join a waiting group. Quickplay prefers fuller rooms and skips nickname clashes. If no rooms are available, create a public one.
+
+The host can change **Room settings** before creating the room or while everyone waits in the lobby. Players can check the rules there. The list refreshes every ten seconds and includes up to 32 recent open lobbies. Full rooms, active matches and rooms without a host connection for a minute drop out of discovery. Switching to private keeps existing seats and invite codes valid.
+
+You see the rooftop from behind your own character. The other players line the edges in passing order. The server checks nicknames for common profanity when players create or join a room. With **Remember my player** enabled, only an accepted nickname gets saved.
 
 Choose **Customize player** beside your name or in the lobby to try eight styles, six skin tones and eight jersey colors. You can turn around in the preview. Turn on **Remember my player** in Settings to keep your pick on this device. If you skip it, the room assigns an available style. Looks lock when play starts.
+
+Phones use smaller textures and pause the rooftop while the wardrobe is open. If WebGL2 is unavailable or the graphics context drops, the game draws the same 3D models through Canvas 2D at a lower frame rate. The player keeps their seat and can still rotate the preview. Portrait lobbies zoom in while waiting for the first friend.
 
 - Everyone shares one board and one secret angry word.
 - Whoever has Norm can pass him with any five-letter word in the dictionary that nobody has tried this round. The whole room sees each letter as it's typed.
 - An angry guess that misses sends a hot pass. The next player’s on-screen keyboard switches to ABC order for one turn. With three or more players left, Norm also reverses direction.
-- Every turn gives the holder 20 seconds. The clock resets on a pass, a new round or a handoff when the holder leaves. Heat builds across the round, independently of the clock. If Norm blows up while you have him, you're out.
+- Each turn lasts 20 seconds by default. Hosts can set it to 8, 10, 15, 20, 25 or 30 seconds. The clock resets on a pass, a new round or a handoff when the holder leaves. Heat builds across the round, independently of the clock. If Norm blows up while you have him, you lose one heart. At zero you’re out.
+- Hosts choose 2–8 seats and 1–5 starting lives. The default is one life with a one-heart cap. Raise the cap to let players earn hearts. Below the cap, a pass earns 50 points, an angry pass 100 and a solve 250. A heart costs 600 by default. Extra points carry over until the cap.
 - If someone guesses the secret word, nobody goes out that round.
 - Tiles still lie, one per row after the first. Once Norm is mad enough, he lets the meaning slip.
 - He also fakes blowing up, sometimes turns around and goes the other way, and now and then drops your keyboard into ABC order.

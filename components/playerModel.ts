@@ -154,14 +154,16 @@ function winnerCrown(head: THREE.Group, style: Style) {
 }
 
 /** The eyes and expressions are drawn once per state change, even at an eight-player table. */
-function portrait(skin: string, style: Style) {
+function portrait(skin: string, style: Style, compact: boolean) {
   const canvas = document.createElement('canvas')
-  canvas.width = 800
-  canvas.height = 400
+  // Preserve both blink frames, at the drawing's native resolution on phones.
+  const scale = compact ? 1 : 2
+  canvas.width = 400 * scale
+  canvas.height = 200 * scale
   const texture = new THREE.CanvasTexture(canvas)
   texture.colorSpace = THREE.SRGBColorSpace
   const ctx = canvas.getContext('2d')!
-  ctx.scale(2, 2)
+  ctx.scale(scale, scale)
   ctx.translate(100, 100)
   ctx.lineCap = ctx.lineJoin = 'round'
   ctx.strokeStyle = INK
@@ -278,7 +280,7 @@ function portrait(skin: string, style: Style) {
   return { texture, draw }
 }
 
-export function buildPlayer(scene: THREE.Scene, index: number, outfit: Outfit) {
+export function buildPlayer(scene: THREE.Scene, index: number, outfit: Outfit, compact = false) {
   const style = STYLES[outfit.style]
   const colors = { style: style.id, shirt: SHIRTS[outfit.shirt][1], skin: TONES[outfit.tone], hair: style.hair }
   const root = group(scene)
@@ -345,7 +347,7 @@ export function buildPlayer(scene: THREE.Scene, index: number, outfit: Outfit) {
   }
 
   const head = group(person, [0, 99, 0])
-  const face = portrait(colors.skin, colors.style)
+  const face = portrait(colors.skin, colors.style, compact)
   const cheeks = paint(0xffffff)
   cheeks.map = face.texture
   part(head, sculpt([[0, -40, 0], [27, -35, 28], [41, -20, 37], [42, 9, 37], [35, 31, 32], [0, 42, 0]], 0.76, true), cheeks)

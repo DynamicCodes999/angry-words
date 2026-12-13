@@ -885,16 +885,98 @@ body:has(.fire[data-rage~='6']) { background-color: #ffc6a3 }
 
 /* Norm's pranks. */
 
-.board {
-  transition: rotate 520ms cubic-bezier(.25,.85,.35,1);
+/* Only the paper moves. Keep the keys, controls and ads firmly on the desk. */
+.game:is([data-prank='flip'], [data-prank='spinner']) .board {
+  /* The rotated side gutters can extend over the keyboard on short screens. */
+  pointer-events: none;
+  transition: rotate 390ms cubic-bezier(.24,.8,.34,1.09), scale 230ms;
+}
+.game .board .call-tile { pointer-events: auto }
+
+.game[data-prank='flip']:not([data-letters='0'], [data-letters='5']) .board { rotate: 180deg }
+.game[data-prank='spinner'][data-letters='1'] .board { rotate: 90deg }
+.game[data-prank='spinner'][data-letters='2'] .board { rotate: 180deg }
+.game[data-prank='spinner'][data-letters='3'] .board { rotate: 270deg }
+.game[data-prank='spinner']:is([data-letters='4'], [data-letters='5']) .board { rotate: 360deg }
+
+/* A spinning six-row grid needs clearance at its corners. Keep score labels
+   out of the path of the keyboard until the letters are upright again. */
+.game[data-prank='spinner']:is([data-letters='1'], [data-letters='2'], [data-letters='3']) .board {
+  scale: .84;
+}
+.game[data-prank='spinner']:is([data-letters='1'], [data-letters='2'], [data-letters='3']) :is(.rarity, .note) {
+  opacity: 0;
 }
 
-.game[data-prank='flip'] .board {
-  rotate: 180deg;
+/* A pair of inked arrows circling the board. */
+.game[data-prank='spinner']:is([data-letters='1'], [data-letters='2'], [data-letters='3']) .table::before,
+.game[data-prank='spinner']:is([data-letters='1'], [data-letters='2'], [data-letters='3']) .table::after {
+  content: '';
+  position: absolute;
+  width: 10%;
+  aspect-ratio: 1;
+  background: url("data:image/svg+xml,%3Csvg viewBox='0 0 54 54' xmlns='http://www.w3.org/2000/svg'%3E%3Cpath d='M4 48Q5 16 33 12L30 4L50 15L33 31L34 22Q15 23 4 48Z' fill='%23f5c842' stroke='%2326211f' stroke-width='3' stroke-linejoin='round'/%3E%3Cpath d='M4 26Q8 16 19 10' fill='none' stroke='%2326211f' stroke-width='2.5' stroke-linecap='round'/%3E%3C/svg%3E") center / contain no-repeat;
+  pointer-events: none;
+}
+.game[data-prank='spinner'] .table::before { inset: 2% auto auto 2% }
+.game[data-prank='spinner'] .table::after { inset: auto 2% 2% auto; rotate: 180deg }
+
+/* Gravity always lands on guess two. Leave an arrow in each empty space
+   and drop the real letter, so a backspace takes the right tile away. */
+.game[data-prank='gravity'] .row[data-typing] {
+  --fall: calc(4 * (var(--tile) + var(--gap)));
+  position: relative;
+  z-index: 1;
+}
+.game[data-prank='gravity'] .row[data-typing] .tile {
+  transition: translate 230ms cubic-bezier(.2,.76,.28,1.12), rotate 180ms;
+}
+.game[data-prank='gravity']:not([data-letters='5']) .row[data-typing] .tile[data-filled] {
+  --tilt: -4deg;
+  background: #ffdd68;
+  translate: 0 var(--fall);
+  rotate: var(--tilt);
+  animation: letter-drop 460ms both;
+}
+.game[data-prank='gravity'] .row[data-typing] .tile[data-filled]:nth-child(even) { --tilt: 4deg }
+.game[data-prank='gravity']:not([data-letters='5']) .row[data-typing] .tile[data-filled]::before {
+  content: '';
+  position: absolute;
+  width: 81%;
+  aspect-ratio: 1;
+  top: calc(9% - var(--fall));
+  /* Undo the lean about the landed tile so each arrow stays in its column. */
+  transform-origin: 50% calc(50% + var(--fall));
+  rotate: calc(-1 * var(--tilt));
+  background: url("data:image/svg+xml,%3Csvg viewBox='0 0 50 50' xmlns='http://www.w3.org/2000/svg'%3E%3Cpath d='M20 6L31 4L30 26L41 22L26 46L9 25L21 27Z' fill='%23ffcf43' stroke='%2326211f' stroke-width='3.3' stroke-linejoin='round'/%3E%3Cpath d='M12 8L14 19M39 5L38 15' stroke='%2326211f' stroke-width='3' stroke-linecap='round'/%3E%3C/svg%3E") center / contain no-repeat;
+  animation: appear 120ms 310ms backwards;
+}
+@keyframes letter-drop {
+  0% { translate: 0 0; animation-timing-function: ease-in }
+  58% { translate: 0 var(--fall); scale: 1.09 .82; animation-timing-function: ease-out }
+  79% { translate: 0 calc(var(--fall) - 23%); scale: .97 1.06; animation-timing-function: ease-in }
+  100% { translate: 0 var(--fall); scale: 1 }
 }
 
 .game[data-prank='mirror'] .row[data-typing] { direction: rtl }
-.game[data-prank='detour'] .row[data-typing] { order: 1 }
+
+/* Detour uses only vacant rows. Even on turn four there's room for two jumps. */
+.game[data-prank='detour'] .row[data-typing] {
+  --hop: 0;
+  translate: 0 calc(var(--hop) * (var(--tile) + var(--gap)));
+  transition: translate 195ms cubic-bezier(.14,.82,.22,1.18);
+  position: relative;
+  z-index: 1;
+}
+.game[data-prank='detour']:is([data-letters='1'], [data-letters='3']) .row[data-typing] { --hop: 2 }
+.game[data-prank='detour']:is([data-letters='2'], [data-letters='4']) .row[data-typing] { --hop: 1 }
+.game[data-prank='detour']:is([data-letters='1'], [data-letters='4']) .row[data-typing]:where(:nth-child(3)) { --hop: 3 }
+.game[data-prank='detour']:not([data-letters='5'], [data-letters='0']) .row[data-typing] .tile {
+  border-color: var(--ink);
+  background: #fff0b5;
+  box-shadow: 0 2px var(--ink);
+}
+.game[data-prank='detour'] .row[data-typing] .tile[data-next] { background: var(--near) }
 
 .tile[data-echo]::after {
   content: attr(data-echo);
@@ -1061,7 +1143,7 @@ dialog .about p {
   inset: 0;
 }
 
-.world canvas { display: block }
+.world canvas { display: block; width: 100%; height: 100% }
 
 .tag {
   cursor: default;
@@ -1263,12 +1345,19 @@ dialog .about p {
     animation: none !important;
     transition: none !important;
   }
+
+  /* One fixed position for the entire draft, including backspaces. */
+  .game[data-prank='spinner']:not([data-letters='0'], [data-letters='5']) .board {
+    rotate: 180deg;
+    scale: 1;
+  }
+  .game[data-prank='detour']:not([data-letters='0'], [data-letters='5']) .row[data-typing] { --hop: 2 }
 }
 
 .face-paint { display: none }
 .stand-in { display: flex; align-items: center; justify-content: center; height: 100%; gap: 16px }
 .stand-in .face { width: auto; height: 72%; max-width: 74% }
-.stand-in p { max-width: 45%; max-height: 100%; overflow: auto; overflow-wrap: anywhere; font-size: 14px }
+.stand-in .player-portrait { height: 96%; width: 100% }
 
 /* Rarity stays opposite the points and fake-tile notes. Leave room for the
    full label on small phones, including before the first guess lands. */

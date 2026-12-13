@@ -116,6 +116,17 @@ test('No Lies Sunday keeps the colors honest even during a fake win or a real wi
   }
 })
 
+function checkPranks({ pranks }: ReturnType<typeof dealTricks>) {
+  assert.deepEqual(Object.keys(pranks), ['2', '3', '4', '5'])
+  assert.equal(new Set(Object.values(pranks)).size, 4)
+  assert.ok(['flip', 'gravity', 'spinner'].includes(pranks[2]!))
+  const layouts = ['mirror', 'detour', 'keyboard']
+  assert.equal([3, 4].filter(turn => layouts.includes(pranks[turn]!)).length, 1)
+  assert.equal(Object.values(pranks).filter(prank =>
+    ['yoink', 'timer', 'ink', 'blackout', 'echo', 'autocorrect'].includes(prank!)
+  ).length, 2)
+}
+
 test('daily tricks survive reloads, never overlap yesterday, and cover each pool every three days', () => {
   const on = (i: number) => dealTricks(toView(dealDaily(addDays(FIRST_DAY, i))))
   let previous = on(-1)
@@ -126,10 +137,8 @@ test('daily tricks survive reloads, never overlap yesterday, and cover each pool
     const { pranks, bluffs, index } = current
     assert.deepEqual(current, on(i))
     assert.equal(index, i)
-    assert.ok(pranks[2])
-    assert.ok(Object.keys(pranks).every((n) => +n >= 2 && +n <= 5))
+    checkPranks(current)
     assert.ok(Object.keys(bluffs).every((n) => +n >= 3 && +n <= 5))
-    assert.equal(Object.keys(pranks).length, i % 3 === 1 ? 4 : 3)
     assert.equal(Object.keys(bluffs).length, 2)
     for (const prank of Object.values(pranks)) {
       assert.ok(prank && !Object.values(previous.pranks).includes(prank))
@@ -156,6 +165,7 @@ test('practice draws tricks by round ID and keeps them as guesses arrive', () =>
   for (let i = 0; i < 50; i++) {
     const round = { ...game('wrath'), id: 'practice-' + i }
     const first = dealTricks(toView(round))
+    checkPranks(first)
     const resumed = dealTricks(toView(applyMove(round, { type: 'guess', word: 'anger' })))
     assert.deepEqual(first, resumed)
     draws.add(JSON.stringify([first.pranks, first.bluffs]))
@@ -326,6 +336,22 @@ test('both Friday lies count, honest rows are skipped and a repeated letter is j
   const repeated = { ...friday.rows[1], word: 'sassy', lies: [{ at: 2, showed: 'hit' as const }] }
   assert.equal(judgeCall(repeated, 2), 'caught')
   assert.equal(judgeCall(repeated, 0), 'missed')
+})
+
+test('Norm announces a blocked typing trick only for a catch with a prank still to come', () => {
+  for (const day of [FRIDAY, SATURDAY]) {
+    for (const n of [3, 4, 5, 6]) {
+      const view = on(day, n)
+      const exposed = view.rows[n - 2]
+      for (let at = 0; at < 5; at++) {
+        const line = normSays(view, at)
+        const blocked = judgeCall(exposed, at) === 'caught' && n < 5
+        assert.equal(line.says.includes('typing trick'), blocked)
+      }
+    }
+  }
+  const win = toView(game('wrath', ['anger', 'brawl', 'wrath']))
+  assert.doesNotMatch(normSays(win, win.rows[1].lies[0].at).says, /typing trick/)
 })
 
 test('Norm points out the decisive letter only after a real four-green loss', () => {

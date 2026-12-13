@@ -22,9 +22,11 @@ export function HowToPlay({ menu = false, party = false }: { menu?: boolean; par
         <h2 id="how-to-play">{party ? 'How Hot Head works' : 'How to play'}</h2>
         {party ? (
           <ol className="rules">
+            <li>Quickplay finds a public room with players waiting. You can also pick a room, enter a friend’s code or host your own. The host sets the rules before play.</li>
             <li>Everyone shares one secret word. When Norm lands on you, enter a new five-letter word to pass him on.</li>
             <li>Play an angry word like WRATH to put the next player’s keys in ABC order. With three or more players left, it also reverses direction.</li>
-            <li>Every turn lasts 20 seconds. Pass Norm before the timer hits zero or you’re out. A rejected guess won’t restart the clock.</li>
+            <li>You get 20 seconds by default. Run out of time and you lose a heart. Lose your last one and you’re out. Rejected guesses don’t reset the clock.</li>
+            <li>Below the heart cap, earn 50 points per pass, 100 for an angry pass or 250 for a solve. Check Room settings for the points needed to earn a heart.</li>
             <li>Waiting or out? Toss something at Norm. Everyone gets one shared throw every three seconds.</li>
             <li>Solve the word to save everyone this round. The last player standing wins.</li>
           </ol>
@@ -40,7 +42,7 @@ export function HowToPlay({ menu = false, party = false }: { menu?: boolean; par
           <li><span className="tile" data-mark="miss" data-lied="">E</span> Circled tiles show the corrected color.</li>
         </ul>
         {party ? <p>Keep an eye on Norm. When he gets angry enough, he’ll give you a clue.</p> : <>
-          <p>Tap a tile in the dashed row to call Norm’s bluff. Change your pick or tap it again to clear it. Your next valid guess reveals the truth. Either fake counts on Friday. Calls are optional and cost no points.</p>
+          <p>Tap a tile in the dashed row to call Norm’s bluff. Your next valid guess reveals the truth. Catch him on row two or three to block his next typing trick. Either fake counts on Friday. A wrong call shakes the board but costs no points.</p>
           <p>Norm changes his tricks with the daily word at midnight UTC. His fake-outs never cost you extra guesses or points.</p>
           <h3>Word rarity</h3>
           <p>Each Daily guess gets a gem. Words heard less often in English subtitles earn rarer gems. Your score stays the same.</p>

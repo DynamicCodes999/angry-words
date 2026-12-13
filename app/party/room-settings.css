@@ -1,0 +1,119 @@
+.party button.link.room-settings-trigger,
+.party button.link.room-settings-trigger:hover:not(:disabled) {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 5px;
+  min-height: 40px;
+  padding: 0;
+  color: var(--ink);
+  font-size: 15px;
+  font-weight: 700;
+}
+
+.room-settings-trigger > svg { width: 20px; flex: none }
+.party button.room-settings-trigger:hover:not(:disabled) { text-decoration-color: var(--red) }
+
+dialog.room-settings {
+  width: 440px;
+  max-height: calc(100dvh - 26px);
+  overflow: auto;
+  overscroll-behavior: contain;
+  padding: clamp(14px, 4.5vw, 24px);
+  background: #fffaf0 radial-gradient(#dbbd8a57 1px, transparent 1.3px) 0 0 / 14px 14px;
+  font-size: clamp(15px, 4.4vw, 17px);
+  font-weight: 500;
+  line-height: 1.3;
+}
+
+.room-settings::backdrop { background: #28180ec2 }
+
+.room-settings h2 {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin: 0;
+  font-size: clamp(21px, 6.5vw, 28px);
+}
+
+.room-settings h2 svg { width: 1.1em; flex: none }
+.game.party .room-settings button .mark { display: block }
+.game.party .room-settings button.close { width: 44px; height: 44px; padding: 0; font-size: 21px }
+
+.room-settings .access-choice {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 12px;
+  margin-top: 18px;
+}
+
+.game.party .room-settings .access-choice button {
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  gap: 6px;
+  min-height: 44px;
+  padding: 6px;
+  font-size: inherit;
+  font-weight: 750;
+}
+
+.room-settings .access-choice button[aria-pressed="true"] { background: #ffda56 }
+.room-settings .room-access {
+  display: inline-block;
+  background: linear-gradient(transparent 53%, #ffdd6a 53% 93%, transparent 93%);
+}
+
+.room-settings p { font-size: .9em }
+.room-settings .access-info { min-height: 2.6em }
+.room-settings .rule-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+  padding: 7px 0 10px;
+  border-block-start: 2px dashed #deccaa;
+}
+
+.room-settings .rule-row:last-child { border-block-end: 2px dashed #deccaa }
+.room-settings dt { font-weight: 700 }
+.room-settings dd {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.game.party .room-settings dd button {
+  width: 44px;
+  height: 44px;
+  padding: 0;
+  display: grid;
+  place-items: center;
+  font-size: 19px;
+}
+
+.room-settings dd strong {
+  width: clamp(54px, 16.3vw, 74px);
+  text-align: center;
+  font-size: 1.17em;
+  font-weight: 800;
+  font-variant-numeric: tabular-nums;
+}
+
+.room-settings .heart-info { display: flex; align-items: flex-start; gap: 8px }
+.room-settings .heart-info svg { width: 1.5em; flex: none; rotate: -10deg }
+.room-settings [role="alert"] { color: #a91b0d; font-weight: 700 }
+.game.party .room-settings button.primary {
+  width: 100%;
+  min-height: 46px;
+  padding: 8px;
+  font-size: 19px;
+  font-weight: 800;
+}
+
+@media (max-height: 680px) {
+  dialog.room-settings { padding-block: 14px 18px }
+  .room-settings .access-choice { margin-top: 12px }
+  .room-settings dl { margin-top: 5px }
+  .room-settings .rule-row { padding: 5px 0 8px }
+}

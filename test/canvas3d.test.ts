@@ -1,0 +1,75 @@
+import assert from 'node:assert/strict'
+import { test, type TestContext } from 'node:test'
+import * as THREE from 'three'
+import { canvas3d } from '../components/canvas3d.ts'
+
+// Only stand in for the browser's pixel storage. Three projects real meshes.
+function surface(t: TestContext) {
+  const original = Object.getOwnPropertyDescriptor(globalThis, 'document')
+  t.after(() => {
+    if (original) Object.defineProperty(globalThis, 'document', original)
+    else Reflect.deleteProperty(globalThis, 'document')
+  })
+  let frame: ImageData
+  function createElement(name: string) {
+    assert.equal(name, 'canvas')
+    let copy: ImageData
+    const ctx = {
+      createImageData: (width: number, height: number) => ({ width, height, data: new Uint8ClampedArray(width * height * 4) }),
+      putImageData(image: ImageData) { frame = image },
+      drawImage(source: ImageData) { copy = { ...source, data: source.data.slice() } },
+      getImageData: () => copy,
+    }
+    return { getContext: (type: string) => type === '2d' ? ctx : null }
+  }
+  Object.defineProperty(globalThis, 'document', { configurable: true, value: { createElement } })
+  function pixel(x: number, y: number) {
+    const start = (y * frame.width + x) * 4
+    return [...frame.data.slice(start, start + 4)]
+  }
+  return { ...canvas3d(), pixel }
+}
+
+test('software rooftop draws mirrored models in front of the deck regardless of draw order', t => {
+  const output = surface(t)
+  const scene = new THREE.Scene()
+  const camera = new THREE.PerspectiveCamera(90, 1, 0.1, 20)
+  camera.position.z = 3
+  const front = new THREE.Mesh(new THREE.PlaneGeometry(), new THREE.MeshBasicMaterial({ color: 'red' }))
+  front.scale.x = -1
+  front.position.z = 1
+  const back = new THREE.Mesh(new THREE.PlaneGeometry(4, 4), new THREE.MeshBasicMaterial({ color: 'blue' }))
+  output.resize(16, 16)
+  for (const order of [[front, back], [back, front]]) {
+    scene.clear().add(...order)
+    output.render(scene, camera)
+    assert.deepEqual(output.pixel(8, 8), [255, 0, 0, 255])
+    assert.deepEqual(output.pixel(11, 8), [0, 0, 255, 255])
+    assert.deepEqual(output.pixel(0, 0), [0, 0, 0, 0])
+  }
+  front.visible = false
+  output.render(scene, camera)
+  assert.deepEqual(output.pixel(8, 8), [0, 0, 255, 255])
+})
+
+test('software preview tracks face atlas blinks, repainted expressions and orientation changes', t => {
+  const output = surface(t)
+  const scene = new THREE.Scene()
+  const camera = new THREE.OrthographicCamera(-1, 1, 1, -1, 0.1, 20)
+  camera.position.z = 3
+  const data = new Uint8ClampedArray([255, 0, 0, 255, 0, 255, 0, 255])
+  const map = new THREE.Texture({ width: 2, height: 1, data })
+  scene.add(new THREE.Mesh(new THREE.PlaneGeometry(), new THREE.MeshBasicMaterial({ map })))
+  output.resize(16, 8)
+  output.render(scene, camera)
+  assert.deepEqual(output.pixel(6, 4), [255, 0, 0, 255])
+  map.offset.x = 0.5
+  output.render(scene, camera)
+  assert.deepEqual(output.pixel(6, 4), [0, 255, 0, 255])
+  data.set([0, 0, 255, 255], 4)
+  map.needsUpdate = true
+  output.resize(8, 16)
+  output.render(scene, camera)
+  assert.deepEqual(output.pixel(3, 8), [0, 0, 255, 255])
+  assert.deepEqual(output.pixel(0, 0), [0, 0, 0, 0])
+})

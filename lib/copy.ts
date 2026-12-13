@@ -60,7 +60,7 @@ export function normSays(view: View, call?: number): Line {
     const [count, is] = hidden === 1 ? ['one', 'is'] : ['two', 'are']
     return {
       says: pick([`i lied about ${count} of those. good luck.`, `${count} of those colors ${is} fake.`], seed),
-      means: 'Tap a tile to call his bluff. Your next guess reveals the truth.',
+      means: 'Tap a fake tile. Catch him on your next guess to block a typing trick.',
       look: 'smug',
     }
   }
@@ -73,8 +73,11 @@ export function normSays(view: View, call?: number): Line {
   const [that, was] = fakes.length > 1 ? ['the', 'were'] : ['that', 'was']
   const confession = `${that} ${lie} ${was} fake.`
   const verdict = judgeCall(exposed, call)
+  const caught = left > 1
+    ? pick(['hey! you blocked my typing trick.', 'you caught me. no typing trick this turn.'], seed)
+    : pick(['who tipped you off?', 'fine, you caught me.', 'quit reading my face.'], seed)
   const reaction = verdict === 'caught'
-    ? pick(['who tipped you off?', 'fine, you caught me.', 'quit reading my face.'], seed)
+    ? caught
     : verdict === 'missed'
       ? pick(['i told the truth on that one!', 'you fell for it.', 'wrong tile. again?'], seed)
       : left === 1 ? confession : `fine, ${confession}`
@@ -135,13 +138,15 @@ const pick = (lines: string[], seed: string) =>
 // Pranks that begin as soon as the first letter lands.
 export const FIRST_LETTER = {
   keyboard: { says: 'oops i dropped your keyboard', means: 'The keys on screen are in ABC order until you guess.', look: 'laughing' },
-  flip: { says: 'lemme fix this screen for you', means: 'Norm flipped the board. It goes back after this guess.', look: 'laughing' },
+  flip: { says: 'better from down here?', means: 'The board flips back on letter five.', look: 'laughing' },
+  gravity: { says: 'butterfingers.', means: 'Your letters fall to the bottom. Letter five pulls them back up.', look: 'smug' },
+  spinner: { says: 'keep typing. i love this part.', means: 'Norm turned the board. The full word lands upright.', look: 'laughing' },
   timer: { says: 'you got 10 seconds hurry up', means: 'Norm started a timer.' },
   mirror: { says: 'looks fine from my side.', means: 'This row reads right to left. Your word still submits normally.', look: 'smug' },
   ink: { says: 'my pen leaked. keep typing.', means: 'The ink clears when you fill all five boxes.', look: 'smug' },
   blackout: { says: 'argue with the paint department.', means: 'Keyboard colors are off for one guess. Check the board.', look: 'laughing' },
   echo: { says: 'stuck key. key. key. key.', means: 'Only the dark letters count. Keep typing.', look: 'laughing' },
-  detour: { says: 'you’ve been demoted.', means: 'Your typing row moved to the bottom for this guess.', look: 'smug' },
+  detour: { says: 'here. no, over here.', means: 'Your row jumped down. Letter five brings it home.', look: 'smug' },
 } satisfies Record<string, Line>
 
 export const AUTOCORRECT = 'relax'
@@ -186,7 +191,7 @@ export const lastGuess = (index: number) => FINALS[((index % FINALS.length) + FI
 /** What happens when you mash the Rage Quit button. It never quits. */
 export const rageQuit = (times: number): Line => ({
   says: RAGE_QUITS[Math.min(times, RAGE_QUITS.length) - 1],
-  means: `That button doesn't do anything. You've hit it ${times === 1 ? 'once' : `${times} times`}.`,
+  means: `You’re still playing. You’ve hit it ${times === 1 ? 'once' : `${times} times`}.`,
   look: 'laughing',
 })
 const RAGE_QUITS = [
@@ -281,6 +286,9 @@ export function partyLine(view: PartyView, me: string): Line {
 
   if (view.status === 'lobby') {
     if (view.host === me) {
+      if (view.settings.public && view.players.length === 1) {
+        return { says: 'Doors open. Who’s feeling brave?', means: 'Players can find this room in Quickplay or join by code.', look: 'smug' }
+      }
       return {
         says: view.players.length === 1 ? 'Just us? Call for backup!' : 'Everyone here? Let’s go!',
         means: view.players.length === 1 ? 'Send the room link or code to a friend.' : 'Any five-letter word passes me. Angry words mess with the next player’s keys.',
@@ -304,6 +312,14 @@ export function partyLine(view: PartyView, me: string): Line {
     }
     if (how === 'solved') {
       return { says: `${name(who)} got it. it was ${word}`, means: `${name(who)} guessed the word, so nobody's out this round. A new word is coming.`, look: 'happy' }
+    }
+    const survivor = view.players.find(p => p.id === who && !p.out)
+    if (survivor) {
+      const left = survivor.lives === 1 ? '1 life' : `${survivor.lives} lives`
+      return {
+        says: who === me ? `BOOM. ${left} left!` : `BOOM. ${survivor.name} has ${left} left!`,
+        means: `${who === me ? 'You have' : survivor.name + ' has'} ${left} left. The word was ${word}.`,
+      }
     }
     if (who === me) return { says: 'BOOM. you are DONE', means: `Norm blew up while you had him, so you're out. The word was ${word}.` }
     return { says: `BOOM. bye ${name(who)}`, means: `${name(who)} had Norm when he blew up, so they're out. The word was ${word}.` }

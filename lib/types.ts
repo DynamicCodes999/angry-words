@@ -1,4 +1,5 @@
 import type { Outfit } from './outfit.ts'
+import type { RoomSettings } from './roomSettings.ts'
 
 /** The faces Norm makes. */
 export type Look = 'mad' | 'happy' | 'laughing' | 'smug'
@@ -43,11 +44,23 @@ export type View = {
 export type Move = { type: 'guess'; word: string } | { type: 'hint' } | { type: 'new' }
 
 /** Hot Head: friends pass Norm around until he blows up on someone. */
-export type PartyPlayer = { outfit: Outfit; id: string; name: string; out: boolean; left: boolean; solves: number; passes: number }
+export type PartyPlayer = {
+  outfit: Outfit
+  id: string
+  name: string
+  out: boolean
+  left: boolean
+  solves: number
+  passes: number
+  lives: number
+  /** Progress toward the next life. Zero while at the heart cap. */
+  points: number
+}
 
 /** Everything a player in a Hot Head room is allowed to know. The word stays hidden until the round is over. */
 export type PartyView = {
   code: string
+  settings: RoomSettings
   status: 'lobby' | 'playing' | 'over'
   host: string
   players: PartyPlayer[]
@@ -85,7 +98,10 @@ export type Seat = { code: string; id: string; token: string }
 export type Draft = { by: string; letters: string }
 
 export type PartyMove =
-  | { type: 'create'; name: string; outfit?: Outfit }
+  | { type: 'create'; name: string; outfit?: Outfit; settings?: RoomSettings }
+  | { type: 'settings'; code: string; token: string; settings: RoomSettings }
+  | { type: 'quickplay'; name: string; outfit?: Outfit; auto?: boolean }
+  | { type: 'publicJoin'; listing: string; name: string; outfit?: Outfit; auto?: boolean }
   | { type: 'join'; code: string; name: string; outfit?: Outfit; auto?: boolean }
   | { type: 'outfit'; code: string; token: string; outfit: Outfit }
   | { type: 'start' | 'again' | 'leave'; code: string; token: string }

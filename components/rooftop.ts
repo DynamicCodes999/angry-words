@@ -24,11 +24,13 @@ export function seatAt(seat: number, count: number) {
   return new THREE.Vector3(x, 0, z)
 }
 
-function texture(width: number, height: number, draw: (c: CanvasRenderingContext2D) => void) {
+function texture(width: number, height: number, scale: number, draw: (c: CanvasRenderingContext2D) => void) {
   const canvas = document.createElement('canvas')
-  canvas.width = width
-  canvas.height = height
-  draw(canvas.getContext('2d', { willReadFrequently: true })!)
+  canvas.width = width * scale
+  canvas.height = height * scale
+  const ctx = canvas.getContext('2d', { willReadFrequently: true })!
+  ctx.scale(scale, scale)
+  draw(ctx)
   const map = new THREE.CanvasTexture(canvas)
   map.colorSpace = THREE.SRGBColorSpace
   return map
@@ -36,8 +38,8 @@ function texture(width: number, height: number, draw: (c: CanvasRenderingContext
 
 // The distant layers share one draw call. The chimneys and railings in front
 // of them are geometry, so a blast moves them against the horizon.
-function sunset() {
-  return texture(1440, 960, (c) => {
+function sunset(scale: number) {
+  return texture(1440, 960, scale, (c) => {
     c.fillStyle = '#ff914a'
     c.fillRect(0, 0, 1440, 960)
     c.fillStyle = '#ffb953'
@@ -86,8 +88,8 @@ function sunset() {
   })
 }
 
-function deckPaint() {
-  return texture(1200, 1440, (c) => {
+function deckPaint(scale: number) {
+  return texture(1200, 1440, scale, (c) => {
     c.fillStyle = '#ffd393'
     c.fillRect(0, 0, 1200, 1440)
     // Copper panels, seams and rivets.
@@ -145,10 +147,11 @@ function deckPaint() {
   })
 }
 
-export function rooftop(scene: THREE.Scene) {
-  const sky = sunset()
+export function rooftop(scene: THREE.Scene, compact = false) {
+  const scale = compact ? 0.5 : 1
+  const sky = sunset(scale)
   scene.background = sky
-  const deck = new THREE.MeshBasicMaterial({ map: deckPaint() })
+  const deck = new THREE.MeshBasicMaterial({ map: deckPaint(scale) })
   const platform = group(scene, [0, 0, -16])
   part(platform, new THREE.PlaneGeometry(880, 1056), deck, [0, 0, 0], [-Math.PI/2, 0, 0])
   const box = (size: XYZ, color: string, pos: XYZ) =>

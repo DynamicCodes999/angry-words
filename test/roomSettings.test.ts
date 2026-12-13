@@ -1,0 +1,148 @@
+import '../scripts/in-memory.ts'
+import assert from 'node:assert/strict'
+import { test } from 'node:test'
+import { partyLine } from '../lib/copy.ts'
+import { Nope } from '../lib/game.ts'
+import { parsePartyMove } from '../lib/guard.ts'
+import { act, applyMove, catchUp, toPartyView, wakeAt, type Room } from '../lib/party.ts'
+import { DEFAULT_SETTINGS, OPTIONS, readRoomSettings } from '../lib/roomSettings.ts'
+
+const rules = { public: false, seats: 3, turnSeconds: 8, lives: 2, heartCap: 4, pointsPerHeart: 300 }
+const code = 'BBBC'
+const token = 'a'.repeat(32)
+const parse = (move: object) => parsePartyMove(JSON.stringify(move))
+const edit = (settings: unknown) => ({ type: 'settings', code, token, settings })
+
+test('settings require the full set of supported choices and valid host credentials', () => {
+  for (const lives of OPTIONS.lives) {
+    for (const heartCap of OPTIONS.heartCap) {
+      const settings = { ...rules, public: true, lives, heartCap }
+      assert.deepEqual(parse(edit(settings)), lives <= heartCap ? edit(settings) : null)
+    }
+  }
+  const create = { type: 'create', name: 'Kim', outfit: { style: 3, tone: 3, shirt: 2 }, settings: rules }
+  assert.deepEqual(parse(create), create)
+  assert.deepEqual(readRoomSettings(DEFAULT_SETTINGS), DEFAULT_SETTINGS)
+  for (const settings of [
+    null, [], {}, undefined, { ...rules, seats: undefined }, { ...rules, extra: 1 },
+    { ...rules, public: 'true' }, { ...rules, seats: 9 }, { ...rules, seats: '3' },
+    { ...rules, lives: 0 }, { ...rules, heartCap: 6 }, { ...rules, turnSeconds: 5 },
+    { ...rules, pointsPerHeart: 0 }, { ...rules, pointsPerHeart: 650 },
+  ]) {
+    assert.equal(parse(edit(settings)), null)
+    if (settings !== undefined) assert.equal(parse({ ...create, settings }), null)
+  }
+  assert.equal(parse({ ...edit(rules), token: 'fake' }), null)
+  assert.equal(parse({ ...edit(rules), code: '1' }), null)
+  assert.equal(parse({ type: 'join', name: 'Kim', code, settings: rules }), null)
+})
+
+test('public joins require an opaque listing and use the same name and outfit validation as Quickplay', () => {
+  for (const listing of [undefined, code, 'A'.repeat(32), 'a'.repeat(31), 'g'.repeat(32), 1]) {
+    assert.equal(parse({ type: 'publicJoin', name: 'Kim', listing }), null)
+  }
+  for (const route of [{ type: 'quickplay' }, { type: 'publicJoin', listing: 'b'.repeat(32) }]) {
+    const move = { ...route, name: 'Kim', outfit: { style: 3, tone: 1, shirt: 0 }, auto: true }
+    assert.deepEqual(parse(move), move)
+    assert.equal(parse({ ...move, name: 1 }), null)
+    assert.equal(parse({ ...move, name: 'x'.repeat(41) }), null)
+    assert.equal(parse({ ...move, auto: 1 }), null)
+    assert.equal(parse({ ...move, outfit: { ...move.outfit, style: 8 } }), null)
+  }
+})
+
+test('only the lobby host can edit, and a smaller room cannot displace a seated player', async () => {
+  const host = (await act({ type: 'create', name: 'Kim', settings: rules })).seat!
+  const { code } = host
+  const guest = (await act({ type: 'join', code, name: 'Sam' })).seat!
+  const settings = { ...rules, seats: 2, lives: 3 }
+  await assert.rejects(act({ type: 'settings', ...guest, settings }), /host/)
+  await assert.rejects(act({ type: 'settings', code, token, settings }), Nope)
+  await act({ type: 'join', code, name: 'Lou' })
+  await assert.rejects(act({ type: 'settings', ...host, settings }), /seat/)
+  const { view } = await act({ type: 'leave', ...host })
+  assert.equal(view.host, guest.id)
+  const updated = await act({ type: 'settings', ...guest, settings })
+  assert.deepEqual(updated.view.settings, settings)
+  assert.ok(updated.view.players.every(p => p.lives === 3 && !p.points))
+  await assert.rejects(act({ type: 'join', code, name: 'Ali' }), /full/)
+  const started = await act({ type: 'start', ...guest })
+  assert.equal(started.view.turnMs, 8000)
+  await assert.rejects(act({ type: 'settings', ...guest, settings: rules }), /between games/)
+})
+
+function playing(): Room {
+  return {
+    code, seed: 'sim', settings: rules, status: 'playing', host: 'a', round: 1, holder: 'a',
+    answer: 'wrath', guesses: [], direction: 1, reversed: false, fuseLit: 0,
+    ended: null, heckle: null, winner: null,
+    players: ['a', 'b'].map(id => ({ id, token: id.repeat(32), name: id, out: false, left: false, solves: 0 })),
+  }
+}
+
+function guess(room: Room, word: string, now: number) {
+  const player = room.players.find(p => p.id === room.holder)!
+  applyMove(room, player, { type: 'guess', code, token: player.token, word }, now)
+}
+
+test('pre-settings rooms stay private, get 20 seconds and lose on the first timeout', () => {
+  const room = playing()
+  delete room.settings
+  const view = toPartyView(room, 0)
+  assert.deepEqual(view.settings, DEFAULT_SETTINGS)
+  assert.equal(view.settings.public, false)
+  assert.equal(view.turnMs, 20_000)
+  assert.ok(view.players.every(p => p.lives === 1 && !p.points))
+  assert.equal(catchUp(room, 20_000).winner, 'b')
+})
+
+test('each pass resets the chosen clock and a timeout costs exactly one life, even across reconnects', () => {
+  for (const seconds of OPTIONS.turnSeconds) {
+    const room = playing()
+    room.settings = { ...rules, turnSeconds: seconds }
+    const ms = seconds * 1000
+    guess(room, 'apple', ms - 1)
+    const end = 2 * ms - 1
+    assert.equal(wakeAt(room, end - 1), end)
+    const view = toPartyView(catchUp(room, end), end)
+    assert.equal(view.players[1].lives, 1)
+    assert.equal(view.players[1].out, false)
+    assert.match(partyLine(view, 'b').means ?? '', /1 life left/)
+    assert.equal(view.nextRound?.first, 'a')
+    assert.equal(toPartyView(catchUp(room, end + 6000), end + 6000).turnMs, ms)
+    catchUp(room, end + 2 * (6000 + ms))
+    assert.equal(room.winner, 'a')
+    assert.equal(room.players[1].out, true)
+    applyMove(room, room.players[0], { type: 'again', code, token }, end + 120_000)
+    assert.deepEqual(room.settings, { ...rules, turnSeconds: seconds })
+    assert.ok(toPartyView(room, end + 120_000).players.every(p => p.lives === 2 && !p.out && !p.points))
+  }
+})
+
+test('valid passes, hot passes and solves earn 50, 100 and 250 with rollover only below the cap', () => {
+  const room = playing()
+  const [a, b] = room.players
+  guess(room, 'apple', 1)
+  assert.equal(a.points, 50)
+  assert.throws(() => guess(room, 'apple', 2), Nope)
+  assert.throws(() => guess(room, 'zxzxx', 3), Nope)
+  assert.equal(toPartyView(room, 3).players[1].points, 0)
+  guess(room, 'brawl', 4)
+  assert.equal(b.points, 100)
+  guess(room, 'crane', 5)
+  guess(room, 'wrath', 6)
+  assert.equal(b.lives, 3)
+  assert.equal(b.points, 50)
+  catchUp(room, 6006)
+  room.answer = 'anger'
+  assert.equal(a.points, 100)
+  b.points = 250
+  guess(room, 'apple', 6007)
+  guess(room, 'brawl', 6008)
+  assert.equal(b.lives, 4)
+  assert.equal(b.points, 0)
+  guess(room, 'grape', 6009)
+  guess(room, 'mango', 6010)
+  assert.equal(b.lives, 4)
+  assert.equal(b.points, 0)
+})

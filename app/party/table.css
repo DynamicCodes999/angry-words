@@ -30,7 +30,21 @@
 }
 .arena .stand-in { grid-area: view; contain: size; place-self: stretch; height: auto; overflow: hidden }
 .arena .stand-in .face { max-width: 47%; max-height: 320px }
-.arena .stand-in p { max-width: min(44%, 310px); font-weight: 650; color: var(--ink) }
+/* Brief, fully dressed placeholders while the 3D module loads. */
+.stand-in .roster {
+  max-width: min(46%, 320px);
+  max-height: 100%;
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  overflow: auto;
+  text-align: center;
+  font-size: 13px;
+  font-weight: 700;
+}
+.stand-in .roster > div { flex: 1 0 33%; min-width: 0; overflow-wrap: anywhere }
+.stand-in .roster .player-portrait { display: block; height: clamp(48px, 10svh, 88px) }
+.stand-in .roster > :only-child .player-portrait { height: clamp(88px, 19svh, 165px) }
 .game.party .tag { font-size: clamp(12px, 1.3vw, 17px); padding: 1px 5px; box-shadow: 0 2px var(--ink) }
 .game.party .tag[data-me] { color: var(--ink); background: #ffec71; font-weight: 800 }
 .game.party .tag[data-holder] { border-color: var(--ink); background: #c0241a; color: white }
@@ -302,7 +316,7 @@
   .party:has(.arena) header .game-title { font-size: clamp(26px, 8vw, 42px) }
   .leave { gap: 3px; font-size: 14px; padding: 8px }
   .room-tools { gap: 5px }
-  .room-tools span { font-size: 12px; padding: 4px; max-width: 52px; text-align: center; line-height: 1.1 }
+  .room-tools span { font-size: 12px; padding: 4px; white-space: nowrap; text-align: center; line-height: 1.1 }
   .turn { font-size: 15px; gap: 12px; padding: 6px 10px }
   .play-area .table { --tile: clamp(27px, min(10vw, 4.5svh), 42px); --gap: 6px; padding-block: 2px }
   .play-area .keyboard { padding: 6px 5px 10px }
@@ -321,7 +335,7 @@
 
 }
 @media (max-width: 400px) {
-  .room-tools span { max-width: 44px; font-size: 11px }
+  .room-tools span { font-size: 11px }
   .leave { padding-inline: 5px }
   .party:has(.arena) header .game-title { font-size: 7.4vw }
   .turn { gap: 6px }
@@ -382,7 +396,7 @@
   .lobby-controls { gap: 5px; padding: 7px 5px }
   .lobby-controls .lobby-links { gap: 8px }
   .lobby-controls .lobby-links .link { font-size: 13px }
-  .lobby-controls .lobby-links .mark, .lobby-controls .customize svg { display: none }
+  .lobby-controls .lobby-links .mark, .lobby-controls .customize > svg { display: none }
   .room-actions .ticket button { padding-inline: 5px; font-size: 13px }
   .room-actions .ticket { padding: 7px }
   .scores { max-height: 80px }
@@ -408,7 +422,7 @@ button.link.customize, .lobby-links button.link {
   font-weight: 700;
   text-underline-offset: 3px;
 }
-.customize svg { width: 26px; rotate: 6deg }
+.customize > svg { width: 26px; rotate: 6deg }
 .lobby-links { display: flex; align-items: center; justify-content: center; flex-wrap: wrap; gap: 0 20px }
 .lobby-links button.link:hover { color: var(--red) }
 dialog.closet {
@@ -451,11 +465,9 @@ dialog.closet {
 .turntable { position: relative; min-width: 0 }
 .spin-control { position: absolute; inset: 0; cursor: grab; touch-action: pan-y pinch-zoom; user-select: none }
 .spin-control:active { cursor: grabbing }
-.turntable:has(.stand-in) .spin-control, .fitting:has(.stand-in) + .style-name button { visibility: hidden }
 .spin-control:focus-visible { outline: 3px solid #2749ad; border-radius: 12px }
 .style-name button svg { width: 22px; vertical-align: middle; margin-right: 5px }
 .fitting button { display: grid; place-items: center; width: 44px; height: 44px; padding: 0; font-size: 20px }
-.fitting .stand-in p { max-width: 100%; text-align: center }
 .style-name { display: flex; justify-content: space-between; align-items: center; margin-top: 3px }
 .style-name strong { font-size: 21px; font-weight: 800 }
 .closet .style-name button.link { min-height: 40px; color: var(--ink); font-weight: 600 }
@@ -534,7 +546,6 @@ dialog.closet {
   color: var(--paper);
   border-radius: var(--wobble-small);
 }
-.profile-figure .stand-in p { max-width: 100%; font-size: 12px }
 .party.cover-menu .menu-links { width: 100%; gap: clamp(10px, 2.25vw, 30px) }
 @media (min-width: 800px) and (max-width: 900px) {
   .party.cover-menu .menu-links .link { font-size: 16px }
@@ -561,7 +572,8 @@ dialog.closet {
   .party.cover-menu .menu-links > button.link { font-size: 13px }
   .menu-links a.daily-return { font-size: 15px; padding-inline: 6px }
   .game.party[data-over] .scores { max-height: 90px }
-  .party:has(.arena) header .game-title { font-size: 7vw }
+  .party:has(.arena) header .game-title { font-size: 6.25vw }
+  .room-tools span { padding-inline: 2px }
   .game.party[data-over] .rematch a.daily-return .mark { display: none }
   .game.party[data-over] .standings th, .game.party[data-over] .standings td { padding-block: 4px }
 

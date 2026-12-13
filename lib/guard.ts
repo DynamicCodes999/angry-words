@@ -1,6 +1,7 @@
 import 'server-only'
 import { readOutfit } from './outfit.ts'
 import { HECKLES } from './copy.ts'
+import { readRoomSettings } from './roomSettings.ts'
 import type { Move, PartyMove } from './types.ts'
 
 const REQUESTS_PER_MINUTE = 60
@@ -46,16 +47,29 @@ export function parseMove(text: string): Move | null {
 export const isRoomCode = (code: unknown): code is string => typeof code === 'string' && /^[A-Z]{4}$/.test(code)
 
 export function parsePartyMove(text: string): PartyMove | null {
-  if (text.length > 300) return null
+  if (text.length > 512) return null
   try {
-    const { type, code, token, name, word, line, letters, auto, outfit: raw } = JSON.parse(text)
+    const { type, code, token, name, word, line, letters, auto, outfit: raw, settings: rules, listing } = JSON.parse(text)
     const outfit = readOutfit(raw)
     if (raw !== undefined && !outfit) return null
-    const customization = outfit ? { outfit } : {}
-    if (type === 'create' && typeof name === 'string' && name.length <= 40) return { type, name, ...customization }
+    if (auto !== undefined && typeof auto !== 'boolean') return null
+    const settings = readRoomSettings(rules)
+    if (rules !== undefined && (!settings || (type !== 'create' && type !== 'settings'))) return null
+    if (type === 'create' || type === 'join' || type === 'quickplay' || type === 'publicJoin') {
+      if (typeof name !== 'string' || name.length > 40) return null
+      const customization = outfit ? { outfit } : {}
+      if (type === 'create') return { type, name, ...customization, ...(settings && { settings }) }
+      const entrant = { name, ...customization, ...(auto === true && { auto }) }
+      if (type === 'quickplay') return { type, ...entrant }
+      if (type === 'publicJoin') {
+        if (typeof listing !== 'string' || !/^[0-9a-f]{32}$/.test(listing)) return null
+        return { type, listing, ...entrant }
+      }
+      return isRoomCode(code) ? { type, code, ...entrant } : null
+    }
     if (!isRoomCode(code)) return null
-    if (type === 'join' && typeof name === 'string' && name.length <= 40) return { type, code, name, ...customization, ...(auto === true && { auto }) }
     if (typeof token !== 'string' || !/^[0-9a-f]{32}$/.test(token)) return null
+    if (type === 'settings' && settings) return { type, code, token, settings }
     if (type === 'outfit' && outfit) return { type, code, token, outfit }
     if (type === 'start' || type === 'again' || type === 'leave') return { type, code, token }
     if (type === 'guess' && typeof word === 'string' && /^[a-z]{5}$/.test(word)) return { type, code, token, word }

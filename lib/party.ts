@@ -2,19 +2,19 @@ import 'server-only'
 import { createHash, randomBytes, randomInt, randomUUID } from 'node:crypto'
 import { EventEmitter } from 'node:events'
 import type { PartyActivity } from './activity.ts'
+import { CHANGED, candidates, findListing, load, renewListing, save } from './directory.ts'
 import { DICTIONARY } from './dictionary.ts'
 import { markRow, Nope } from './game.ts'
 import { blockedNickname, displayNickname } from './nickname.ts'
 import { preset, type Outfit } from './outfit.ts'
 import { hasRedis, redis, redisOrDev, subscribe } from './redis.ts'
+import { DEFAULT_SETTINGS, HEART_POINTS, type RoomSettings } from './roomSettings.ts'
 import { roll } from './secret.ts'
 import type { PartyMove, PartyView, Seat } from './types.ts'
 import { ANGRY_WORDS, CLUES, deck } from './words.ts'
 
 export const partyOn = redisOrDev
 
-const MAX_PLAYERS = 8
-const TURN_MS = 20_000
 // Heat, hints and fake-outs build across the whole round, independent of the turn clock.
 const HEAT_MIN = 35_000
 const HEAT_MAX = 60_000
@@ -22,15 +22,28 @@ const HEAT_MAX = 60_000
 const BREAK = 6_000
 const FAKE_OUT = 2_500
 const HECKLE_SHOWS = 3_000
-export const ROOM_LASTS = 2 * 3_600
+export { ROOM_LASTS } from './directory.ts'
 // No vowels, so a code can't spell anything.
 const CODE_LETTERS = 'BCDFGHJKLMNPQRSTVWXZ'
 
-export type Player = { outfit?: Outfit; id: string; token: string; name: string; out: boolean; left: boolean; solves: number; passes?: number }
+export type Player = {
+  outfit?: Outfit
+  id: string
+  token: string
+  name: string
+  out: boolean
+  left: boolean
+  solves: number
+  passes?: number
+  lives?: number
+  points?: number
+}
 
 /** A room as the server keeps it. Anything random comes from `seed`, so every request works out the same fuse. */
 export type Room = {
   code: string
+  settings?: RoomSettings
+  listing?: string
   seed: string
   status: PartyView['status']
   host: string
@@ -55,40 +68,42 @@ export async function lookAt(code: string, now = Date.now(), watcher?: { id: str
   const saved = await load(code)
   if (!saved) return null
   const room = catchUp(JSON.parse(saved), now)
-  // The stream is public to the room, but only a seated player contributes
-  // to presence. Never send the fingerprint or cookie values in the view.
-  const seat = watcher && room.status !== 'over' &&
-    room.players.find(p => p.id === watcher.id && !p.left && watcher.proofs.has(p.token))
-  const online = seat ? createHash('sha256').update(seat.token).digest('base64url') : undefined
-  return { view: toPartyView(room, now), wakeAt: wakeAt(room, now), online }
+  const seat = watcher && room.players.find(p => p.id === watcher.id && !p.left && watcher.proofs.has(p.token))
+  const online = seat && room.status !== 'over' ? createHash('sha256').update(seat.token).digest('base64url') : undefined
+  // A guest waiting in a lobby cannot keep an absent host in Quickplay.
+  const pulse = seat?.id === room.host && room.status === 'lobby' && room.settings?.public
+    ? (at = Date.now()) => renewListing(room, at)
+    : undefined
+  return { view: toPartyView(room, now), wakeAt: wakeAt(room, now), online, authorized: !!seat, pulse }
 }
 
 /** Makes a move and saves it. A new player also gets back their seat. */
 export async function act(move: PartyMove, now = Date.now()): Promise<{ view: PartyView; seat?: Seat; activity?: PartyActivity }> {
   if (move.type === 'create') {
-    for (let tries = 0; tries < 5; tries++) {
+    for (let tries = 0; tries < 8; tries++) {
       const player = newPlayer(move.name, [], move.outfit)
-      const room = newRoom(newCode(), player)
-      if (await save(room.code, null, JSON.stringify(room))) return { view: toPartyView(room, now), seat: seatOf(room, player) }
+      const room = newRoom(newCode(), player, move.settings)
+      if (await save(room.code, null, room, now)) return { view: toPartyView(room, now), seat: seatOf(room, player) }
     }
-    throw new Error('No free room code after 5 tries')
+    throw new Error('No free room code after 8 tries')
   }
   if (move.type === 'draft') return showDraft(move.code, move.token, move.letters, now)
+  if (move.type === 'quickplay' || move.type === 'publicJoin') return joinPublic(move, now)
 
   // Two moves at once would erase each other, so a move only saves if the room hasn't changed since it was read.
-  for (let tries = 0; tries < 5; tries++) {
+  for (let tries = 0; tries < 8; tries++) {
     const saved = await load(move.code)
     if (!saved) throw new Nope("that room's gone. start a new one")
     const room = catchUp(JSON.parse(saved), now)
     const player = move.type === 'join' ? newPlayer(move.name, room.players, move.outfit, move.auto) : room.players.find((p) => p.token === move.token)
-    if (!player) throw new Nope("you're not in this room. join it again")
+    if (!player || player.left) throw new Nope("you're not in this room. join it again")
     const wasLobby = room.status === 'lobby'
     applyMove(room, player, move, now)
     // Losing a race to throw shouldn't broadcast a duplicate or compete with a pass.
     const after = JSON.stringify(room)
     if (after === saved) return { view: toPartyView(room, now) }
-    if (await save(room.code, saved, after)) {
-      await tell(room.code, CHANGED)
+    if (await save(room.code, saved, room, now)) {
+      if (!hasRedis) dev.news.emit(room.code, CHANGED)
       // A race can retry the move, and a second start can be a no-op.
       // Report only the transition that actually committed.
       const activity: PartyActivity | undefined = move.type === 'guess'
@@ -98,6 +113,36 @@ export async function act(move: PartyMove, now = Date.now()): Promise<{ view: Pa
     }
   }
   throw new Nope('too much going on. try that again')
+}
+
+/** Listings are hints, never authorization. Recheck the exact listing and
+ * room rules on every retry, including when two players want the last seat. */
+async function joinPublic(move: Extract<PartyMove, { type: 'quickplay' | 'publicJoin' }>, now: number) {
+  const name = checkedName(move.name)
+  const open = move.type === 'publicJoin' ? await findListing(move.listing, now) : await candidates(now)
+  let duplicate = false
+  for (const { code, listing } of open) {
+    for (let tries = 0; tries < 8; tries++) {
+      const before = await load(code)
+      if (!before) break
+      const room: Room = JSON.parse(before)
+      if (room.listing !== listing || room.status !== 'lobby' || !room.settings?.public ||
+        !room.players.length || room.players.length >= room.settings.seats) break
+      if (room.players.some(p => p.name.toLowerCase() === name.toLowerCase())) {
+        duplicate = true
+        break
+      }
+      const player = newPlayer(move.name, room.players, move.outfit, move.auto)
+      room.players.push(player)
+      if (!await save(code, before, room, now, true)) continue
+      if (!hasRedis) dev.news.emit(code, CHANGED)
+      return { view: toPartyView(room, now), seat: seatOf(room, player) }
+    }
+  }
+  if (duplicate) throw new NicknameError('That name is taken. Try a different nickname.')
+  throw new Nope(move.type === 'quickplay'
+    ? 'No open rooms. Create a public room to get one going!'
+    : 'That room is no longer open. Try another one.')
 }
 
 /** Whoever has Norm shows everyone what they're typing. Nothing is saved. */
@@ -111,13 +156,21 @@ async function showDraft(code: string, token: string, letters: string, now: numb
   return { view: toPartyView(room, now) }
 }
 
-export function applyMove(room: Room, player: Player, move: Exclude<PartyMove, { type: 'draft' }>, now: number) {
+export function applyMove(room: Room, player: Player, move: Exclude<PartyMove, { type: 'draft' | 'quickplay' | 'publicJoin' }>, now: number) {
   const isHost = room.host === player.id
+  const settings = room.settings ?? DEFAULT_SETTINGS
   switch (move.type) {
     case 'join':
+      if (!room.players.length) throw new Nope("That room has closed.")
       if (room.status !== 'lobby') throw new Nope('wait for the host to open the next game')
-      if (room.players.length >= MAX_PLAYERS) throw new Nope(`room's full. ${MAX_PLAYERS} max`)
+      if (room.players.length >= settings.seats) throw new Nope(`room's full. ${settings.seats} max`)
       room.players.push(player)
+      return
+    case 'settings':
+      if (!isHost || player.left) throw new Nope('Only the host can change room settings.')
+      if (room.status !== 'lobby') throw new Nope('Change room settings between games.')
+      if (move.settings.seats < room.players.length) throw new Nope('Keep a seat for everyone already here.')
+      room.settings = move.settings
       return
     case 'outfit':
       if (room.status !== 'lobby') throw new Nope('Change your player between games.')
@@ -126,12 +179,15 @@ export function applyMove(room: Room, player: Player, move: Exclude<PartyMove, {
     case 'start':
       if (!isHost || room.status !== 'lobby') return
       if (room.players.length < 2) throw new Nope('you need at least 2 people')
+      for (const p of room.players) Object.assign(p, { lives: settings.lives, points: 0 })
       room.status = 'playing'
       startRound(room, now, room.players[roll(room.seed, 'first') % room.players.length].id)
       return
     case 'again':
       if (!isHost || room.status !== 'over') return
-      room.players = room.players.filter((p) => !p.left).map((p) => ({ ...p, out: false, solves: 0, passes: 0 }))
+      room.players = room.players.filter((p) => !p.left).map((p) => ({
+        ...p, out: false, solves: 0, passes: 0, lives: settings.lives, points: 0,
+      }))
       // A new seed deals new words and new fuses, so the next game starts over at round 1.
       Object.assign(room, { status: 'lobby', seed: randomUUID(), round: 0, guesses: [], holder: null, ended: null, heckle: null, winner: null })
       return
@@ -155,6 +211,8 @@ function guess(room: Room, player: Player, word: string, now: number) {
   if (room.guesses.some((g) => g.word === word)) throw new Nope('somebody already tried that one.')
 
   room.guesses.push({ word, by: player.id })
+  const angry = ANGRY_WORDS.has(word)
+  earnHeart(room, player, word === room.answer ? HEART_POINTS.solve : angry ? HEART_POINTS.angry : HEART_POINTS.pass)
   if (word === room.answer) {
     player.solves++
     room.ended = { how: 'solved', who: player.id, answer: room.answer, at: now }
@@ -163,21 +221,31 @@ function guess(room: Room, player: Player, word: string, now: number) {
   }
   // A hot pass sends Norm back the other way. Ordinary passes can still surprise you.
   player.passes = (player.passes ?? 0) + 1
-  const reverse = ANGRY_WORDS.has(word) || roll(room.seed, room.round, room.guesses.length, 'turn') % 100 < 15
+  const reverse = angry || roll(room.seed, room.round, room.guesses.length, 'turn') % 100 < 15
   room.reversed = alive(room).length > 2 && reverse
   if (room.reversed) room.direction = room.direction === 1 ? -1 : 1
   passToNext(room, player.id, now)
 }
 
+/** Only valid, new guesses count. Extra points carry over until the player reaches the cap. */
+function earnHeart(room: Room, player: Player, earned: number) {
+  const settings = room.settings ?? DEFAULT_SETTINGS
+  const lives = player.lives ?? settings.lives
+  if (lives >= settings.heartCap) return
+  const points = (player.points ?? 0) + earned
+  player.lives = Math.min(settings.heartCap, lives + Math.floor(points / settings.pointsPerHeart))
+  player.points = player.lives === settings.heartCap ? 0 : points % settings.pointsPerHeart
+}
+
 function passToNext(room: Room, from: string, now: number) {
   room.holder = nextAfter(room, from)
   if (!room.holder) return
-  room.turnEndsAt = now + TURN_MS
+  room.turnEndsAt = now + turnLength(room)
 }
 
 function leave(room: Room, player: Player, now: number) {
   if (room.status === 'lobby') room.players = room.players.filter((p) => p !== player)
-  else Object.assign(player, { out: true, left: true })
+  else Object.assign(player, { out: true, left: true, lives: 0, points: 0 })
 
   const stillHere = room.players.filter((p) => !p.left)
   if (room.host === player.id && stillHere.length) room.host = stillHere[0].id
@@ -197,7 +265,9 @@ export function catchUp(room: Room, now: number): Room {
     const boom = boomAt(room)
     if (now < boom) break
     const holder = room.players.find((p) => p.id === room.holder)!
-    holder.out = true
+    holder.lives = (holder.lives ?? (room.settings ?? DEFAULT_SETTINGS).lives) - 1
+    holder.out = holder.lives === 0
+    if (holder.out) holder.points = 0
     room.ended = { how: 'boom', who: holder.id, answer: room.answer, at: boom }
     room.holder = null
     if (alive(room).length < 2) finish(room)
@@ -216,7 +286,7 @@ function startRound(room: Room, at: number, holder: string | null) {
     reversed: false,
     heckle: null,
     fuseLit: at,
-    turnEndsAt: at + TURN_MS,
+    turnEndsAt: at + turnLength(room),
     ended: null,
   })
 }
@@ -257,7 +327,8 @@ export function wakeAt(room: Room, now: number): number | null {
 }
 
 const heatSpan = (room: Room) => HEAT_MIN + (roll(room.seed, room.round, 'fuse') % (HEAT_MAX - HEAT_MIN))
-const boomAt = (room: Room) => room.turnEndsAt ?? Math.max(room.fuseLit + TURN_MS, room.safeUntil ?? 0)
+const turnLength = (room: Room) => (room.settings ?? DEFAULT_SETTINGS).turnSeconds * 1000
+const boomAt = (room: Room) => room.turnEndsAt ?? Math.max(room.fuseLit + turnLength(room), room.safeUntil ?? 0)
 
 /** About half the rounds, Norm fakes blowing up somewhere in the middle. */
 function fakeOutAt(room: Room) {
@@ -266,6 +337,7 @@ function fakeOutAt(room: Room) {
 }
 
 export function toPartyView(room: Room, now: number): PartyView {
+  const settings = room.settings ?? DEFAULT_SETTINGS
   const playing = room.status === 'playing' && !room.ended
   const fuse = heatSpan(room)
   const burnt = playing ? Math.min(5, Math.floor((6 * (now - room.fuseLit)) / fuse)) : 0
@@ -275,12 +347,15 @@ export function toPartyView(room: Room, now: number): PartyView {
 
   return {
     code: room.code,
+    settings,
     status: room.status,
     host: room.host,
-    players: room.players.map(({ id, name, out, left, solves, passes = 0, outfit }, i) =>
-      ({ id, name, out, left, solves, passes, outfit: outfit ?? preset(i) })),
+    players: room.players.map(({ id, name, out, left, solves, passes = 0, outfit, lives, points = 0 }, i) => ({
+      id, name, out, left, solves, passes, outfit: outfit ?? preset(i), points,
+      lives: out ? 0 : room.status === 'lobby' ? settings.lives : lives ?? settings.lives,
+    })),
     round: room.round,
-    // Keep the angry flag for the hot-pass animation. Hot Head has no point awards.
+    // Keep the angry flag for the hot-pass animation.
     rows: room.guesses.map((g, row) => ({ ...markRow(marking, row, row ? 1 : 0, playing && row === last), by: g.by })),
     holder: room.holder,
     turnMs: playing ? Math.max(0, boomAt(room) - now) : null,
@@ -300,9 +375,10 @@ export function toPartyView(room: Room, now: number): PartyView {
   }
 }
 
-function newRoom(code: string, host: Player): Room {
+function newRoom(code: string, host: Player, settings = DEFAULT_SETTINGS): Room {
   return {
     code,
+    settings,
     seed: randomUUID(),
     status: 'lobby',
     host: host.id,
@@ -322,13 +398,18 @@ function newRoom(code: string, host: Player): Room {
 
 export class NicknameError extends Nope {}
 
-function newPlayer(typed: string, others: Player[], outfit?: Outfit, auto = false): Player {
+function checkedName(typed: string) {
   const name = displayNickname(typed)
   // Filtering both forms catches substitutions stripped by cleanup and words exposed by truncation.
   if (blockedNickname(typed) || (typed !== name && blockedNickname(name))) {
     throw new NicknameError('Choose a different nickname. Keep it friendly.')
   }
   if (!name) throw new NicknameError('put a name in first')
+  return name
+}
+
+function newPlayer(typed: string, others: Player[], outfit?: Outfit, auto = false): Player {
+  const name = checkedName(typed)
   if (others.some((p) => p.name.toLowerCase() === name.toLowerCase())) throw new NicknameError('somebody already took that name')
   // Players who skip customization get a distinct available silhouette.
   const used = new Set(others.map((p, i) => p.outfit?.style ?? preset(i).style))
@@ -344,16 +425,12 @@ const seatOf = (room: Room, player: Player): Seat => ({ code: room.code, id: pla
 
 // Storage and news of changes. Redis on the live site, memory in development.
 
-const CHANGED = 'changed'
-
 // Kept on globalThis, so editing this file in development doesn't close every open room.
-const dev = ((globalThis as { hotHead?: { rooms: Map<string, string>; news: EventEmitter } }).hotHead ??= {
-  rooms: new Map(),
+const dev = ((globalThis as { hotHead?: { news: EventEmitter } }).hotHead ??= {
   news: new EventEmitter().setMaxListeners(0),
 })
-const memory = dev.rooms
 
-/** Tells everyone watching the room: CHANGED, or what the holder is typing. */
+/** Broadcast what the holder is typing. Saved moves are published inside the Redis transaction. */
 async function tell(code: string, message: string) {
   if (hasRedis) await redis(['PUBLISH', `party:${code}`, message])
   else dev.news.emit(code, message)
@@ -368,24 +445,3 @@ export async function listen(code: string, heard: (message: string) => void, sig
 }
 
 export const isChange = (message: string) => message === CHANGED
-
-async function load(code: string): Promise<string | null> {
-  if (!hasRedis) return memory.get(code) ?? null
-  const [saved] = await redis(['GET', `room:${code}`])
-  return saved as string | null
-}
-
-/** Saves the room only if it still reads `before`. Null means the room must not exist yet. */
-async function save(code: string, before: string | null, after: string) {
-  if (!hasRedis) {
-    if ((memory.get(code) ?? null) !== before) return false
-    memory.set(code, after)
-    return true
-  }
-  const key = `room:${code}`
-  if (before === null) return (await redis(['SET', key, after, 'NX', 'EX', ROOM_LASTS]))[0] === 'OK'
-  const [saved] = await redis(['EVAL', SWAP, 1, key, before, after, ROOM_LASTS])
-  return saved === 1
-}
-
-const SWAP = `if redis.call('GET', KEYS[1]) == ARGV[1] then redis.call('SET', KEYS[1], ARGV[2], 'EX', ARGV[3]) return 1 end return 0`

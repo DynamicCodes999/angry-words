@@ -214,9 +214,18 @@ export function buildNorm(parent: THREE.Scene) {
   let mood = 0, jaw = 0, raise = 0
   let look: Look = 'mad'
   let portrait = ''
-  function pose(rage: number, next: Look, svg: SVGSVGElement, ready: () => void) {
+  let pending: HTMLImageElement | undefined
+  function cancelPortrait() {
+    if (!pending) return
+    pending.onload = pending.onerror = null
+    pending.removeAttribute('src')
+    pending = undefined
+  }
+
+  function pose(rage: number, next: Look, svg: SVGSVGElement, ready: () => void, onError: () => void) {
     const key = next + rage
     if (portrait === key) return
+    cancelPortrait()
     portrait = key
     look = next
     const features = expression(rage, look)
@@ -227,11 +236,20 @@ export function buildNorm(parent: THREE.Scene) {
       cheeks.geometry = skull(jaw)
     }
     const image = new Image()
+    pending = image
     image.onload = () => {
-      if (portrait !== key) return
+      if (pending !== image) return
+      pending = undefined
+      image.onload = image.onerror = null
       face.image = image
       face.needsUpdate = true
       ready()
+    }
+    image.onerror = () => {
+      if (pending !== image) return
+      cancelPortrait()
+      portrait = ''
+      onError()
     }
     image.src = 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(new XMLSerializer().serializeToString(svg))
     skin.color.set(features.skin)
@@ -289,5 +307,5 @@ export function buildNorm(parent: THREE.Scene) {
       puff.scale.setScalar(0.76 + phase * 0.24)
     }
   }
-  return { root, body, head, shade, pose, animate }
+  return { root, body, head, shade, pose, animate, dispose: cancelPortrait }
 }

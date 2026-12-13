@@ -63,7 +63,14 @@ export default async function PrivacyPage() {
           <section>
             <h2>Who can see your Hot Head game?</h2>
             <p>
-              <strong>Anyone with the room code</strong> can see nicknames, outfits (including equipped streak rewards), turns, guesses, throws
+              Rooms start private. Anyone with the code or link can join the lobby if there’s space.
+              In a <strong>public room</strong>, anyone can also join through the room list or Quickplay.
+              The list shows the host’s nickname, player count and game rules. If the host leaves, another
+              player becomes host. Switching to private removes the listing. Players already seated stay,
+              and people who have the code can still use it.
+            </p>
+            <p>
+              <strong>Players in the room</strong> can see nicknames, outfits (including equipped streak rewards), turns, guesses, throws
               and scores. They can see each letter as you type, even if you erase it. We send those letters
               live and only save submitted guesses in the room.
             </p>

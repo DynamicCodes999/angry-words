@@ -9,6 +9,9 @@ import type { Draft, PartyMove, PartyView, Seat } from '@/lib/types'
 import { AnswerTiles, Cover, GameTitle, Mark } from './Menu'
 import { preset, readOutfit, STYLES, unlockedOutfit, type Outfit } from '@/lib/outfit'
 import { Customize, SAVED_OUTFIT, useBestStreak } from './Customize'
+import { DEFAULT_SETTINGS, type RoomSettings } from '@/lib/roomSettings'
+import { RoomSettingsButton } from './RoomSettings'
+import { PublicRooms } from './PublicRooms'
 import { Board } from './Board'
 import { Heckles } from './Heckles'
 import { HowToPlay } from './HowToPlay'
@@ -100,7 +103,7 @@ export function Party({ code }: { code: string | null }) {
 
   /** Sends a move. Complains and returns false if it didn't work. */
   async function send(move: PartyMove) {
-    if ((move.type === 'create' || move.type === 'join') && !canKeepSeat()) {
+    if (!('token' in move) && !canKeepSeat()) {
       setOops({ says: 'Allow cookies for this site so Hot Head can hold your seat.' })
       return false
     }
@@ -162,6 +165,7 @@ export function Party({ code }: { code: string | null }) {
   return (
     <Table
       onCustomize={changeOutfit}
+      onSettings={(settings) => send({ type: 'settings', ...signed, settings })}
       onStart={() => send({ type: 'start', ...signed })}
       view={view}
       me={seat.id}
@@ -239,7 +243,10 @@ function Door({ player, clearError, code, oops, busy, send }: DoorProps) {
   const name = editedName ?? player.name
   const [joining, setJoining] = useState('')
   const [missing, setMissing] = useState(false)
-  const [usingCode, setUsingCode] = useState(false)
+  const [settings, setSettings] = useState(DEFAULT_SETTINGS)
+  const [action, setAction] = useState<PartyMove['type']>()
+  const usingCode = action === 'join' && !code
+  const [refresh, setRefresh] = useState(0)
   const field = useRef<HTMLInputElement>(null)
   const nameProblem = missing || oops?.field === 'nickname'
   useEffect(() => {
@@ -248,25 +255,26 @@ function Door({ player, clearError, code, oops, busy, send }: DoorProps) {
     field.current?.select()
   }, [busy, oops])
 
-  function go(event: SyntheticEvent, move: Extract<PartyMove, { type: 'create' | 'join' }>) {
+  async function go(event: SyntheticEvent, move: Extract<PartyMove, { type: 'create' | 'join' | 'quickplay' | 'publicJoin' }>) {
     event.preventDefault()
     if (busy) return
     clearError()
-    setUsingCode(move.type === 'join' && !code)
+    setAction(move.type)
     if (!name.trim()) {
       setMissing(true)
       field.current?.focus()
       return
     }
-    send(move.type === 'join'
-      ? { ...move, outfit: player.outfit, auto: player.auto }
-      : { ...move, outfit: player.outfit })
+    const ok = await send(move.type === 'create'
+      ? { ...move, outfit: player.outfit }
+      : { ...move, outfit: player.outfit, auto: player.auto })
+    if (!ok && (move.type === 'quickplay' || move.type === 'publicJoin')) setRefresh(n => n + 1)
   }
 
   const error = missing ? 'Enter your name first.' : oops?.says
   const message = error && <p className="oops" id="room-error" role="alert">{error}</p>
   return (
-    <main className="game welcome party cover-menu">
+    <main className={`game welcome party cover-menu${code ? '' : ' room-door'}`}>
       <SettingsButton />
       <Cover party complaint={oops?.says} />
       <div className="choices">
@@ -276,9 +284,13 @@ function Door({ player, clearError, code, oops, busy, send }: DoorProps) {
           setJoining('')
           if (code) router.replace('/party')
         }} />
-        <p className="intro">Pass Norm before he blows up!<br />2–8 players. One device each.</p>
+        <p className="intro">Pass Norm before he blows up!</p>
         <div className="room-form">
-          <form onSubmit={(e) => go(e, code ? { type: 'join', code, name } : { type: 'create', name })}>
+          <form onSubmit={e => {
+            e.preventDefault()
+            if (code || joining.length === 4) go(e, { type: 'join', code: code || joining, name })
+            else field.current?.blur()
+          }}>
             <Customize showPlayer disabled={busy} outfit={player.outfit} onSave={player.setOutfit} />
             <label className="field">
               Your name
@@ -289,9 +301,6 @@ function Door({ player, clearError, code, oops, busy, send }: DoorProps) {
                   value={name}
                   disabled={busy}
                   onChange={(e) => { setEditedName(e.target.value); setMissing(false); clearError() }}
-                  onKeyDown={(e) => {
-                    if (e.key === 'Enter' && !e.nativeEvent.isComposing && joining.length === 4) go(e, { type: 'join', code: joining, name })
-                  }}
                   maxLength={12}
                   autoComplete="nickname"
                   placeholder="Nickname"
@@ -301,15 +310,36 @@ function Door({ player, clearError, code, oops, busy, send }: DoorProps) {
               </span>
             </label>
             {(nameProblem || !usingCode) && message}
-            <button className="primary command" disabled={busy}>
-              <Mark name="people" />
-              {busy && !usingCode ? (code ? 'Joining…' : 'Starting…') : code ? `Join room ${code}` : 'Start a room'}
+            <button type={code ? 'submit' : 'button'} className="primary command" disabled={busy}
+              onClick={code ? undefined : e => go(e, { type: 'quickplay', name })}>
+              <Mark name={code ? 'people' : 'bolt'} />
+              {code ? busy ? 'Joining…' : `Join room ${code}` : busy && action === 'quickplay' ? 'Finding a room…' : 'Quickplay'}
               <Mark name="arrow" />
             </button>
           </form>
           {code ? <Link href="/party">Use a different code</Link> : (
             <>
-              <p className="or">or join a friend&apos;s room</p>
+              <div className="host-room">
+                <button type="button" className="command create-room" disabled={busy} onClick={e => go(e, { type: 'create', name, settings })}>
+                  <Mark name="people" />
+                  {busy && action === 'create' ? 'Creating…' : 'Create a room'}
+                  <Mark name="arrow" />
+                </button>
+                <div className="room-options">
+                  <div className="visibility" role="group" aria-label="New room visibility">
+                    {[false, true].map(open => (
+                      <button key={String(open)} type="button" disabled={busy} aria-pressed={open === settings.public}
+                        onClick={() => { clearError(); setSettings({ ...settings, public: open }) }}>
+                        {open ? 'Public' : 'Private'}
+                      </button>
+                    ))}
+                  </div>
+                  <RoomSettingsButton settings={settings} count={1} busy={busy}
+                    onSave={async next => { clearError(); setSettings(next); return true }} />
+                </div>
+                {settings.public && <p className="public-notice" role="status">Anyone can join. Your nickname and rules will be listed.</p>}
+              </div>
+              <p className="or">or join with a code</p>
               <form className="join" onSubmit={(e) => go(e, { type: 'join', code: joining, name })}>
                 <input
                   aria-label="Room code"
@@ -336,13 +366,16 @@ function Door({ player, clearError, code, oops, busy, send }: DoorProps) {
           <HowToPlay menu party />
         </div>
       </div>
+      {!code && <PublicRooms busy={busy} refresh={refresh}
+        error={!nameProblem && action === 'publicJoin' ? oops?.says : undefined}
+        onJoin={(e, listing) => go(e, { type: 'publicJoin', listing, name })} />}
     </main>
   )
 }
 
-type LobbyProps = Pick<TableProps, 'view' | 'me' | 'onCustomize' | 'onStart' | 'busy'>
+type LobbyProps = Pick<TableProps, 'view' | 'me' | 'onCustomize' | 'onStart' | 'busy' | 'onSettings' | 'oops'>
 
-function LobbyControls({ onCustomize, view, me, busy, onStart }: LobbyProps) {
+function LobbyControls({ onCustomize, view, me, busy, onStart, onSettings, oops }: LobbyProps) {
   const [copied, setCopied] = useState(false)
   const [manual, setManual] = useState(false)
   const host = view.players.find((p) => p.id === view.host)
@@ -376,9 +409,14 @@ function LobbyControls({ onCustomize, view, me, busy, onStart }: LobbyProps) {
         {manual && <p role="status">Share the four letters above to invite your friends.</p>}
       </div>
       <div className="lobby-controls">
+        <div className="room-options">
+          <strong>{view.settings.public ? 'Public' : 'Private'} · {view.settings.turnSeconds}s · {view.settings.lives} ♥</strong>
+          <RoomSettingsButton settings={view.settings} count={view.players.length} busy={busy}
+            onSave={view.host === me ? onSettings : undefined} error={oops?.says} />
+        </div>
         {view.host === me ? (
           <button type="button" className="primary start" onClick={onStart} disabled={busy || view.players.length < 2}>
-            {view.players.length < 2 ? 'Waiting for friends…' : <>Start game <Mark name="arrow" /></>}
+            {view.players.length < 2 ? 'Waiting for players…' : <>Start game <Mark name="arrow" /></>}
           </button>
         ) : (
           <p className="waiting">Waiting for {host?.name} to start.</p>
@@ -393,6 +431,7 @@ function LobbyControls({ onCustomize, view, me, busy, onStart }: LobbyProps) {
 }
 
 type TableProps = {
+  onSettings: (settings: RoomSettings) => Promise<boolean>
   onStart: () => void
   onCustomize: (outfit: Outfit) => void
   view: PartyView
@@ -410,7 +449,7 @@ type TableProps = {
 }
 
 /** The game itself, from one player's seat. */
-function Table({ view, me, onStart, onCustomize, oops, setOops, busy, typing, onType, onGuess, onHeckle, onAgain, onLeave }: TableProps) {
+function Table({ view, me, onStart, onSettings, onCustomize, oops, setOops, busy, typing, onType, onGuess, onHeckle, onAgain, onLeave }: TableProps) {
   const [menu, setMenu] = useState(false)
   const seconds = useCountdown(view.nextRound?.inMs, view.round)
   const [draft, setDraft] = useState('')
@@ -422,7 +461,8 @@ function Table({ view, me, onStart, onCustomize, oops, setOops, busy, typing, on
   const over = view.status === 'over'
   const lobby = view.status === 'lobby'
   const mine = view.status === 'playing' && !view.ended && view.holder === me
-  const out = view.players.find((p) => p.id === me)?.out
+  const self = view.players.find(p => p.id === me)
+  const out = self?.out
   const nameOf = (id: string | null) => view.players.find((p) => p.id === id)?.name
   const rows = view.rows.map((row) => ({ ...row, by: nameOf(row.by ?? null) }))
   const line = oops ?? partyLine(view, me)
@@ -520,7 +560,7 @@ function Table({ view, me, onStart, onCustomize, oops, setOops, busy, typing, on
         </button>
         <GameTitle party onMenu={() => { setStamp(null); setMenu(true) }} />
         <div className="room-tools">
-          <span>{lobby ? view.players.length + ' of 8' : 'Round ' + view.round}</span>
+          <span>{lobby ? view.players.length + ' of ' + view.settings.seats : 'Round ' + view.round}</span>
           <SettingsButton />
         </div>
       </header>
@@ -542,6 +582,11 @@ function Table({ view, me, onStart, onCustomize, oops, setOops, busy, typing, on
           )}
         </div>}
         <div className="sightline">
+          {view.status === 'playing' && view.settings.heartCap > 1 && self && !out &&
+            <div className="my-hearts" role="status">
+              <strong><span aria-hidden="true">♥</span> {self.lives}<span className="sr-only">{self.lives === 1 ? ' life' : ' lives'}</span></strong>
+              {self.lives < view.settings.heartCap && <span>{self.points}/{view.settings.pointsPerHeart} pts</span>}
+            </div>}
           <div className="quip" role="status" hidden={over} data-complaint={oops ? '' : undefined}>
             <span className="sr-only">Norm says </span>
             <p key={line.says}>{line.says}</p>
@@ -550,7 +595,7 @@ function Table({ view, me, onStart, onCustomize, oops, setOops, busy, typing, on
         <Stage rage={view.rage} look={line.look} says={line.says} view={view} me={me} stamp={stamp} />
       </div>
       {lobby ? (
-        <LobbyControls {...{ view, me, busy, onStart, onCustomize }} />
+        <LobbyControls {...{ view, me, busy, onStart, onCustomize, onSettings, oops }} />
       ) : over ? (
         <Standings view={view} me={me} busy={busy} onAgain={onAgain} error={oops?.says} />
       ) : (

@@ -1,6 +1,8 @@
 import * as THREE from 'three'
 import { CSS2DObject, CSS2DRenderer } from 'three/addons/renderers/CSS2DRenderer.js'
 import type { Look, PartyPlayer, PartyView } from '@/lib/types'
+import { stageScale } from '@/lib/framing'
+import { stageRenderer } from './stageRenderer'
 import { INK } from './normArt'
 import { hop } from './hop'
 import { buildNorm } from './normModel'
@@ -26,8 +28,8 @@ function sameOutfit(a: Outfit, b: Outfit) {
   return a.shirt === b.shirt && a.style === b.style && a.tone === b.tone && (a.reward ?? 0) === (b.reward ?? 0)
 }
 
-function figure(scene: THREE.Scene, index: number, outfit: Outfit) {
-  const model = buildPlayer(scene, index, outfit)
+function figure(scene: THREE.Scene, index: number, outfit: Outfit, compact: boolean) {
+  const model = buildPlayer(scene, index, outfit, compact)
   const tag = label(model.root, 'tag')
   return { ...model, index, outfit, tag, home: new THREE.Vector3() }
 }
@@ -45,9 +47,12 @@ function dress(model: Figure, player: PartyPlayer, view: PartyView, me: string, 
   const holder = player.id === view.holder
   const won = view.winner === player.id
   const tag = model.tag.element
+  const lives = view.status === 'playing' && view.settings.heartCap > 1 && !player.out ? player.lives : 0
   tag.textContent = mine ? 'You' : player.name
+  if (lives && !mine) tag.dataset.hearts = `♥${lives}`
+  else delete tag.dataset.hearts
   tag.title = player.name
-  tag.setAttribute('aria-label', [player.name, mine && 'you', holder && 'has Norm', won && 'winner', player.left ? 'left' : player.out && 'out'].filter(Boolean).join(', '))
+  tag.setAttribute('aria-label', [player.name, mine && 'you', lives && (lives === 1 ? '1 life' : lives + ' lives'), holder && 'has Norm', won && 'winner', player.left ? 'left' : player.out && 'out'].filter(Boolean).join(', '))
   tag.toggleAttribute('data-me', mine)
   tag.toggleAttribute('data-holder', holder)
   tag.toggleAttribute('data-won', won)
@@ -55,40 +60,21 @@ function dress(model: Figure, player: PartyPlayer, view: PartyView, me: string, 
   model.pose(won ? 'won' : player.out ? 'out' : holder ? 'panic' : 'calm', t)
 }
 
-export function createWorld(box: HTMLElement, svg: SVGSVGElement, ready: (value: boolean) => void): World {
+export function createWorld(box: HTMLElement, ready: () => void, fail: () => void, software: boolean): World {
   const reduce = matchMedia('(prefers-reduced-motion: reduce)')
-  const renderer = new THREE.WebGLRenderer({ antialias: true, alpha: true })
-  // MSAA already smooths the ink at native resolution. Avoid supersampling
-  // a large desktop canvas, especially when WebGL runs in software.
-  renderer.setPixelRatio(THREE.MathUtils.clamp(devicePixelRatio, 1, 2))
-  renderer.domElement.setAttribute('aria-hidden', 'true')
+  const compact = matchMedia('(pointer: coarse), (max-width: 700px)').matches
   const labels = new CSS2DRenderer()
   labels.domElement.className = 'labels'
-  const solo = box.parentElement?.hasAttribute('data-solo')
+  const solo = !!box.parentElement?.hasAttribute('data-solo')
   const sightline = box.closest('.arena')?.querySelector<HTMLElement>('.sightline')
   const quip = sightline?.querySelector<HTMLElement>('.quip')
   const crown = new THREE.Vector3()
   let voice: { center: number; top: number; limit: number; height: number; ceiling: number } | undefined
   const preview = box.parentElement?.hasAttribute('data-preview')
-  // Ink only the silhouettes on layer 1. Expanding in view space keeps the
-  // contour even around flattened shapes like the tie, ears and hair.
-  const ink = new THREE.ShaderMaterial({
-    uniforms: { ink: { value: new THREE.Color(INK) }, width: { value: solo ? 2.05 : 2.5 } },
-    vertexShader: `
-      uniform float width;
-      void main() {
-        vec4 p = modelViewMatrix * vec4(position, 1.);
-        p.xy += normalize(normalMatrix * normal).xy * width;
-        p.z -= width * 2.62;
-        gl_Position = projectionMatrix * p;
-      }`,
-    fragmentShader: `
-      uniform vec3 ink;
-      void main() {
-        gl_FragColor = vec4(ink, 1.);
-        #include <colorspace_fragment>
-      }`,
-  })
+  const thumbnail = !!box.closest('.profile-figure')
+  const fitting = !!box.closest('.closet')
+  let wardrobe: HTMLDialogElement | null = null
+  const svg = box.querySelector<SVGSVGElement>('.face-paint')
   const scene = new THREE.Scene()
   const camera = solo ? new THREE.OrthographicCamera(-1, 1, 1, -1, 1, 4000) : new THREE.PerspectiveCamera(34, 1, 8, 4500)
   const key = new THREE.DirectionalLight(0xfff6ed, 2.25)
@@ -96,22 +82,24 @@ export function createWorld(box: HTMLElement, svg: SVGSVGElement, ready: (value:
   const rim = new THREE.DirectionalLight(0xffda95, 2.3)
   rim.position.set(3, 4, -6)
   scene.add(new THREE.HemisphereLight(0xfffaff, 0xffdfda, 1.83), key, rim)
-  const norm = buildNorm(scene)
-  norm.root.visible = !preview
+  const norm = preview ? null : buildNorm(scene)
   let sample: ReturnType<typeof buildPlayer> | undefined
-  const roof = solo ? null : rooftop(scene)
+  const roof = solo ? null : rooftop(scene, compact)
   const effects = solo ? null : tableEffects(scene)
   let spin = 0
   const figures = new Map<string, Figure>()
-  const sparks = Array.from({ length: 18 }, (_, i) => {
+  const sparks = Array.from({ length: solo ? 0 : 18 }, (_, i) => {
     const bit = part(scene, new THREE.OctahedronGeometry(6), ['#f4531c', '#ffcc31', INK][i % 3])
     bit.visible = false
     return { bit, velocity: new THREE.Vector3(), born: -9 }
   })
-  box.append(renderer.domElement, labels.domElement)
+  // The small profile button needs just one pose. Reserve the phone's
+  // WebGL contexts for the cover, rooftop and interactive fitting room.
+  const renderer = stageRenderer(compact, solo, software || (compact && thumbnail), fail)
+  box.append(renderer.canvas, labels.domElement)
   let cue: Cue = { rage: 0 }
   let tilt = 0, width = 0, height = 0
-  let last = 0, frame = 0
+  let last = 0, frame = 0, changed = 0, softwareDelay = 0
   let visible = true, dirty = true, loaded = false, disposed = false, shown = false
   let resizing = false
   let targetAngle = 0, targetPitch = 0, pitch = 0
@@ -151,12 +139,10 @@ export function createWorld(box: HTMLElement, svg: SVGSVGElement, ready: (value:
       const speech = quip?.offsetHeight ?? 0
       // Leave a fixed amount of sky for the balloon. In a small match Norm
       // jumps further upstage, so allow for his flames at the farthest mark.
-      const upstage = count < 4 && cue.view?.status === 'playing'
       const reserve = speech ? (speech + 21) * (count === 1 ? 0.2 : 1) : 0
       const safeHeight = Math.max(1, safe.height - reserve)
       const safeWidth = Math.max(1, safe.width)
-      const spanY = count >= 4 ? 613 : upstage ? 610 : 546
-      const scale = Math.min(safeWidth / (count < 4 ? 838 : 972), safeHeight / spanY)
+      const { scale, spanY, offsetX } = stageScale(safeWidth, safeHeight, count, cue.view?.status === 'playing')
       const span = height / scale
       const centerX = safe.left - stage.left + safeWidth / 2
       const feet = count < 4 ? 331 : 345
@@ -169,14 +155,14 @@ export function createWorld(box: HTMLElement, svg: SVGSVGElement, ready: (value:
         // The seats on the back rail have names directly above Norm.
         ceiling: count < 3 ? Infinity : centerY - (count === 3 ? 173 : 214) * scale - 24,
       } : undefined
-      camera.setViewOffset(width, height, width / 2 - centerX, height / 2 - centerY, width, height)
+      camera.setViewOffset(width, height, width / 2 - centerX - offsetX, height / 2 - centerY, width, height)
       roof?.frame(aspect)
       tilt = 0.43
       camera.aspect = aspect
       camera.fov = 2 * Math.atan(span / (2 * distance)) * 180 / Math.PI
       camera.position.set(0, Math.sin(tilt) * distance + 96, Math.cos(tilt) * distance)
       camera.lookAt(0, 96, 0)
-      norm.root.scale.setScalar(count < 4 ? 1.02 : 0.89)
+      norm?.root.scale.setScalar(count < 4 ? 1.02 : 0.89)
       for (const [id, model] of figures) {
         const own = id === cue.me
         const far = model.home.z < -100
@@ -193,7 +179,7 @@ export function createWorld(box: HTMLElement, svg: SVGSVGElement, ready: (value:
   }
 
   function explode(size: number) {
-    if (reduce.matches) return
+    if (reduce.matches || !norm) return
     const at = norm.head.getWorldPosition(new THREE.Vector3())
     for (const spark of sparks) {
       spark.bit.position.copy(at)
@@ -206,7 +192,15 @@ export function createWorld(box: HTMLElement, svg: SVGSVGElement, ready: (value:
   function show(next: Cue) {
     const { view, me } = next
     const prev = cue
+    // Starting a match unmounts the lobby dialog, even if a guest was
+    // trying on gear. A detached dialog can retain its open attribute.
+    if (!fitting && (!changed || view?.status !== prev.view?.status)) {
+      modal.disconnect()
+      wardrobe = box.closest('main')?.querySelector<HTMLDialogElement>('.closet') ?? null
+      if (wardrobe) modal.observe(wardrobe, { attributes: true, attributeFilter: ['open'] })
+    }
     cue = next
+    changed = now()
     invalidate()
     const outfit = next.outfit
     const previous = prev.outfit
@@ -217,7 +211,7 @@ export function createWorld(box: HTMLElement, svg: SVGSVGElement, ready: (value:
           scene.remove(sample.root)
           disposeModel(sample.root)
         }
-        sample = buildPlayer(scene, 0, outfit)
+        sample = buildPlayer(scene, 0, outfit, compact)
         sample.root.rotation.y = angle
         sample.pose('calm', now())
       }
@@ -227,11 +221,12 @@ export function createWorld(box: HTMLElement, svg: SVGSVGElement, ready: (value:
         return
       }
     }
+    if (!norm || !svg) return
     norm.pose(next.rage, next.look ?? 'mad', svg, () => {
       if (disposed) return
       loaded = true
       invalidate()
-    })
+    }, fail)
     const players = view?.players ?? []
     const mine = Math.max(0, players.findIndex((p) => p.id === me))
     for (const [id, model] of figures) {
@@ -247,7 +242,7 @@ export function createWorld(box: HTMLElement, svg: SVGSVGElement, ready: (value:
       if (player.id === me && (player.out || view.winner === me)) home.z -= 46
       let model = figures.get(player.id)
       if (!model) {
-        model = figure(scene, index, player.outfit)
+        model = figure(scene, index, player.outfit, compact)
         model.root.position.copy(home)
         if (player.id === me) model.root.rotation.y = Math.PI - 0.27
         figures.set(player.id, model)
@@ -313,50 +308,56 @@ export function createWorld(box: HTMLElement, svg: SVGSVGElement, ready: (value:
 
   function draw() {
     frame = 0
-    if (!loaded || !width || !height || !visible || disposed || labels.domElement.hidden) return
+    if (!loaded || !width || !height || !visible || disposed || (wardrobe?.isConnected && wardrobe.open)) return
+    try {
+      paint()
+    } catch {
+      fail()
+    }
+  }
+
+  function paint() {
     const t = now()
-    const still = reduce.matches
-    if (!still) frame = requestAnimationFrame(draw)
-    // Guests on the join screen and waiting players only need idle motion.
-    // Give a second tab or a live character preview time to render too.
+    const still = reduce.matches || (compact && thumbnail)
     const idle = t - takeoff > 1 && (solo || cue.view?.status === 'lobby')
-    if (!dirty && t - last < 1 / (idle ? 18 : 45)) return
-    // setSize clears the canvas. Resize in the same frame as the redraw.
+    // Leave time for input on software-rendered devices. Park idle previews
+    // after the turn has settled, until a new look or camera position arrives.
+    const parked = renderer.software && idle && t - changed > 1
+    if (!still && !parked) frame = requestAnimationFrame(draw)
+    const fps = renderer.software ? (solo ? 18 : 10) : idle ? 18 : compact ? 30 : 45
+    if (!resizing && (!dirty || renderer.software) && last && t - last < Math.max(1 / fps, softwareDelay) && frame) return
     if (resizing) {
-      // Limit fill cost on high-density desktop displays.
-      if (!solo) {
-        const density = Math.min(devicePixelRatio, 2, Math.sqrt(2_600_000 / (width * height)))
-        if (renderer.getPixelRatio() !== density) renderer.setPixelRatio(density)
-      }
-      renderer.setSize(width, height)
+      renderer.resize(width, height)
       labels.setSize(width, height)
       resizing = false
     }
     const updateLabels = dirty
-    const dt = still || !last ? 1 : Math.min(t - last, 0.1)
+    const dt = still || !last || parked ? 1 : Math.min(t - last, 0.2)
     last = t
     dirty = false
-    const time = still ? 0 : t
+    const time = still || parked ? 0 : t
     const { progress, lift, tuck, squash, swing } = hop(t - takeoff, still ? 0 : jump)
-    norm.root.position.lerpVectors(from, to, progress)
-    norm.body.position.y = lift
-    norm.shade.material.opacity = 0.36 - tuck * 0.22
-    norm.shade.scale.set(75 - 14 * tuck, 43 - 9 * tuck, 1)
-    const stretch = 1 / Math.sqrt(squash)
-    norm.body.scale.set(stretch, squash + Math.sin(time * 2.5) * 0.01, stretch)
-    const yaw = solo ? 0.12 + Math.sin(time * 0.72) * 0.19 : targetAngle
-    norm.root.rotation.y = turn(norm.root.rotation.y, yaw, dt)
-    norm.body.rotation.y = spin && progress < 1 ? spin * 2 * Math.PI * progress : 0
-    norm.body.rotation.z = Math.sign(from.x - to.x) * swing * 0.23
+    if (norm) {
+      norm.root.position.lerpVectors(from, to, progress)
+      norm.body.position.y = lift
+      norm.shade.material.opacity = 0.36 - tuck * 0.22
+      norm.shade.scale.set(75 - 14 * tuck, 43 - 9 * tuck, 1)
+      const stretch = 1 / Math.sqrt(squash)
+      norm.body.scale.set(stretch, squash + Math.sin(time * 2.5) * 0.01, stretch)
+      const yaw = solo ? 0.12 + Math.sin(time * 0.72) * 0.19 : targetAngle
+      norm.root.rotation.y = turn(norm.root.rotation.y, yaw, dt)
+      norm.body.rotation.y = spin && progress < 1 ? spin * 2 * Math.PI * progress : 0
+      norm.body.rotation.z = Math.sign(from.x - to.x) * swing * 0.23
+      pitch = THREE.MathUtils.damp(pitch, solo || !cue.view?.holder ? tilt : targetPitch, 12, dt)
+      norm.animate(time, dt, pitch, tuck, swing)
+      effects?.animate(t, dt, norm.head, still)
+    }
     if (sample) {
       const yaw = cue.angle === undefined ? 0.16 + Math.sin(time * 1.5) * 0.16 : THREE.MathUtils.degToRad(cue.angle)
       sample.root.rotation.y = still ? yaw : turn(sample.root.rotation.y, yaw, dt)
       sample.animate(time, dt, tilt * Math.max(0, Math.cos(sample.root.rotation.y)))
     }
-    pitch = THREE.MathUtils.damp(pitch, solo || !cue.view?.holder ? tilt : targetPitch, 12, dt)
-    if (!preview) norm.animate(time, dt, pitch, tuck, swing)
     roof?.animate(time, cue.rage)
-    effects?.animate(t, dt, norm.head, still)
     let seating = false
     for (const [id, model] of figures) {
       if (!model.root.position.equals(model.home)) {
@@ -385,9 +386,11 @@ export function createWorld(box: HTMLElement, svg: SVGSVGElement, ready: (value:
       spark.bit.scale.setScalar(1 - age)
     }
     renderer.render(scene, camera)
+    // Leave the main thread free for the keyboard between expensive frames.
+    if (renderer.software) softwareDelay = Math.min(.3, 2.5 * (now() - t))
     // Project the animated head after Three updates the matrices. Don't read
     // DOM layout during a frame. The observer handles text and size changes.
-    if (quip && voice) {
+    if (norm && quip && voice) {
       crown.set(0, cue.rage >= 5 ? 140 : 90, 0).applyMatrix4(norm.head.matrixWorld).project(camera)
       const x = (1 + crown.x) * width / 2 - voice.center
       const headY = (1 - crown.y) * height / 2
@@ -399,38 +402,16 @@ export function createWorld(box: HTMLElement, svg: SVGSVGElement, ready: (value:
       // descent instead of covering his face. Never hide stationary speech.
       quip.style.opacity = tuck && headY < space ? String(THREE.MathUtils.smoothstep(headY - space, -14, 0)) : ''
     }
-    // The ink pass reuses the color and depth buffers. A scene background
-    // would paint a second sky over the finished characters and deck.
-    const background = scene.background
-    scene.background = null
-    renderer.autoClear = false
-    scene.overrideMaterial = ink
-    camera.layers.set(1)
-    renderer.render(scene, camera)
-    camera.layers.set(0)
-    scene.overrideMaterial = null
-    scene.background = background
-    renderer.autoClear = true
     if (figures.size && (updateLabels || seating || shakeUntil + 0.1 > t)) labels.render(scene, camera)
     if (!shown) {
       shown = true
-      ready(true)
+      ready()
     }
   }
 
-  function lost() {
-    shown = false
-    labels.domElement.hidden = true
-    cancelAnimationFrame(frame)
-    frame = 0
-    ready(false)
-  }
-  function restored() {
-    labels.domElement.hidden = false
-    invalidate()
-  }
-  renderer.domElement.addEventListener('webglcontextlost', lost)
-  renderer.domElement.addEventListener('webglcontextrestored', restored)
+  // Opening a modal doesn't change intersections. Pause the covered stages
+  // until the dialog closes rather than drawing three scenes at once.
+  const modal = new MutationObserver(invalidate)
   const resize = new ResizeObserver(fit)
   resize.observe(box)
   if (sightline) resize.observe(sightline)
@@ -442,21 +423,23 @@ export function createWorld(box: HTMLElement, svg: SVGSVGElement, ready: (value:
   visibility.observe(box)
   reduce.addEventListener('change', invalidate)
   return {
-    show,
+    show(next) {
+      try { show(next) } catch { fail() }
+    },
     dispose() {
       disposed = true
       cancelAnimationFrame(frame)
+      modal.disconnect()
       resize.disconnect()
       visibility.disconnect()
       reduce.removeEventListener('change', invalidate)
       roof?.dispose()
-      ink.dispose()
+      norm?.dispose()
       disposeModel(scene)
-      renderer.domElement.removeEventListener('webglcontextlost', lost)
-      renderer.domElement.removeEventListener('webglcontextrestored', restored)
       renderer.dispose()
-      renderer.forceContextLoss()
-      renderer.domElement.remove()
+      quip?.style.removeProperty('--voice-x')
+      quip?.style.removeProperty('--voice-y')
+      quip?.style.removeProperty('opacity')
       labels.domElement.remove()
     },
   }

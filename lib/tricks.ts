@@ -3,7 +3,10 @@ import { wordNumber } from './days.ts'
 import { eventOn } from './events.ts'
 import type { Mark, View } from './types.ts'
 
-export const PRANKS = ['autocorrect', 'yoink', 'keyboard', 'flip', 'timer', 'mirror', 'ink', 'blackout', 'echo', 'detour'] as const
+const BOARD = ['flip', 'gravity', 'spinner'] as const
+const LAYOUT = ['mirror', 'detour', 'keyboard'] as const
+const TYPING = ['yoink', 'timer', 'ink', 'blackout', 'echo', 'autocorrect'] as const
+export const PRANKS = [...BOARD, ...LAYOUT, ...TYPING] as const
 export const BLUFFS = ['win', 'loss', 'wipe', 'tax', 'double', 'quit'] as const
 export type Prank = (typeof PRANKS)[number]
 export type Bluff = (typeof BLUFFS)[number]
@@ -51,11 +54,18 @@ const trickIndex = ({ day, daily, id }: Puzzle) => daily ? wordNumber(day) - 1 :
 export function dealTricks(puzzle: Puzzle) {
   const index = trickIndex(puzzle)
   const key = puzzle.daily ? 'daily' : puzzle.id
-  const pranks: Partial<Record<number, Prank>> = {}
+  // A big board trick before anyone can block it, then a layout change
+  // while there are still spare rows for the typing line to hop between.
+  const [layoutTurn, typingTurn] = shuffle([3, 4], key + ':typing:' + index)
+  const [typing, fifth] = rotation(TYPING, index, key + ':pranks:')
+  const pranks: Partial<Record<number, Prank>> = {
+    2: rotation(BOARD, index, key + ':board:')[0],
+    [layoutTurn]: rotation(LAYOUT, index, key + ':layout:')[0],
+    [typingTurn]: typing,
+    5: fifth,
+  }
   const bluffs: Partial<Record<number, Bluff>> = {}
-  const turns = [2, ...shuffle([3, 4, 5], key + ':typing:' + index)]
   const misses = shuffle([3, 4, 5], key + ':miss:' + index)
-  rotation(PRANKS, index, key + ':pranks:').forEach((prank, i) => { pranks[turns[i]] = prank })
   rotation(BLUFFS, index, key + ':bluffs:').forEach((bluff, i) => { bluffs[misses[i]] = bluff })
   return { pranks, bluffs, index }
 }
