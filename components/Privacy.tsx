@@ -213,6 +213,7 @@ export function PrivacyLinks() {
   return (
     <footer className="privacy-links">
       <InstagramButton />
+      <a href="/faq">FAQ</a>
       <a href="/privacy" target="_blank" rel="noreferrer">Privacy policy<span className="sr-only"> (opens in a new tab)</span></a>
       <PrivacyButton />
     </footer>

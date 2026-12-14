@@ -25,8 +25,14 @@ const ads = adSettings(process.env)
 const rawGaId = process.env.NEXT_PUBLIC_GA_MEASUREMENT_ID?.trim() || process.env.FIREBASE_MEASUREMENT_ID?.trim() || ''
 const gaMeasurementId = /^G-[A-Z0-9]{6,20}$/.test(rawGaId) ? rawGaId : undefined
 
-const TITLE = 'Angry Words | Free Daily 5-Letter Word Game & Hot Head Party Mode'
-const DESCRIPTION = 'Play Angry Words, the free daily 5-letter word game where every answer is an angry word and Norm lies on one tile per row. Battle friends in 3D Hot Head multiplayer and Ranked mode.'
+const TITLE = 'Angry Words · Daily Lying Word Game'
+const DESCRIPTION = 'Six tries. Every answer is an angry word, and Norm lies on one tile per row. Play the free daily word puzzle or battle friends in 3D Hot Head multiplayer and Ranked 1v1.'
+const OG_IMAGE = {
+  url: '/opengraph-image.png',
+  width: 1200,
+  height: 630,
+  alt: 'Norm with his head on fire next to Angry Words tiles',
+}
 
 const structuredData = {
   '@context': 'https://schema.org',
@@ -95,6 +101,9 @@ export const metadata: Metadata = {
   alternates: {
     canonical: '/',
   },
+  verification: {
+    google: 'mrhtQlNK4heJlS8OTHJGc4Y0eYBKzPmzDUmZ6G2hRig',
+  },
   robots: {
     index: true,
     follow: true,
@@ -114,11 +123,13 @@ export const metadata: Metadata = {
     type: 'website',
     siteName: 'Angry Words',
     locale: 'en_US',
+    images: [OG_IMAGE],
   },
   twitter: {
     card: 'summary_large_image',
     title: TITLE,
     description: DESCRIPTION,
+    images: ['/opengraph-image.png'],
   },
 }
 
