@@ -15,8 +15,11 @@ import {
   effectiveTrap,
   EMPTY_SHOP,
   equipTrap,
+  PARTY_CLUE_COST,
   partyHeatReward,
+  readShop,
   SHOP_GEAR,
+  spendHeat,
   writeShop,
 } from '../lib/shop.ts'
 
@@ -222,4 +225,31 @@ test('Truth Serum removes lies in Solo (2 guesses) and Casual Hot Head (3 turns)
   const after = toPartyView(casual, 200)
   assert.equal(after.rows[1].hiddenLies, 0)
   assert.equal(after.honestTurns, 2)
+})
+
+test('Hot Head clues stay hidden during play until purchased with Heat, and stay disabled in Ranked', () => {
+  const casual: Room = {
+    code: 'BCDF', seed: 'clue-test', settings: DEFAULT_SETTINGS,
+    status: 'playing', host: 'a', round: 1, answer: 'wrath', guesses: [],
+    holder: 'a', direction: 1, reversed: false, fuseLit: 0, turnEndsAt: 75_000, ended: null, heckle: null, winner: null,
+    players: [
+      { id: 'a', token: 'a'.repeat(32), name: 'A', out: false, left: false, solves: 0, rating: 1000 },
+      { id: 'b', token: 'b'.repeat(32), name: 'B', out: false, left: false, solves: 0, rating: 1000 },
+    ],
+  }
+  // Even at high rage (near end of turn), no free clue is given during play.
+  assert.equal(toPartyView(casual, 65_000).clue, null)
+
+  writeShop({ ...EMPTY_SHOP, rage: 100 }, false)
+  applyParty(casual, casual.players[0], { type: 'clue', code: 'BCDF', token: casual.players[0].token }, 65_000)
+  assert.equal(spendHeat(PARTY_CLUE_COST, false), true)
+  assert.equal(readShop(false).rage, 100 - PARTY_CLUE_COST)
+  assert.ok(toPartyView(casual, 65_000).clue)
+  assert.equal(spendHeat(PARTY_CLUE_COST, false), false)
+
+  const ranked: Room = { ...casual, settings: ratedSettings(2), clueUnlocked: undefined }
+  assert.throws(
+    () => applyParty(ranked, ranked.players[0], { type: 'clue', code: 'BCDF', token: ranked.players[0].token }, 1000),
+    /Ranked/,
+  )
 })

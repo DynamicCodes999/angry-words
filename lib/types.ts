@@ -130,7 +130,7 @@ export type PartyMove =
   | { type: 'publicJoin'; listing: string; name: string; outfit?: Outfit; auto?: boolean }
   | { type: 'join'; code: string; name: string; outfit?: Outfit; auto?: boolean }
   | { type: 'outfit'; code: string; token: string; outfit: Outfit }
-  | { type: 'start' | 'again' | 'leave' | 'truth' | 'serum'; code: string; token: string }
+  | { type: 'start' | 'again' | 'leave' | 'truth' | 'serum' | 'clue'; code: string; token: string }
   | { type: 'guess'; code: string; token: string; word: string; round?: number; row?: number }
   | { type: 'heckle'; code: string; token: string; line: number; trap?: TrapId; target?: string; round?: number; row?: number }
   | { type: 'draft'; code: string; token: string; letters: string; round?: number; row?: number }

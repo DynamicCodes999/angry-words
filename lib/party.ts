@@ -87,6 +87,8 @@ export type Room = {
   honestRows?: number[]
   /** Remaining lie-free turns granted by Casual Truth Serum. */
   honestTurns?: number
+  /** Whether someone paid Heat to unlock the word's clue this round. */
+  clueUnlocked?: boolean
   winner: string | null
   outCount?: number
   ratedResult?: RatedSummary
@@ -450,6 +452,13 @@ export function applyMove(room: Room, player: Player, move: Exclude<PartyMove, {
       room.honestTurns = (room.honestTurns ?? 0) + 3
       return
     }
+    case 'clue': {
+      if (room.settings?.rated) throw new Nope('Clues are disabled in Ranked.')
+      if (room.status !== 'playing' || room.ended) throw new Nope('Round is not active.')
+      if (room.clueUnlocked) return
+      room.clueUnlocked = true
+      return
+    }
     case 'guess':
       return guess(room, player, move.word, now)
   }
@@ -573,6 +582,7 @@ function startRound(room: Room, at: number, holder: string | null) {
   delete room.exposed
   delete room.honestRows
   delete room.honestTurns
+  delete room.clueUnlocked
   // The room's own shuffle of the answers, so no word comes up twice in one room.
   const words = deck(room.seed)
   Object.assign(room, {
@@ -594,6 +604,7 @@ function finish(room: Room) {
   delete room.exposed
   delete room.honestRows
   delete room.honestTurns
+  delete room.clueUnlocked
   room.status = 'over'
   room.holder = null
   room.winner = alive(room)[0]?.id ?? room.ended?.who ?? null
@@ -706,7 +717,7 @@ export function toPartyView(room: Room, now: number): PartyView {
       (lastAngry || roll(room.seed, room.round, last, 'drop') % 100 < 12),
     ...(trick ? { trick } : {}),
     ...(room.status === 'over' ? { finalWord: room.answer } : {}),
-    clue: room.status === 'over' || room.ended || burnt >= 3 ? CLUES[room.answer] : null,
+    clue: room.status === 'over' || room.ended || room.clueUnlocked ? CLUES[room.answer] : null,
     ended: room.ended && { how: room.ended.how, who: room.ended.who, answer: room.ended.answer },
     nextRound: room.status === 'playing' && room.ended ? {
       inMs: Math.max(0, room.ended.at + BREAK - now),

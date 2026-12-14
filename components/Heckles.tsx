@@ -79,7 +79,7 @@ export const Heckles = memo(function Heckles({ view, me, busy, equippedTrap, onT
         const helpText = i === DUCK
           ? (swappedForRanked
             ? `${trapById(equippedTrap).name} is disabled in Ranked, so your Duck trap is active: ${trapMeta.blurb}`
-            : `${trapMeta.blurb} (Your own trap, 1 per round.)`)
+            : `${trapMeta.blurb} (Your own trap, 1 per ${view.settings.rated ? 'round' : 'word'}.)`)
           : THROW_HELP[i]
         return (
           <div className="throw-slot" key={item}>

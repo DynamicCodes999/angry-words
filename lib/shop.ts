@@ -41,6 +41,7 @@ export const SHOP_TRAPS: readonly ShopTrapItem[] = [
 ]
 
 export const POWERUP_CAP = 3
+export const PARTY_CLUE_COST = 75
 
 export const SHOP_POWERUPS: readonly ShopPowerupItem[] = [
   { id: 'truth', name: 'Truth lens', cost: 150, blurb: 'Exposes Norm’s hidden lie on the newest dashed row in Daily or Casual Hot Head (max 3).' },
@@ -254,5 +255,14 @@ export function consumePowerup(id: PowerupId, persist: boolean): boolean {
     ...current,
     powerups: { ...current.powerups, [id]: current.powerups[id] - 1 },
   }, persist)
+  return true
+}
+
+export function spendHeat(amount: number, persist: boolean): boolean {
+  const cost = Math.floor(amount)
+  if (cost <= 0) return false
+  const current = readShop(persist)
+  if (current.rage < cost) return false
+  writeShop({ ...current, rage: current.rage - cost }, persist)
   return true
 }

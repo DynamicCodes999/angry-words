@@ -187,15 +187,23 @@ button.powerup-btn.party-shield {
   box-shadow: 0 2px var(--ink);
 }
 .asks button.powerup-btn:disabled,
-button.powerup-btn.party-shield:disabled {
+button.powerup-btn.party-shield:disabled,
+button.powerup-btn.party-clue:disabled {
   background: #f3ead4;
   opacity: 0.65;
   box-shadow: none;
   cursor: not-allowed;
 }
 .asks button.powerup-btn[data-ready='true'],
-button.powerup-btn.party-shield[data-ready='true'] {
+button.powerup-btn.party-shield[data-ready='true'],
+button.powerup-btn.party-clue[data-ready='true'] {
   background: linear-gradient(180deg, #ffe577, #ffbe3b);
+}
+button.powerup-btn.party-clue {
+  margin: 2px auto 4px;
+  padding: 4px 11px;
+  font-size: 13px;
+  font-weight: 850;
 }
 .party-keys { display: grid; gap: 6px; width: 100%; justify-items: stretch }
 .party-keys .keyboard { width: 100% }
@@ -206,4 +214,5 @@ button.powerup-btn.party-shield[data-ready='true'] {
   gap: 6px;
 }
 .asks button.powerup-btn:hover:not(:disabled),
-button.powerup-btn.party-shield:hover:not(:disabled) { background: #ffe993 }
+button.powerup-btn.party-shield:hover:not(:disabled),
+button.powerup-btn.party-clue:hover:not(:disabled) { background: #ffe993 }

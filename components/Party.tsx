@@ -6,7 +6,7 @@ import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, typ
 import { SettingsButton, usePrivacy } from '@/components/Privacy'
 import { HECKLES, NO_WIFI, partyLine, points, TOO_SHORT, type Line } from '@/lib/copy'
 import { matchRating, ratedTableLabel, STARTING_RATING, tierFor, trickTierFor, type RankProfile } from '@/lib/rankTiers'
-import { consumePowerup, creditRage, partyHeatReward, type TrapId } from '@/lib/shop'
+import { consumePowerup, creditRage, PARTY_CLUE_COST, partyHeatReward, spendHeat, type TrapId } from '@/lib/shop'
 import { DUCK, type Draft, type PartyMove, type PartyView, type Row, type Seat } from '@/lib/types'
 import { AnswerTiles, Cover, GameTitle, Mark } from './Menu'
 import { preset, readOutfit, STYLES, unlockedOutfit, type Outfit } from '@/lib/outfit'
@@ -298,6 +298,7 @@ export function Party({ code }: { code: string | null }) {
         onGuess={(word) => { cancelDraft(); return send({ type: 'guess', ...signed, ...turn, word }) }}
         onTruth={() => send({ type: 'truth', ...signed })}
         onSerum={() => send({ type: 'serum', ...signed })}
+        onBuyClue={() => send({ type: 'clue', ...signed })}
         onHeckle={onHeckle}
         onAgain={() => send({ type: 'again', ...signed })}
         onNextRanked={nextRanked}
@@ -622,6 +623,7 @@ type TableProps = {
   onGuess: (word: string) => Promise<boolean>
   onTruth: () => Promise<boolean>
   onSerum: () => Promise<boolean>
+  onBuyClue: () => Promise<boolean>
   onHeckle: (line: number, trap?: TrapId) => void
   onAgain: () => void
   onNextRanked: () => void
@@ -630,7 +632,7 @@ type TableProps = {
 }
 
 /** The game itself, from one player's seat. */
-function Table({ view, me, onStart, onSettings, onCustomize, oops, setOops, busy, typing, onType, onGuess, onTruth, onSerum, onHeckle, onAgain, onNextRanked, onLeave, reconnecting }: TableProps) {
+function Table({ view, me, onStart, onSettings, onCustomize, oops, setOops, busy, typing, onType, onGuess, onTruth, onSerum, onBuyClue, onHeckle, onAgain, onNextRanked, onLeave, reconnecting }: TableProps) {
   const [menu, setMenu] = useState(false)
   const seconds = useCountdown(view.nextRound?.inMs, view.round)
   const [draft, setDraft] = useState('')
@@ -819,7 +821,8 @@ function Table({ view, me, onStart, onSettings, onCustomize, oops, setOops, busy
 
   const trapped = view.duck?.phase === 'armed'
   const bounced = view.duck?.phase === 'bounced'
-  const turn = over ? 'Game over' : view.ended ? 'Round over' : mine ? bounced ? 'You again!' : 'Your turn!' : `${nameOf(view.holder)} has Norm`
+  const endedTurn = view.settings.rated ? 'Round over' : view.ended?.how === 'solved' ? 'Word solved!' : 'BOOM!'
+  const turn = over ? 'Game over' : view.ended ? endedTurn : mine ? bounced ? 'You again!' : 'Your turn!' : `${nameOf(view.holder)} has Norm`
   const alive = view.players.filter(p => !p.out).length
   const first = view.nextRound?.first === me ? 'You’re up' : `${nameOf(view.nextRound?.first ?? null)} starts`
   const thrower = view.heckle && nameOf(view.heckle.from)
@@ -859,6 +862,14 @@ function Table({ view, me, onStart, onSettings, onCustomize, oops, setOops, busy
     if (!canUseSerum || busy) return
     if (await onSerum()) {
       consumePowerup('serum', persistShop)
+      sound.caught()
+    }
+  }
+  const canBuyClue = !view.settings.rated && !view.ended && !view.clue && shop.rage >= PARTY_CLUE_COST
+  async function buyPartyClue() {
+    if (!canBuyClue || busy) return
+    if (await onBuyClue()) {
+      spendHeat(PARTY_CLUE_COST, persistShop)
       sound.caught()
     }
   }
@@ -902,7 +913,13 @@ function Table({ view, me, onStart, onSettings, onCustomize, oops, setOops, busy
         </div>
         <GameTitle party onMenu={() => { setStamp(null); setMenu(true) }} />
         <div className="room-tools">
-          <span>{lobby ? view.players.length + ' of ' + view.settings.seats : 'Round ' + view.round}</span>
+          <span>
+            {lobby
+              ? `${view.players.length} of ${view.settings.seats}`
+              : view.settings.rated
+                ? `Round ${Math.min(3, view.round)}/3`
+                : `${alive} left`}
+          </span>
           <SoundButton />
           <SettingsButton />
         </div>
@@ -970,6 +987,18 @@ function Table({ view, me, onStart, onSettings, onCustomize, oops, setOops, busy
           <div className="table" data-dense={denseLevel}>
             {!view.ended && <div className="round-help" role="status">
               {view.clue && <p><b>Clue</b> {view.clue}</p>}
+              {!view.clue && !view.settings.rated && (
+                <button
+                  type="button"
+                  className="powerup-btn party-clue"
+                  disabled={busy || !canBuyClue}
+                  data-ready={canBuyClue ? 'true' : undefined}
+                  title={canBuyClue ? `Spend ${PARTY_CLUE_COST} Heat to reveal the word's clue` : `Need ${PARTY_CLUE_COST} Heat (you have ${shop.rage})`}
+                  onClick={buyPartyClue}
+                >
+                  💡 Buy clue (🔥 {PARTY_CLUE_COST})
+                </button>
+              )}
               {trapped || bounced
                 ? <p className="duck-warning">{commentary.means}</p>
                 : heckle && !oops && view.heckle?.line !== DUCK

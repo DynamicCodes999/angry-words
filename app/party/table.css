@@ -145,6 +145,7 @@
   justify-content: center;
   pointer-events: none;
   overflow: visible;
+  contain: layout style;
 }
 .your-turn-sweep span {
   display: inline-block;
@@ -153,12 +154,14 @@
   color: var(--ink);
   border: 4px solid var(--ink);
   border-radius: var(--wobble-small);
-  box-shadow: 4px 6px var(--ink), 0 0 24px rgba(255, 194, 42, 0.72);
+  box-shadow: 4px 6px var(--ink);
   font-size: clamp(22px, 4vw, 36px);
   font-weight: 950;
   letter-spacing: 0.04em;
   white-space: nowrap;
   will-change: transform, opacity;
+  backface-visibility: hidden;
+  transform: translate3d(0, 0, 0);
 }
 .your-turn-urgent {
   position: absolute;
@@ -529,7 +532,7 @@
   .turn[data-urgent] { animation: urgent-bar 0.42s ease-in-out infinite alternate }
   .turn[data-mine] strong { animation: handoff .34s ease-out }
   .turn-clock[data-low] { animation: low-pulse .38s ease-in-out infinite alternate }
-  .your-turn-sweep span { animation: brawl-turn-sweep 2.15s cubic-bezier(.12, .8, .22, 1) forwards }
+  .your-turn-sweep span { animation: brawl-turn-sweep 2.1s linear forwards }
   .your-turn-urgent { animation: low-pulse .42s ease-in-out infinite alternate }
   .play-area[data-urgent] .keyboard { animation: urgent-keys .45s ease-in-out infinite alternate }
   .final-panel { animation: panel-pop .28s cubic-bezier(.22, 1, .36, 1) }
@@ -548,14 +551,27 @@
     from { box-shadow: 1px 5px #8a100a, 0 0 0 3px rgba(226, 36, 20, 0.38) }
     to { box-shadow: 1px 5px #8a100a, 0 0 0 7px rgba(226, 36, 20, 0.85) }
   }
-  /* Brawl Stars style: fast zip in from left, slow glide across center, fast zip off right. */
+  /* Brawl Stars style: smooth deceleration from left, steady slow glide across center, smooth acceleration off right. */
   @keyframes brawl-turn-sweep {
-    0% { opacity: 0; transform: translateX(-110vw) skewX(-14deg) scale(0.92) }
-    16% { opacity: 1; transform: translateX(-5vw) skewX(-4deg) scale(1.04) }
-    30% { opacity: 1; transform: translateX(-1.5vw) skewX(0deg) scale(1) }
-    74% { opacity: 1; transform: translateX(2vw) skewX(0deg) scale(1) }
-    86% { opacity: 1; transform: translateX(7vw) skewX(-4deg) scale(1.02) }
-    100% { opacity: 0; transform: translateX(115vw) skewX(-14deg) scale(0.92) }
+    0% {
+      opacity: 0;
+      transform: translate3d(-105vw, 0, 0) skewX(-10deg);
+      animation-timing-function: cubic-bezier(0.16, 1, 0.3, 1);
+    }
+    22% {
+      opacity: 1;
+      transform: translate3d(-3.5vw, 0, 0) skewX(-1deg);
+      animation-timing-function: linear;
+    }
+    78% {
+      opacity: 1;
+      transform: translate3d(3.5vw, 0, 0) skewX(0deg);
+      animation-timing-function: cubic-bezier(0.7, 0, 0.84, 0);
+    }
+    100% {
+      opacity: 0;
+      transform: translate3d(105vw, 0, 0) skewX(-10deg);
+    }
   }
   @keyframes low-pulse { to { transform: scale(1.12) } }
   @keyframes panel-pop { from { transform: translateY(10px) scale(0.97); opacity: 0.4 } }
