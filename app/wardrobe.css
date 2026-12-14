@@ -20,6 +20,14 @@
   grid-template-columns: repeat(7, minmax(0, 1fr));
   margin: 6px -2px;
 }
+.gear-options.shop-gear-options {
+  grid-template-columns: repeat(6, minmax(0, 1fr));
+}
+.shop-gear-picker p a {
+  color: var(--red);
+  font-weight: 800;
+  text-underline-offset: 3px;
+}
 .gear-options label { position: relative; display: grid; justify-items: center; gap: 5px; cursor: pointer }
 .gear-options label input {
   position: absolute;

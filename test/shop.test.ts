@@ -14,6 +14,7 @@ import {
   creditRage,
   effectiveTrap,
   EMPTY_SHOP,
+  equipGear,
   equipTrap,
   PARTY_CLUE_COST,
   partyHeatReward,
@@ -32,11 +33,18 @@ test("Conrad's Legit Shop wallet credits once per ID, buys 3D gear, traps, and p
   // Can't buy item costing more than balance.
   assert.equal(buyGear(5, false).ok, false)
 
-  // Buy Devil horns (250) -> 350 Rage left.
+  // Buy Devil horns (250) -> 350 Rage left, auto-equipped.
   const g = buyGear(1, false)
   assert.equal(g.ok, true)
   assert.equal(g.state.rage, 350)
   assert.deepEqual(g.state.gear, [1])
+  assert.equal(g.state.equippedGear, 1)
+  // Cannot equip unowned gear (2 = Boxing gloves).
+  assert.equal(equipGear(2, false).equippedGear, 1)
+  // Unequipping sets explicit null so it stays off when returning to Hot Head.
+  assert.equal(equipGear(null, false).equippedGear, null)
+  // Re-equipping owned gear restores it.
+  assert.equal(equipGear(1, false).equippedGear, 1)
 
   // Buy Ink bomb (350) -> 0 Rage left, auto-equipped.
   const t = buyTrap('ink', false)

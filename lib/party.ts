@@ -772,7 +772,13 @@ function newPlayer(typed: string, others: Player[], outfit?: Outfit, auto = fals
   const used = new Set(others.map((p, i) => p.outfit?.style ?? preset(i).style))
   let next = 0
   while (used.has(next)) next++
-  const look = outfit && !(auto && used.has(outfit.style)) ? outfit : preset(next)
+  const look = outfit && !(auto && used.has(outfit.style))
+    ? outfit
+    : {
+      ...preset(next),
+      ...(outfit?.reward ? { reward: outfit.reward } : {}),
+      ...(outfit?.shopGear ? { shopGear: outfit.shopGear } : {}),
+    }
   return {
     outfit: look,
     id: randomBytes(4).toString('hex'),

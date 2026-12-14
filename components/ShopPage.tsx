@@ -8,6 +8,7 @@ import {
   buyGear,
   buyPowerup,
   buyTrap,
+  equipGear,
   equipTrap,
   POWERUP_CAP,
   SHOP_GEAR,
@@ -209,7 +210,7 @@ export function ShopPage({ from, initialTab = 'gear' }: { from?: string; initial
 
   const [savedOutfit, setSavedOutfit] = useState<Outfit>(preset(0))
   const [tab, setTab] = useState<ShopTab>(initialTab)
-  const [previewGear, setPreviewGear] = useState<number>(SHOP_GEAR[0].id)
+  const [previewGear, setPreviewGear] = useState<number>(shop.equippedGear ?? SHOP_GEAR[0].id)
   const [previewTrap, setPreviewTrap] = useState<TrapId>(shop.equippedTrap)
   const [previewPowerup, setPreviewPowerup] = useState<PowerupId>('truth')
   const [angle, setAngle] = useState(0)
@@ -226,13 +227,26 @@ export function ShopPage({ from, initialTab = 'gear' }: { from?: string; initial
       const parsed = readOutfit(JSON.parse(localStorage.getItem(SAVED_OUTFIT) ?? 'null'))
       if (parsed) {
         setSavedOutfit(parsed)
-        if (parsed.shopGear) setPreviewGear(parsed.shopGear)
+        const initialGear = shop.equippedGear === null ? 0 : (shop.equippedGear ?? parsed.shopGear ?? 0)
+        if (initialGear) setPreviewGear(initialGear)
       }
     } catch { /* Local storage can be blocked. */ }
-  }, [persistPlayer])
+  }, [persistPlayer, shop.equippedGear])
+
+  const equippedGearId = shop.equippedGear === null
+    ? undefined
+    : (shop.equippedGear ?? (savedOutfit.shopGear && shop.gear.includes(savedOutfit.shopGear) ? savedOutfit.shopGear : undefined))
 
   function equipShopGear(gearId: number | undefined) {
-    const next: Outfit = { ...savedOutfit, shopGear: gearId }
+    equipGear(gearId ?? null, persistShop)
+    let latest = savedOutfit
+    if (persistPlayer) {
+      try {
+        const parsed = readOutfit(JSON.parse(localStorage.getItem(SAVED_OUTFIT) ?? 'null'))
+        if (parsed) latest = parsed
+      } catch { /* Storage blocked. */ }
+    }
+    const next: Outfit = { ...latest, shopGear: gearId }
     if (!gearId) delete next.shopGear
     setSavedOutfit(next)
     if (persistPlayer) {
@@ -336,7 +350,7 @@ export function ShopPage({ from, initialTab = 'gear' }: { from?: string; initial
 
         <div className="podium-hud">
           <span className="podium-label">{activeLabel}</span>
-          {tab === 'gear' && savedOutfit.shopGear && (
+          {tab === 'gear' && equippedGearId && (
             <button
               type="button"
               className="podium-flip"
@@ -381,7 +395,7 @@ export function ShopPage({ from, initialTab = 'gear' }: { from?: string; initial
             <ul className="shop-list">
               {SHOP_GEAR.map((item) => {
                 const owned = shop.gear.includes(item.id)
-                const equipped = savedOutfit.shopGear === item.id
+                const equipped = equippedGearId === item.id
                 const canAfford = shop.rage >= item.cost
                 return (
                   <li className="shop-card has-thumb" key={item.id} data-selected={previewGear === item.id}>

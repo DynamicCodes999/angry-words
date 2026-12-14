@@ -6,14 +6,16 @@
   position: relative;
   isolation: isolate;
   display: grid;
-  min-height: 100dvh;
-  padding: max(12px, env(safe-area-inset-top)) max(2vw, 12px) max(20px, env(safe-area-inset-bottom));
-  gap: 9px 2vw;
+  height: 100dvh;
+  max-height: 100dvh;
+  overflow: hidden;
+  padding: max(10px, env(safe-area-inset-top)) max(2vw, 12px) max(14px, env(safe-area-inset-bottom));
+  gap: 8px 2vw;
   grid-template:
     'header header header header' auto
     'turn turn turn turn' auto
     'shared shared shared shared' auto
-    'view view view view' minmax(235px, 1fr)
+    'view view view view' minmax(180px, 1fr)
     '. controls board .' auto / 1fr min(48vw, 510px) min(40vw, 440px) 1fr;
   align-items: center;
   justify-items: center;
@@ -54,8 +56,9 @@
 .game.party .tag[data-won] { background: #ffdc47; color: var(--ink); text-decoration: none }
 .party:has(.arena) header { grid-area: header; width: 100% }
 .party:has(.arena) header .game-title { font-size: clamp(32px, min(5.4vw, 7svh), 68px) }
-.room-tools, .leave, .leave-group { display: flex; align-items: center; gap: 8px }
+.room-tools, .leave, .leave-group { display: flex; align-items: center; gap: 8px; min-width: 0 }
 .room-tools { justify-self: end }
+.leave-group { justify-self: start }
 .room-tools span, .leave { font-size: clamp(16px, 1.65vw, 20px); font-weight: 750 }
 .room-tools span { color: var(--ink); background: #fff5d7; padding: 4px 12px; border: 2px solid; border-radius: var(--wobble-small) }
 .leave { background: #fffaf0; padding: 8px 14px }
@@ -69,13 +72,14 @@
   position: relative;
   overflow: hidden;
   grid-area: turn;
-  gap: 20px;
-  padding: 6px 18px 9px;
+  gap: 14px;
+  max-width: 100%;
+  padding: 6px 16px 9px;
   background: #fffaf0;
   border: 2.5px solid var(--ink);
   border-radius: var(--wobble-small);
   box-shadow: 0 3px var(--ink);
-  font-size: clamp(16px, 1.6vw, 21px);
+  font-size: clamp(15px, 1.55vw, 20px);
   transition: background-color 180ms ease, border-color 180ms ease, box-shadow 180ms ease;
 }
 .turn-fuse {
@@ -161,7 +165,7 @@
   white-space: nowrap;
   will-change: transform, opacity;
   backface-visibility: hidden;
-  transform: translate3d(0, 0, 0);
+  transform: translate3d(-110vw, 0, 0);
 }
 .your-turn-urgent {
   position: absolute;
@@ -269,6 +273,7 @@
 }
 .play-area > :not(.table), .ticket {
   grid-area: controls;
+  align-self: end;
   width: 100%;
   min-width: 0;
 }
@@ -294,25 +299,32 @@
 .play-area .key, .play-area .key:hover:not(:disabled) { height: var(--key-height) }
 .play-area .table {
   grid-area: board;
+  align-self: end;
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
   width: min(100%, 440px);
+  min-height: var(--controls);
+  max-height: min(32svh, 260px);
   --gap: 5px;
-  --tile: clamp(26px, min(3.15vw, 4.8svh), 45px);
+  --tile: clamp(26px, min(3.15vw, 4.5svh), 42px);
   --rows: 4;
-  padding: 6px 6px;
+  padding: 8px 8px;
 }
 .play-area .table[data-dense='1'] {
   --gap: 4px;
-  --tile: clamp(24px, min(2.75vw, 4.1svh), 38px);
+  --tile: clamp(24px, min(2.75vw, 3.9svh), 36px);
 }
 .play-area .table[data-dense='2'] {
   --gap: 3px;
-  --tile: clamp(22px, min(2.4vw, 3.5svh), 33px);
+  --tile: clamp(22px, min(2.4vw, 3.4svh), 31px);
 }
 .play-area .history {
-  max-height: min(34svh, 290px);
+  flex: 1 1 auto;
+  min-height: 0;
   overflow-x: hidden;
   overflow-y: auto;
-  padding: 2px 0 6px;
+  padding: 2px 0 4px;
   scrollbar-width: thin;
   scrollbar-color: #927358 transparent;
 }
@@ -532,7 +544,11 @@
   .turn[data-urgent] { animation: urgent-bar 0.42s ease-in-out infinite alternate }
   .turn[data-mine] strong { animation: handoff .34s ease-out }
   .turn-clock[data-low] { animation: low-pulse .38s ease-in-out infinite alternate }
-  .your-turn-sweep span { animation: brawl-turn-sweep 2.1s linear forwards }
+  .your-turn-sweep span {
+    animation:
+      brawl-turn-move 2.2s cubic-bezier(0.06, 0.88, 0.94, 0.12) forwards,
+      brawl-turn-fade 2.2s linear forwards;
+  }
   .your-turn-urgent { animation: low-pulse .42s ease-in-out infinite alternate }
   .play-area[data-urgent] .keyboard { animation: urgent-keys .45s ease-in-out infinite alternate }
   .final-panel { animation: panel-pop .28s cubic-bezier(.22, 1, .36, 1) }
@@ -551,27 +567,16 @@
     from { box-shadow: 1px 5px #8a100a, 0 0 0 3px rgba(226, 36, 20, 0.38) }
     to { box-shadow: 1px 5px #8a100a, 0 0 0 7px rgba(226, 36, 20, 0.85) }
   }
-  /* Brawl Stars style: smooth deceleration from left, steady slow glide across center, smooth acceleration off right. */
-  @keyframes brawl-turn-sweep {
-    0% {
-      opacity: 0;
-      transform: translate3d(-105vw, 0, 0) skewX(-10deg);
-      animation-timing-function: cubic-bezier(0.16, 1, 0.3, 1);
-    }
-    22% {
-      opacity: 1;
-      transform: translate3d(-3.5vw, 0, 0) skewX(-1deg);
-      animation-timing-function: linear;
-    }
-    78% {
-      opacity: 1;
-      transform: translate3d(3.5vw, 0, 0) skewX(0deg);
-      animation-timing-function: cubic-bezier(0.7, 0, 0.84, 0);
-    }
-    100% {
-      opacity: 0;
-      transform: translate3d(105vw, 0, 0) skewX(-10deg);
-    }
+  /* Single continuous C-infinity Bezier curve: zips in fast from left, glides smoothly through center, accelerates smoothly off right with zero kinks. */
+  @keyframes brawl-turn-move {
+    from { transform: translate3d(-110vw, 0, 0) }
+    to { transform: translate3d(110vw, 0, 0) }
+  }
+  @keyframes brawl-turn-fade {
+    0% { opacity: 0 }
+    6% { opacity: 1 }
+    94% { opacity: 1 }
+    100% { opacity: 0 }
   }
   @keyframes low-pulse { to { transform: scale(1.12) } }
   @keyframes panel-pop { from { transform: translateY(10px) scale(0.97); opacity: 0.4 } }
@@ -623,16 +628,24 @@
   }
   .game.lobby.party:has(.arena) { grid-template-areas: 'header' 'turn' 'shared' 'view' 'controls' 'board' }
   .party:has(.arena) header .game-title { font-size: clamp(26px, 8vw, 42px) }
-  .leave { gap: 3px; font-size: 14px; padding: 8px }
+  .leave-group { gap: 4px }
+  .leave { gap: 3px; font-size: 13px; padding: 6px 8px }
+  .party-rage-quit { font-size: 12px; padding: 6px 7px }
   .room-tools { gap: 5px }
   .room-tools span { font-size: 12px; padding: 4px; white-space: nowrap; text-align: center; line-height: 1.1 }
   .room-tools :is(.settings-button, .sound-button) { width: 36px; height: 36px }
   .room-tools :is(.settings-button, .sound-button) svg { width: 22px; height: 22px }
-  .turn { font-size: 15px; gap: 12px; padding: 6px 10px }
-  .play-area .table { --tile: clamp(26px, min(9.4vw, 4.3svh), 40px); --gap: 5px; padding-block: 4px }
-  .play-area .table[data-dense='1'] { --tile: clamp(24px, min(8.2vw, 3.7svh), 34px); --gap: 4px }
-  .play-area .table[data-dense='2'] { --tile: clamp(22px, min(7.2vw, 3.2svh), 29px); --gap: 3px }
-  .play-area .history { max-height: min(27svh, 210px) }
+  .turn { font-size: 14px; gap: 8px; padding: 5px 10px 8px }
+  .play-area .table {
+    min-height: 0;
+    max-height: min(26svh, 195px);
+    --tile: clamp(25px, min(9vw, 4.1svh), 38px);
+    --gap: 4px;
+    padding-block: 5px;
+  }
+  .play-area .table[data-dense='1'] { --tile: clamp(23px, min(8vw, 3.6svh), 33px); --gap: 4px }
+  .play-area .table[data-dense='2'] { --tile: clamp(21px, min(7vw, 3.1svh), 28px); --gap: 3px }
+  .play-area .history { max-height: min(21svh, 155px) }
   .play-area .keyboard { padding: 6px 5px 10px }
   .play-area .keys { gap: 3px }
   .play-area { --key-height: clamp(37px, 5.6svh, 51px) }

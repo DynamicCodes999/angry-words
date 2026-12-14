@@ -99,6 +99,8 @@ export type ShopState = {
   rage: number
   /** Owned 3D gear IDs (1..5). */
   gear: number[]
+  /** Equipped 3D gear ID (1..5), null if explicitly unequipped, undefined if legacy/unset. */
+  equippedGear?: number | null
   /** Owned Hot Head traps ('duck' is always included). */
   traps: TrapId[]
   /** Currently equipped Hot Head 3rd-slot trap. */
@@ -133,6 +135,11 @@ function sanitize(raw: unknown): ShopState {
   const gear = Array.isArray(data.gear)
     ? [...new Set(data.gear.filter((id): id is number => typeof id === 'number' && SHOP_GEAR.some(g => g.id === id)))]
     : []
+  const equippedGear = data.equippedGear === null
+    ? null
+    : typeof data.equippedGear === 'number' && gear.includes(data.equippedGear)
+      ? data.equippedGear
+      : undefined
   const traps: TrapId[] = ['duck']
   if (Array.isArray(data.traps)) {
     for (const id of data.traps) {
@@ -146,7 +153,7 @@ function sanitize(raw: unknown): ShopState {
   const credited = Array.isArray(data.credited)
     ? data.credited.filter((id): id is string => typeof id === 'string').slice(-CREDIT_LIMIT)
     : []
-  return { rage, gear, traps, equippedTrap, powerups: { truth, shield, serum }, credited, seeded: !!data.seeded }
+  return { rage, gear, ...(equippedGear !== undefined ? { equippedGear } : {}), traps, equippedTrap, powerups: { truth, shield, serum }, credited, seeded: !!data.seeded }
 }
 
 function notify() {
@@ -206,10 +213,19 @@ export function buyGear(id: number, persist: boolean): { ok: boolean; state: Sho
   const item = SHOP_GEAR.find(g => g.id === id)
   const current = readShop(persist)
   if (!item) return { ok: false, state: current }
-  if (current.gear.includes(id)) return { ok: true, state: current }
+  if (current.gear.includes(id)) {
+    return { ok: true, state: writeShop({ ...current, equippedGear: id }, persist) }
+  }
   if (current.rage < item.cost) return { ok: false, state: current }
-  const next = writeShop({ ...current, rage: current.rage - item.cost, gear: [...current.gear, id] }, persist)
+  const next = writeShop({ ...current, rage: current.rage - item.cost, gear: [...current.gear, id], equippedGear: id }, persist)
   return { ok: true, state: next }
+}
+
+export function equipGear(id: number | undefined | null, persist: boolean): ShopState {
+  const current = readShop(persist)
+  if (!id) return writeShop({ ...current, equippedGear: null }, persist)
+  if (!current.gear.includes(id)) return current
+  return writeShop({ ...current, equippedGear: id }, persist)
 }
 
 export function buyTrap(id: TrapId, persist: boolean): { ok: boolean; state: ShopState } {

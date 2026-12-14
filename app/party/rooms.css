@@ -148,20 +148,26 @@
 .public-rooms ul li button { flex: none; padding: 9px 11px; font-size: 17px; font-weight: 800; background: #ffdf72 }
 .public-rooms ul li button .mark { width: .95em; vertical-align: -.16em }
 .my-hearts {
-  position: absolute;
-  bottom: 5px;
-  left: 8px;
-  display: flex;
+  flex: none;
+  display: inline-flex;
   align-items: center;
-  gap: 6px;
-  padding: 3px 9px;
-  border: 2px solid;
+  gap: 5px;
+  padding: 2px 9px;
+  border: 2px solid var(--ink);
   border-radius: var(--wobble-small);
-  font-weight: 700;
-  font-size: clamp(12px, 1.7vw, 16px);
-  background: #fff9e6;
+  font-weight: 850;
+  font-size: 0.86em;
+  line-height: 1.2;
+  background: #fff3c2;
+  color: var(--ink);
+  white-space: nowrap;
+  font-variant-numeric: tabular-nums;
 }
-.my-hearts strong span:first-child { color: #ba1717; font-size: 1.3em }
+.my-hearts strong { display: inline-flex; align-items: center; gap: 2px; color: var(--ink) }
+.my-hearts strong span:first-child { color: #ba1717; font-size: 1.15em }
+.my-hearts .heart-pts { font-size: 0.88em; font-weight: 750; color: #5b4333 }
+.turn[data-urgent] .my-hearts { background: #fffaf0; color: var(--ink) }
+.turn[data-urgent] .my-hearts strong { color: var(--ink) }
 
 @media (min-width: 1080px) {
   .page:has(.room-door) { grid-template-columns: minmax(0, 1fr) min(1440px, 95vw) minmax(0, 1fr) }

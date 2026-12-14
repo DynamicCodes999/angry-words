@@ -1,11 +1,15 @@
 'use client'
 
+import Link from 'next/link'
 import { useRef, useState, useSyncExternalStore } from 'react'
+import { points } from '@/lib/copy'
 import { ACCENTS, HAIR_COLORS, preset, SHIRTS, STYLES, TONES, unlockedOutfit, validStreak, type Outfit } from '@/lib/outfit'
+import { equipGear, SHOP_GEAR } from '@/lib/shop'
 import { readTally } from '@/lib/tally'
 import { Mark } from './Menu'
 import { usePrivacy } from './Privacy'
 import { StreakGear } from './Rewards'
+import { useShop, useShopPersistence } from './Shop'
 import { Stage } from './Stage'
 
 type Props = {
@@ -48,11 +52,21 @@ export function Customize({ outfit, showPlayer, disabled, onSave }: Props) {
   const drag = useRef({ x: 0, angle: 0 })
   const back = Math.abs(angle) > 90
   const best = useBestStreak()
+  const shop = useShop()
+  const persistShop = useShopPersistence()
   const wearable = draft && unlockedOutfit(draft, best)
-  const locked = !!draft?.reward && !wearable?.reward
+  const lockedReward = !!draft?.reward && !wearable?.reward
+  const lockedShop = !!draft?.shopGear && !shop.gear.includes(draft.shopGear)
+  const locked = lockedReward || lockedShop
 
   function open() {
-    setDraft(unlockedOutfit(outfit ?? preset(0), best))
+    const base = unlockedOutfit(outfit ?? preset(0), best)
+    const activeShopGear = shop.equippedGear === null
+      ? undefined
+      : (shop.equippedGear ?? (base.shopGear && shop.gear.includes(base.shopGear) ? base.shopGear : undefined))
+    const initial: Outfit = { ...base, ...(activeShopGear ? { shopGear: activeShopGear } : {}) }
+    if (!activeShopGear) delete initial.shopGear
+    setDraft(initial)
     setAngle(0)
     dialog.current?.showModal()
     dialog.current?.focus()
@@ -145,13 +159,131 @@ export function Customize({ outfit, showPlayer, disabled, onSave }: Props) {
             </div>
           </fieldset>
           <StreakGear best={best} selected={draft.reward ?? 0} onSelect={reward => setDraft({ ...draft, reward })} />
+          <ShopGearPicker
+            owned={shop.gear}
+            selected={draft.shopGear ?? 0}
+            onSelect={(shopGear) => {
+              const next = { ...draft }
+              if (!shopGear) delete next.shopGear
+              else next.shopGear = shopGear
+              setDraft(next)
+            }}
+          />
           <button className="primary command" type="button" disabled={disabled || locked} onClick={() => {
+            equipGear(wearable.shopGear ?? null, persistShop)
             onSave(wearable)
             dialog.current?.close()
           }}>{locked ? 'Preview only' : <>Save player <Mark name="check" /></>}</button>
         </>}
       </dialog>
     </>
+  )
+}
+
+const SHOP_BADGES: Record<number, React.ReactNode> = {
+  0: <g fill="none"><circle cx="24" cy="24" r="15" /><path d="M14 13l20 22" /></g>,
+  1: (
+    <g>
+      <path fill="#c8231a" d="M8 29c-2-10 3-18 10-21-2 6-1 11 4 14l-5 8Z" />
+      <path fill="#c8231a" d="M40 29c2-10-3-18-10-21 2 6 1 11-4 14l5 8Z" />
+      <path fill="#2d1d17" d="M10 33q14-6 28 0v5q-14-4-28 0Z" />
+    </g>
+  ),
+  2: (
+    <g>
+      <rect x="13" y="33" width="22" height="9" rx="3" fill="#fffdf6" />
+      <path fill="#d7261e" d="M12 18c0-7 6-11 13-11h4c6 0 10 4 10 10v9c0 5-4 9-10 9H19c-5 0-7-4-7-9v-8Z" />
+      <path fill="#e83f33" d="M9 21c-2 0-4 2-4 5s2 6 5 6h5V21H9Z" />
+      <path fill="none" stroke="#ff9a8b" d="M22 13h8" />
+    </g>
+  ),
+  3: (
+    <g>
+      <path fill="#fff3d6" d="M10 24c-6-4-7-10-4-16 3 4 6 6 10 6" />
+      <path fill="#fff3d6" d="M38 24c6-4 7-10 4-16-3 4-6 6-10 6" />
+      <path fill="#7c8798" d="M11 33V23a13 13 0 0 1 26 0v10Z" />
+      <rect x="9" y="29" width="30" height="7" rx="2.5" fill="#e6ae2e" />
+      <path fill="none" stroke="#e6ae2e" d="M24 10v19" />
+    </g>
+  ),
+  4: (
+    <g>
+      <path fill="#ff661a" d="M6 36c-1-10 4-19 10-24 0 5 3 7 6 3 1 7 2 15-2 21Z" />
+      <path fill="#ffd542" d="M9 36c0-6 3-11 6-14 1 4 3 6 4 14Z" />
+      <path fill="#ff661a" d="M42 36c1-10-4-19-10-24 0 5-3 7-6 3-1 7-2 15 2 21Z" />
+      <path fill="#ffd542" d="M39 36c0-6-3-11-6-14-1 4-3 6-4 14Z" />
+    </g>
+  ),
+  5: (
+    <g>
+      <path fill="none" d="M15 16v-4a3 3 0 0 1 3-3h12a3 3 0 0 1 3 3v4" />
+      <rect x="6" y="16" width="36" height="22" rx="4" fill="#f0b624" />
+      <circle cx="15" cy="27" r="6" fill="#2b211c" />
+      <circle cx="33" cy="27" r="6" fill="#2b211c" />
+      <circle cx="15" cy="27" r="2" fill="#ffe47a" stroke="none" />
+      <circle cx="33" cy="27" r="2" fill="#ffe47a" stroke="none" />
+      <rect x="21" y="21" width="6" height="5" rx="1" fill="#fff3c2" />
+    </g>
+  ),
+}
+
+const SHOP_SHORT_NAMES: Record<number, string> = {
+  0: 'Off',
+  1: 'Horns',
+  2: 'Gloves',
+  3: 'Helm',
+  4: 'Flames',
+  5: 'Boom',
+}
+
+function ShopGearPicker({ owned, selected, onSelect }: { owned: number[]; selected: number; onSelect: (id: number) => void }) {
+  const options = [{ id: 0, name: 'No shop gear', cost: 0 }, ...SHOP_GEAR]
+  const current = SHOP_GEAR.find(g => g.id === selected)
+  const hasCurrent = !selected || owned.includes(selected)
+  return (
+    <fieldset className="streak-gear shop-gear-picker">
+      <legend>
+        Shop gear
+        <span>{owned.length}/{SHOP_GEAR.length} owned</span>
+      </legend>
+      <div className="gear-options shop-gear-options">
+        {options.map(({ id, name, cost }) => {
+          const locked = id !== 0 && !owned.includes(id)
+          return (
+            <label key={id} title={name} data-locked={locked || undefined}>
+              <input
+                type="radio"
+                name="shop-gear"
+                checked={selected === id}
+                onChange={() => onSelect(id)}
+                aria-label={id ? `${name}, ${locked ? `${cost} Heat in shop, preview only` : 'owned'}` : name}
+              />
+              <span>
+                <svg className="gear-badge" aria-hidden="true" viewBox="0 0 48 48" stroke="currentColor"
+                  strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round">
+                  {SHOP_BADGES[id]}
+                </svg>
+              </span>
+              <small aria-hidden="true">
+                {locked && <svg viewBox="0 0 12 14" fill="currentColor"><path d="M2 6V4a4 4 0 0 1 8 0v2h1v7H1V6Zm2 0h4V4a2 2 0 1 0-4 0Z" /></svg>}
+                {SHOP_SHORT_NAMES[id]}
+              </small>
+            </label>
+          )
+        })}
+      </div>
+      <p role="status">
+        {!current ? 'Equip 3D gear bought in Conrad’s Shop.' : (
+          <>
+            <b>{current.name}</b> · {hasCurrent ? 'Owned!' : (
+              <>
+                {points(current.cost)} Heat in <Link href="/shop?from=party&tab=gear">Conrad’s Shop</Link>.
+              </>
+            )}
+          </>
+        )}
+      </p>
+    </fieldset>
   )
 }
 

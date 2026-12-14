@@ -7,7 +7,12 @@
   align-items: center;
   gap: 8px 12px;
   width: min(100%, 960px);
+  min-height: 48px;
   z-index: 2;
+}
+.shared-bar[data-empty='true'] {
+  pointer-events: none;
+  visibility: hidden;
 }
 .best-guess {
   display: inline-flex;
@@ -96,12 +101,13 @@
 }
 
 @media (max-width: 660px) {
-  .shared-bar { gap: 6px }
+  .shared-bar { gap: 6px; min-height: 38px }
   .best-guess { padding: 5px 9px 6px; gap: 6px; font-size: 14px }
   .best-letters { --tile: clamp(26px, 7.2vw, 34px); gap: 3px }
   .best-author { max-width: 8ch }
 }
 @media (max-height: 370px) and (orientation: landscape) {
+  .shared-bar { min-height: 28px }
   .best-guess { padding: 2px 7px; font-size: 13px }
   .best-letters { --tile: 24px }
 }

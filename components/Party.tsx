@@ -50,6 +50,7 @@ function canKeepSeat() {
 /** Hot Head: pass Norm around a room of friends before he blows up on you. */
 export function Party({ code }: { code: string | null }) {
   const player = usePlayerPreferences()
+  const shop = useShop()
   const [seat, setSeat] = useState<Seat | null>(null)
   const [view, setView] = useState<PartyView | null>(null)
   const [typing, setTyping] = useState<Draft | null>(null)
@@ -220,6 +221,22 @@ export function Party({ code }: { code: string | null }) {
 
   const sendRef = useRef(send)
   sendRef.current = send
+  const syncedShopGear = useRef<string>('')
+  useEffect(() => {
+    if (!seat || !view || view.status !== 'lobby') return
+    if (shop.equippedGear === undefined) return
+    const mePlayer = view.players.find(p => p.id === seat.id)
+    if (!mePlayer) return
+    const desired = shop.equippedGear && shop.gear.includes(shop.equippedGear) ? shop.equippedGear : undefined
+    if ((mePlayer.outfit.shopGear ?? 0) === (desired ?? 0)) return
+    const key = `${seat.code}:${desired ?? 0}`
+    if (syncedShopGear.current === key) return
+    syncedShopGear.current = key
+    const nextOutfit: Outfit = { ...mePlayer.outfit, ...(desired ? { shopGear: desired } : {}) }
+    if (!desired) delete nextOutfit.shopGear
+    void sendRef.current({ type: 'outfit', code: seat.code, token: seat.token, outfit: nextOutfit })
+      .then((ok) => { if (ok) player.setOutfit(nextOutfit) })
+  }, [seat, view, shop.equippedGear, shop.gear, player.setOutfit])
   const onHeckle = useCallback((line: number, trap?: TrapId) => {
     const current = shown.current
     if (!seat || !current?.holder) return
@@ -314,6 +331,7 @@ export function Party({ code }: { code: string | null }) {
 function usePlayerPreferences() {
   const { choices, ready, storageAvailable } = usePrivacy()
   const best = useBestStreak()
+  const shop = useShop()
   const remember = ready && storageAvailable && choices.player
   const [saved, setSaved] = useState<{ name?: string; outfit?: Outfit }>({})
   const [name, setName] = useState<string>()
@@ -323,12 +341,24 @@ function usePlayerPreferences() {
 
   useEffect(() => {
     if (!remember) return setSaved({})
-    try {
-      setSaved({
-        name: localStorage.getItem(NAME) ?? '',
-        outfit: readOutfit(JSON.parse(localStorage.getItem(SAVED_OUTFIT) ?? 'null')) ?? undefined,
-      })
-    } catch { /* Local storage can be blocked. */ }
+    const load = () => {
+      try {
+        setSaved({
+          name: localStorage.getItem(NAME) ?? '',
+          outfit: readOutfit(JSON.parse(localStorage.getItem(SAVED_OUTFIT) ?? 'null')) ?? undefined,
+        })
+      } catch { /* Local storage can be blocked. */ }
+    }
+    load()
+    const onStorage = (event: StorageEvent) => {
+      if (event.key === SAVED_OUTFIT || event.key === NAME || event.key === null) load()
+    }
+    window.addEventListener('storage', onStorage)
+    window.addEventListener('pageshow', load)
+    return () => {
+      window.removeEventListener('storage', onStorage)
+      window.removeEventListener('pageshow', load)
+    }
   }, [remember])
 
   useEffect(() => {
@@ -342,9 +372,17 @@ function usePlayerPreferences() {
   }, [remember, name])
 
   const selected = outfit ?? saved.outfit
+  const baseOutfit = unlockedOutfit(selected ?? starter, best)
+  const activeShopGear = shop.equippedGear === null
+    ? undefined
+    : (shop.equippedGear && shop.gear.includes(shop.equippedGear)
+      ? shop.equippedGear
+      : (baseOutfit.shopGear && shop.gear.includes(baseOutfit.shopGear) ? baseOutfit.shopGear : undefined))
+  const finalOutfit: Outfit = { ...baseOutfit, ...(activeShopGear ? { shopGear: activeShopGear } : {}) }
+  if (!activeShopGear) delete finalOutfit.shopGear
   return {
     name: name ?? saved.name ?? '',
-    outfit: unlockedOutfit(selected ?? starter, best),
+    outfit: finalOutfit,
     auto: !selected,
     setOutfit,
     submitName: setName,
@@ -938,6 +976,14 @@ function Table({ view, me, onStart, onSettings, onCustomize, oops, setOops, busy
                 <span>Heat</span>
                 {[0, 1, 2, 3, 4, 5].map((n) => <i key={n} data-lit={view.rage > n || undefined} />)}
               </div>
+              {view.settings.heartCap > 1 && self && !out && (
+                <div className="my-hearts" role="status">
+                  <strong><span aria-hidden="true">♥</span>{self.lives}<span className="sr-only">{self.lives === 1 ? ' life' : ' lives'}</span></strong>
+                  {self.lives < view.settings.heartCap && (
+                    <span className="heart-pts">{self.points}/{view.settings.pointsPerHeart}</span>
+                  )}
+                </div>
+              )}
               <span className="turn-fuse" aria-hidden="true" style={{ '--fuse': `${fusePct}%` } as CSSProperties} />
             </>
           )}
@@ -954,11 +1000,6 @@ function Table({ view, me, onStart, onSettings, onCustomize, oops, setOops, busy
               ⏰ HURRY! {timeLeft}s LEFT!
             </p>
           )}
-          {view.status === 'playing' && view.settings.heartCap > 1 && self && !out &&
-            <div className="my-hearts" role="status">
-              <strong><span aria-hidden="true">♥</span> {self.lives}<span className="sr-only">{self.lives === 1 ? ' life' : ' lives'}</span></strong>
-              {self.lives < view.settings.heartCap && <span>{self.points}/{view.settings.pointsPerHeart} Heat</span>}
-            </div>}
           <div className="quip" role="status" hidden={over} data-complaint={oops ? '' : undefined}>
             <span className="sr-only">Norm says </span>
             <p key={line.says}>{line.says}</p>
@@ -966,15 +1007,23 @@ function Table({ view, me, onStart, onSettings, onCustomize, oops, setOops, busy
         </div>
         <Stage rage={view.rage} look={line.look} says={line.says} view={view} me={me} stamp={stamp} />
       </div>
-      {!lobby && !over && !view.ended && (groupBest || lastOtherRow || !mine || (view.honestTurns ?? 0) > 0) && (
-        <div className="shared-bar" aria-label="Group clues and live typing">
-          <BestGuess rows={allRows} />
-          <LastGuess row={lastOtherRow} />
-          {!mine && <LiveTyping name={nameOf(view.holder)} letters={typing} />}
-          {(view.honestTurns ?? 0) > 0 && (
-            <span className="honest-pill" role="status">
-              🧪 Honest ({view.honestTurns} left)
-            </span>
+      {!lobby && !over && (
+        <div
+          className="shared-bar"
+          aria-label="Group clues and live typing"
+          data-empty={(!view.ended && (groupBest || lastOtherRow || !mine || (view.honestTurns ?? 0) > 0)) ? undefined : 'true'}
+        >
+          {!view.ended && (
+            <>
+              <BestGuess rows={allRows} />
+              <LastGuess row={lastOtherRow} />
+              {!mine && <LiveTyping name={nameOf(view.holder)} letters={typing} />}
+              {(view.honestTurns ?? 0) > 0 && (
+                <span className="honest-pill" role="status">
+                  🧪 Honest ({view.honestTurns} left)
+                </span>
+              )}
+            </>
           )}
         </div>
       )}

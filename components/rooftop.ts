@@ -40,7 +40,12 @@ function texture(width: number, height: number, scale: number, draw: (c: CanvasR
 // of them are geometry, so a blast moves them against the horizon.
 function sunset(scale: number) {
   return texture(1440, 960, scale, (c) => {
-    c.fillStyle = '#ff914a'
+    const skyGrad = c.createLinearGradient(0, 0, 0, 960)
+    skyGrad.addColorStop(0, '#ff914a')
+    skyGrad.addColorStop(0.45, '#f06a3c')
+    skyGrad.addColorStop(0.76, '#5c2335')
+    skyGrad.addColorStop(1, '#1d0c1a')
+    c.fillStyle = skyGrad
     c.fillRect(0, 0, 1440, 960)
     c.fillStyle = '#ffb953'
     for (let i = 0; i < 28; i++) {
@@ -68,7 +73,7 @@ function sunset(scale: number) {
       c.fill()
     }
     for (let layer = 0; layer < 3; layer++) {
-      const color = ['#e36b3d', '#aa4137', '#67323a'][layer]
+      const color = ['#e36b3d', '#9b3838', '#4b2232'][layer]
       for (let i = 0, x = -14; x < 1440; i++) {
         const width = 40 + ((i * 37 + layer * 29) % 71)
         const y = 104 + layer * 78 + ((i * 97 + layer * 13) % 127) + 85 * Math.sin(x / 1440 * Math.PI)
@@ -77,7 +82,7 @@ function sunset(scale: number) {
         if (i % 3) c.fillRect(x + 7, y - 17, 25, 19)
         if (i % 4 === 1) c.fillRect(x + 21, y - 54, 4, 57)
         c.fillStyle = '#ffd470'
-        for (let j = 0; j < 6; j++) {
+        for (let j = 0; j < 8; j++) {
           for (let k = 0; k < width - 20; k += 17) {
             if ((i * j + k) % 4 === 1) c.fillRect(x + k + 7, y + 12 + j * 18, 8, 10)
           }
@@ -85,6 +90,13 @@ function sunset(scale: number) {
         x += width + 4
       }
     }
+    // Deep sunset abyss mist at the bottom so the skyscraper descends into a dramatic void.
+    const mist = c.createLinearGradient(0, 520, 0, 960)
+    mist.addColorStop(0, 'rgba(38, 14, 28, 0)')
+    mist.addColorStop(0.55, 'rgba(34, 13, 27, 0.58)')
+    mist.addColorStop(1, 'rgba(18, 7, 17, 0.94)')
+    c.fillStyle = mist
+    c.fillRect(0, 520, 1440, 440)
   })
 }
 
@@ -163,13 +175,178 @@ export function rooftop(scene: THREE.Scene, compact = false) {
     if (!mat) basics.set(color, (mat = new THREE.MeshBasicMaterial({ color })))
     return mat
   }
-  const box = (size: XYZ, color: string, pos: XYZ) => {
-    const mesh = part(platform, unitBox, basic(color), pos)
+  const box = (size: XYZ, color: string, pos: XYZ, turn: XYZ = [0, 0, 0]) => {
+    const mesh = part(platform, unitBox, basic(color), pos, turn)
     mesh.scale.set(...size)
     mesh.userData.staticBackdrop = true
     return mesh
   }
-  box([890, 38, 1066], '#532c31', [0, -20, 0])
+  const lamberts = new Map<string, THREE.MeshLambertMaterial>()
+  const shaded = (color: string) => {
+    let mat = lamberts.get(color)
+    if (!mat) {
+      mat = new THREE.MeshLambertMaterial({ color })
+      lamberts.set(color, mat)
+    }
+    return mat
+  }
+  const shadedBox = (size: XYZ, color: string, pos: XYZ, turn: XYZ = [0, 0, 0]) => {
+    const mesh = part(platform, unitBox, shaded(color), pos, turn)
+    mesh.scale.set(...size)
+    mesh.userData.staticBackdrop = true
+    return mesh
+  }
+
+  // Thick 3D rooftop cornice slab, recessed steel neck, and cantilevered front/side overhang.
+  // Keep every under-deck slab cleanly below y = -2 so it never z-fights with the y = 0 deck.
+  box([906, 8, 1082], INK, [0, -7, 0])
+  shadedBox([900, 30, 1076], '#52242c', [0, -26, 0])
+  box([912, 8, 1088], INK, [0, -45, 0])
+  shadedBox([836, 56, 1012], '#301320', [0, -77, 0])
+  box([892, 16, 16], INK, [0, 4, 532])
+  box([884, 7, 10], '#f06921', [0, 13, 531])
+
+  // Diagonal 3D under-deck steel gusset brackets anchoring the rooftop to the tower below.
+  for (const x of [-360, -180, 0, 180, 360]) {
+    shadedBox([22, 72, 22], '#29101c', [x, -74, 518], [-0.48, 0, 0])
+    box([28, 12, 10], '#ff9b2b', [x, -28, 540])
+  }
+  for (const sx of [-1, 1]) {
+    for (const z of [-420, -210, 0, 210, 420]) {
+      shadedBox([22, 72, 22], '#29101c', [sx * 430, -74, z], [0, 0, sx * 0.48])
+      box([10, 12, 28], '#ff9b2b', [sx * 452, -28, z])
+    }
+  }
+
+  // Stepped Art-Deco 3D skyscraper tower plunging deep into the sunset abyss.
+  // Each lower tier steps out slightly into a crisp industrial ledge while leaving a deep
+  // vertical drop-off canyon between the arena tower and the flanking 3D city blocks.
+  const tiers: { topY: number; h: number; w: number; d: number; wall: string; top: string; win: string; dim: string }[] = [
+    { topY: -108, h: 310, w: 974, d: 1138, wall: '#461d2b', top: '#78383d', win: '#ffd972', dim: '#240f1b' },
+    { topY: -418, h: 430, w: 1080, d: 1220, wall: '#2e1222', top: '#502332', win: '#f09441', dim: '#190915' },
+    { topY: -848, h: 580, w: 1210, d: 1320, wall: '#1c0a18', top: '#321526', win: '#b34e30', dim: '#10050e' },
+    { topY: -1428, h: 920, w: 1380, d: 1460, wall: '#110411', top: '#1d0a18', win: '#662823', dim: '#0a030a' },
+  ]
+  for (let ti = 0; ti < tiers.length; ti++) {
+    const tier = tiers[ti]
+    const cy = tier.topY - tier.h / 2
+    // Main stepped shaft body
+    shadedBox([tier.w, tier.h, tier.d], tier.wall, [0, cy, 0])
+    // Crisp stepped setback roof deck cap + ink shadow trim
+    shadedBox([tier.w + 18, 16, tier.d + 18], tier.top, [0, tier.topY - 8, 0])
+    box([tier.w + 24, 7, tier.d + 24], INK, [0, tier.topY - 19, 0])
+    // Corner buttress pylons running vertically down each stepped tier
+    for (const sx of [-1, 1]) {
+      for (const sz of [-1, 1]) {
+        shadedBox([40, tier.h + 14, 40], '#270f1b', [sx * (tier.w / 2 - 6), cy, sz * (tier.d / 2 - 6)])
+      }
+    }
+    // Glowing corner beacons on the upper two stepped ledges
+    if (ti < 2) {
+      for (const sx of [-1, 1]) {
+        box([14, 18, 14], INK, [sx * (tier.w / 2 - 8), tier.topY + 9, tier.d / 2 - 8])
+        box([16, 8, 16], '#ffbf21', [sx * (tier.w / 2 - 8), tier.topY + 19, tier.d / 2 - 8])
+      }
+    }
+  }
+
+  // Industrial rooftop details sitting on Terrace 1's visible left & right ledges (y = -108).
+  for (const sx of [-1, 1]) {
+    // Safety rim along the outer edge of Terrace 1
+    box([10, 26, 1138], INK, [sx * 488, -95, 0])
+    box([8, 6, 1134], '#e86826', [sx * 488, -81, 0])
+    // Steel service conduits & rooftop AC boxes tucked beside the main shaft
+    for (const z of [-280, 120, 360]) {
+      shadedBox([38, 34, 72], '#5e2b36', [sx * 462, -91, z])
+      box([40, 6, 74], INK, [sx * 462, -72, z])
+    }
+    // Diagonal steel trusses bridging Terrace 1 down to Terrace 2
+    for (const z of [-360, -80, 200, 440]) {
+      shadedBox([22, 145, 20], '#240e1a', [sx * 516, -365, z], [0, 0, sx * 0.45])
+    }
+  }
+  // Front Terrace 1 safety rim & glowing orange strip
+  box([984, 24, 10], INK, [0, -96, 570])
+  box([978, 6, 8], '#e86826', [0, -83, 570])
+
+  // Proportional paired skyscraper windows + vertical steel pilasters across the front cliff faces.
+  const frontCols = [-390, -292, -195, -98, 0, 98, 195, 292, 390]
+  for (let ti = 0; ti < (compact ? 2 : 3); ti++) {
+    const tier = tiers[ti]
+    const frontZ = tier.d / 2 + 2
+    const stories = ti === 0 ? 3 : ti === 1 ? 3 : 4
+    // Vertical steel pilasters dividing the facade into crisp architectural bays
+    for (const px of [-440, -244, -49, 49, 244, 440]) {
+      shadedBox([14, tier.h - 28, 14], '#240e1a', [px, tier.topY - tier.h / 2 - 8, frontZ + 4])
+    }
+    for (let s = 0; s < stories; s++) {
+      const wy = tier.topY - 56 - s * 78
+      if (wy < tier.topY - tier.h + 34) break
+      // Subtle floor spandrel ledge
+      box([tier.w - 40, 6, 8], INK, [0, wy - 28, frontZ + 2])
+      for (let ci = 0; ci < frontCols.length; ci++) {
+        const wx = frontCols[ci]
+        if (Math.abs(wx) > tier.w / 2 - 48) continue
+        const lit = (ti * 7 + s * 5 + ci * 3) % 5 !== 0
+        const color = lit ? tier.win : tier.dim
+        // Paired narrow skyscraper window panes inside an ink mullion frame
+        box([46, 36, 4], INK, [wx, wy, frontZ])
+        box([17, 28, 6], color, [wx - 10, wy, frontZ + 2])
+        box([17, 28, 6], color, [wx + 10, wy, frontZ + 2])
+      }
+    }
+  }
+
+  // Flanking 3D skyscraper canyon towers plunging into the void on both sides of the arena.
+  // Their inner walls face directly toward the camera (x = 0), creating genuine 3D parallax depth!
+  const flankTowers: { x: number; z: number; topY: number; w: number; d: number; wall: string; top: string; win: string }[] = [
+    { x: 820, z: 215, topY: -240, w: 225, d: 270, wall: '#3c1829', top: '#6b323b', win: '#ffd468' },
+    { x: 990, z: -140, topY: -120, w: 255, d: 300, wall: '#481e2f', top: '#7b3940', win: '#ffcb62' },
+    { x: 850, z: -505, topY: -50, w: 235, d: 270, wall: '#542334', top: '#8a4244', win: '#ffdc7c' },
+    { x: 1150, z: 270, topY: -390, w: 265, d: 310, wall: '#280f20', top: '#471f30', win: '#de783a' },
+  ]
+  const towerCount = compact ? 2 : flankTowers.length
+  for (const sx of [-1, 1]) {
+    for (let i = 0; i < towerCount; i++) {
+      const ft = flankTowers[i]
+      const h = 1900
+      const cx = sx * ft.x
+      const cy = ft.topY - h / 2
+      shadedBox([ft.w, h, ft.d], ft.wall, [cx, cy, ft.z])
+      // Rooftop parapet cap + penthouse vent + radio mast
+      shadedBox([ft.w + 14, 16, ft.d + 14], ft.top, [cx, ft.topY - 8, ft.z])
+      box([ft.w + 20, 6, ft.d + 20], INK, [cx, ft.topY - 19, ft.z])
+      shadedBox([ft.w * 0.42, 46, ft.d * 0.36], ft.wall, [cx, ft.topY + 22, ft.z - 20])
+      box([ft.w * 0.44, 6, ft.d * 0.38], INK, [cx, ft.topY + 46, ft.z - 20])
+      if (i % 2 === 1) {
+        box([6, 130, 6], INK, [cx - sx * 24, ft.topY + 86, ft.z - 24])
+        box([12, 12, 12], '#ff5d2a', [cx - sx * 24, ft.topY + 150, ft.z - 24])
+      }
+      // Lit windows along the camera-facing inner canyon wall (facing x = 0!)
+      const innerX = cx - sx * (ft.w / 2 + 2)
+      const rows = compact ? 5 : 9
+      for (let r = 0; r < rows; r++) {
+        const wy = ft.topY - 62 - r * 86
+        for (let k = -1; k <= 1; k++) {
+          if ((r * 3 + k + i + (sx > 0 ? 1 : 0)) % 4 === 0) continue
+          const wz = ft.z + k * 66
+          box([4, 34, 28], INK, [innerX, wy, wz])
+          box([6, 26, 20], ft.win, [innerX - sx * 2, wy, wz])
+        }
+      }
+      // Lit windows along the +Z front facade of each flanking tower
+      const frontZ = ft.z + ft.d / 2 + 2
+      for (let r = 0; r < rows; r++) {
+        const wy = ft.topY - 62 - r * 86
+        for (let k = -1; k <= 1; k++) {
+          if ((r * 5 + k * 2 + i) % 3 === 0) continue
+          const wx = cx + k * 58
+          box([28, 34, 4], INK, [wx, wy, frontZ])
+          box([20, 26, 6], ft.win, [wx, wy, frontZ + 2])
+        }
+      }
+    }
+  }
   const chimneyRim = '#66333a'
   const bandGeom = new THREE.CylinderGeometry(33, 35, 58, compact ? 10 : 16)
   const baseGeom = new THREE.CylinderGeometry(35, 54, 640, compact ? 10 : 16)
