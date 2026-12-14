@@ -1,5 +1,6 @@
 import type { Metadata } from 'next'
 import { headers } from 'next/headers'
+import { InstagramButton } from '@/components/InstagramButton'
 import { PrivacyButton } from '@/components/Privacy'
 import './privacy.css'
 
@@ -36,6 +37,7 @@ export default async function PrivacyPage() {
             </svg>
             Angry Words
           </a>
+          <InstagramButton />
           <PrivacyButton label="Privacy settings" />
         </div>
         <article>

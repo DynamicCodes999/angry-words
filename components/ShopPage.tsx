@@ -24,6 +24,7 @@ import { useShop, useShopPersistence } from './Shop'
 import type { PreviewItem, ShopCue, ShopTab, ShopWorld } from './shopWorld'
 import * as sound from './sound'
 import { SoundButton } from './SoundButton'
+import { InstagramButton } from './InstagramButton'
 
 const TAB_QUIPS: Record<ShopTab, string> = {
   gear: "Try it on the podium. Looking legit costs extra, pal.",
@@ -288,6 +289,7 @@ export function ShopPage({ from, initialTab = 'gear' }: { from?: string; initial
           <span className="shop-wallet" aria-live="polite">
             🔥 {points(shop.rage)} Heat
           </span>
+          <InstagramButton iconOnly />
           <SoundButton />
         </div>
       </header>

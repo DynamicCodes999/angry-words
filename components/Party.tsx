@@ -18,6 +18,7 @@ import { Board } from './Board'
 import { BestGuess } from './BestGuess'
 import { Heckles } from './Heckles'
 import { HowToPlay } from './HowToPlay'
+import { InstagramButton } from './InstagramButton'
 import { editDraft, Keyboard, useGameKeys } from './Keyboard'
 import { levelsUpTo, slam } from './rage'
 import { ShopButton, useShop, useShopPersistence } from './Shop'
@@ -399,6 +400,7 @@ function Door({ player, clearError, code, oops, busy, send }: DoorProps) {
   return (
     <main className={`game welcome party cover-menu${code ? '' : ' room-door'}`}>
       <div className="cover-tools">
+        <InstagramButton iconOnly />
         <SoundButton />
         <SettingsButton />
       </div>
@@ -772,6 +774,7 @@ function Table({ view, me, onStart, onSettings, onCustomize, oops, setOops, busy
   if (menu) return (
     <main className="game welcome party cover-menu">
       <div className="cover-tools">
+        <InstagramButton iconOnly />
         <SoundButton />
         <SettingsButton />
       </div>

@@ -19,7 +19,9 @@ export function slam(screen: HTMLElement | null, force: number) {
     transform: `translate(${jolt * force * 2}px, ${jolt * force}px) rotate(${jolt * force * 0.25}deg)`,
   }))
   play(screen, frames, 450)
-  if (force) navigator.vibrate?.(force * 50)
+  if (force) {
+    try { navigator.vibrate?.(force * 50) } catch { /* Ignore blocked vibration on mobile browsers. */ }
+  }
 }
 
 /** A ripple from the top center. Leave the clickable bluff row in place. */

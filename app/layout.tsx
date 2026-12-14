@@ -59,6 +59,7 @@ const structuredData = {
         '@type': 'Organization',
         name: 'Angry Words',
         url: site,
+        sameAs: ['https://www.instagram.com/playangrywords/'],
       },
     },
   ],

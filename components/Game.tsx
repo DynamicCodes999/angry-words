@@ -38,6 +38,7 @@ export function Game({ start, initialMenu }: { start: View; initialMenu?: boolea
   const [playing, setPlaying] = useState(!initialMenu && start.rows.length > 0)
   const [draft, setDraft] = useState('')
   const [busy, setBusy] = useState(false)
+  const actionLock = useRef(false)
   const [tally, setTally] = useState<Tally | null>(null)
   const session = useRef(EMPTY_TALLY)
   const { choices, ready, storageAvailable } = usePrivacy()
@@ -125,20 +126,35 @@ export function Game({ start, initialMenu }: { start: View; initialMenu?: boolea
     }
   }, [verdict, guesses, view.status])
 
-  // Sleeping tabs can miss midnight. Keep completed results open for sharing.
+  // Sync if the server refreshes with newer board state (for example after mobile bfcache restore).
+  useEffect(() => {
+    if (scene || actionLock.current) return
+    if (start.id !== view.id || start.status !== view.status || start.rows.length > view.rows.length) {
+      setView(start)
+      setLine(normSays(start))
+      setDraft('')
+      setStamp('')
+      setSpotlight('')
+    }
+  }, [start, scene, view.id, view.status, view.rows.length])
+
+  // Sleeping tabs can miss midnight, and mobile back/forward cache can restore an older board.
   useEffect(() => {
     if (busy || scene || (playing && over)) return
     const refreshIfDue = () => {
       if (!document.hidden && today() > day) router.refresh()
     }
+    const onPageShow = (event: PageTransitionEvent) => {
+      if (event.persisted || today() > day) router.refresh()
+    }
     refreshIfDue()
     const timer = setTimeout(refreshIfDue, untilNextWord() + 100)
     document.addEventListener('visibilitychange', refreshIfDue)
-    window.addEventListener('pageshow', refreshIfDue)
+    window.addEventListener('pageshow', onPageShow)
     return () => {
       clearTimeout(timer)
       document.removeEventListener('visibilitychange', refreshIfDue)
-      window.removeEventListener('pageshow', refreshIfDue)
+      window.removeEventListener('pageshow', onPageShow)
     }
   }, [day, busy, scene, playing, over, router])
 
@@ -172,7 +188,7 @@ export function Game({ start, initialMenu }: { start: View; initialMenu?: boolea
 
   function press(key: string) {
     if (!playing) return key === 'enter' ? setPlaying(true) : undefined
-    if (busy || over || scene) return
+    if (busy || actionLock.current || over || scene) return
     if (key === 'enter') return submit()
     if (invalid) {
       setInvalid(0)
@@ -216,6 +232,17 @@ export function Game({ start, initialMenu }: { start: View; initialMenu?: boolea
         body: JSON.stringify(move),
       })
       if (response.status === 409) {
+        const synced = await response.json().catch(() => null) as { view?: View } | null
+        if (synced?.view) {
+          setScene(null)
+          setDraft('')
+          setStamp('')
+          setSpotlight('')
+          setInvalid(0)
+          setView(synced.view)
+          setLine(normSays(synced.view))
+          return null
+        }
         window.location.reload()
         return null
       }
@@ -240,6 +267,7 @@ export function Game({ start, initialMenu }: { start: View; initialMenu?: boolea
   }
 
   async function submit() {
+    if (actionLock.current) return
     if (draft.length < 5) {
       sound.nope()
       setInvalid((n) => n + 1)
@@ -250,57 +278,63 @@ export function Game({ start, initialMenu }: { start: View; initialMenu?: boolea
       setDoubts(doubts + 1)
       return setLine(final.questions[doubts])
     }
-    if (guesses === 5 && final.stall.length) await pretendToCheck()
-
-    const next = await play({ type: 'guess', word: draft })
-    if (next) {
-      reportGuess(next)
-      await playOut(next)
+    actionLock.current = true
+    try {
+      if (guesses === 5 && final.stall.length) await pretendToCheck()
+      const next = await play({ type: 'guess', word: draft })
+      if (next) {
+        reportGuess(next)
+        await playOut(next)
+      }
+    } finally {
+      actionLock.current = false
     }
   }
 
   /** Shows what a guess did one step at a time, so Norm is always talking about what just happened. */
   async function playOut(next: View) {
-    const beats = beatsAfter(next, tricks.bluffs[next.rows.length])
-    const guess = { ...next.rows.at(-1)!, hiddenLies: 0, angry: false }
-    const act = (marks: Mark[], rage: number, effect?: Beat['effect']) => {
-      const row = { ...guess, marks }
-      const rows = effect === 'wipe' ? [] : [...view.rows, row]
-      if (effect === 'double') rows.push(row)
-      setScene({ rows, rage, effect })
-    }
-
-    act(beats[0].marks, rage)
-    sound.flip(beats[0].marks)
-    setInvalid(0)
-    setLine({ says: 'let me see that.' })
-    setStamp('')
-    setSpotlight('')
-    setDraft('')
-    setDoubts(0)
-    setComplaints(0)
-    const reduced = matchMedia('(prefers-reduced-motion: reduce)').matches
-    if (!reduced) await wait(TURN_OVER)
-
-    for (let i = 0; i < beats.length; i++) {
-      const beat = beats[i]
-      act(beat.marks, beat.rage, beat.effect)
-      setLine(beat)
-      setStamp(beat.stamp)
-      slam(screen.current, beat.rage)
-      if (beats.length > 1) sound.bluff(i > 0)
-      if (i === beats.length - 1) {
-        if (next.status === 'won') sound.win()
-        else if (next.status === 'lost') sound.lose()
+    try {
+      const beats = beatsAfter(next, tricks.bluffs[next.rows.length])
+      const guess = { ...next.rows.at(-1)!, hiddenLies: 0, angry: false }
+      const act = (marks: Mark[], rage: number, effect?: Beat['effect']) => {
+        const row = { ...guess, marks }
+        const rows = effect === 'wipe' ? [] : [...view.rows, row]
+        if (effect === 'double') rows.push(row)
+        setScene({ rows, rage, effect })
       }
-      await wait(beats.length > 1 || next.status !== 'playing' ? 1700 : reduced ? 600 : 1050)
-    }
 
-    setScene(null)
-    setView(next)
+      act(beats[0].marks, rage)
+      sound.flip(beats[0].marks)
+      setInvalid(0)
+      setLine({ says: 'let me see that.' })
+      setStamp('')
+      setSpotlight('')
+      setDraft('')
+      setDoubts(0)
+      setComplaints(0)
+      const reduced = typeof matchMedia === 'function' && matchMedia('(prefers-reduced-motion: reduce)').matches
+      if (!reduced) await wait(TURN_OVER)
+
+      for (let i = 0; i < beats.length; i++) {
+        const beat = beats[i]
+        act(beat.marks, beat.rage, beat.effect)
+        setLine(beat)
+        setStamp(beat.stamp)
+        slam(screen.current, beat.rage)
+        if (beats.length > 1) sound.bluff(i > 0)
+        if (i === beats.length - 1) {
+          if (next.status === 'won') sound.win()
+          else if (next.status === 'lost') sound.lose()
+        }
+        await wait(beats.length > 1 || next.status !== 'playing' ? 1700 : reduced ? 600 : 1050)
+      }
+    } finally {
+      setScene(null)
+      setView(next)
+      setStamp('')
+    }
     const sameRow = next.rows.length === guesses + 1 && next.rows.at(-2)?.word === lastGuess?.word
     setLine(normSays(next, sameRow ? calls[guesses - 1] : undefined))
-    setStamp('')
     if (next.status !== 'playing') return
 
     // Point at the tiles that just got caught lying.

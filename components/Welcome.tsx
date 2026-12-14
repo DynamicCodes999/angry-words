@@ -4,6 +4,7 @@ import { wordNumber } from '@/lib/days'
 import { eventOn, nextEvent } from '@/lib/events'
 import type { Tally } from '@/lib/tally'
 import { HowToPlay } from './HowToPlay'
+import { InstagramButton } from './InstagramButton'
 import { AdInvitation, SettingsButton } from './Privacy'
 import { Cover, GameTitle, Mark } from './Menu'
 import { RemoveAds } from './RemoveAds'
@@ -23,6 +24,7 @@ export function Welcome({ day, tally, onPlay, resume }: Props) {
   return (
     <main className="game welcome cover-menu daily-menu">
       <div className="cover-tools">
+        <InstagramButton iconOnly />
         <SoundButton />
         <SettingsButton />
       </div>

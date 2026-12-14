@@ -88,18 +88,20 @@ function tone(
   toHz: number,
   volume = 0.28,
 ) {
-  const osc = ac.createOscillator()
-  const gain = ac.createGain()
-  osc.type = type
-  osc.frequency.setValueAtTime(fromHz, start)
-  if (toHz !== fromHz) osc.frequency.exponentialRampToValueAtTime(Math.max(20, toHz), start + duration)
-  gain.gain.setValueAtTime(0.0001, start)
-  gain.gain.linearRampToValueAtTime(volume, start + Math.min(0.012, duration * 0.25))
-  gain.gain.exponentialRampToValueAtTime(0.0001, start + duration)
-  osc.connect(gain)
-  gain.connect(out)
-  osc.start(start)
-  osc.stop(start + duration + 0.02)
+  try {
+    const osc = ac.createOscillator()
+    const gain = ac.createGain()
+    osc.type = type
+    osc.frequency.setValueAtTime(fromHz, start)
+    if (toHz !== fromHz) osc.frequency.exponentialRampToValueAtTime(Math.max(20, toHz), start + duration)
+    gain.gain.setValueAtTime(0.0001, start)
+    gain.gain.linearRampToValueAtTime(volume, start + Math.min(0.012, duration * 0.25))
+    gain.gain.exponentialRampToValueAtTime(0.0001, start + duration)
+    osc.connect(gain)
+    gain.connect(out)
+    osc.start(start)
+    osc.stop(start + duration + 0.02)
+  } catch { /* Mobile audio quirks must never interrupt gameplay. */ }
 }
 
 function burst(
@@ -113,22 +115,24 @@ function burst(
   volume = 0.25,
   q = 1,
 ) {
-  const src = ac.createBufferSource()
-  src.buffer = noise(ac)
-  const filter = ac.createBiquadFilter()
-  filter.type = filterType
-  filter.Q.value = q
-  filter.frequency.setValueAtTime(fromHz, start)
-  if (toHz !== fromHz) filter.frequency.exponentialRampToValueAtTime(Math.max(40, toHz), start + duration)
-  const gain = ac.createGain()
-  gain.gain.setValueAtTime(0.0001, start)
-  gain.gain.linearRampToValueAtTime(volume, start + Math.min(0.01, duration * 0.2))
-  gain.gain.exponentialRampToValueAtTime(0.0001, start + duration)
-  src.connect(filter)
-  filter.connect(gain)
-  gain.connect(out)
-  src.start(start)
-  src.stop(start + duration + 0.02)
+  try {
+    const src = ac.createBufferSource()
+    src.buffer = noise(ac)
+    const filter = ac.createBiquadFilter()
+    filter.type = filterType
+    filter.Q.value = q
+    filter.frequency.setValueAtTime(fromHz, start)
+    if (toHz !== fromHz) filter.frequency.exponentialRampToValueAtTime(Math.max(40, toHz), start + duration)
+    const gain = ac.createGain()
+    gain.gain.setValueAtTime(0.0001, start)
+    gain.gain.linearRampToValueAtTime(volume, start + Math.min(0.01, duration * 0.2))
+    gain.gain.exponentialRampToValueAtTime(0.0001, start + duration)
+    src.connect(filter)
+    filter.connect(gain)
+    gain.connect(out)
+    src.start(start)
+    src.stop(start + duration + 0.02)
+  } catch { /* Mobile audio quirks must never interrupt gameplay. */ }
 }
 
 /** Crisp tactile pop that rises slightly across the 5 letters of a word. */

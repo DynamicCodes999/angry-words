@@ -31,7 +31,7 @@
   border: 2px solid;
   border-radius: var(--wobble-small);
 }
-button.settings-button, button.sound-button {
+button.settings-button, button.sound-button, a.instagram-button {
   display: inline-grid;
   place-items: center;
   flex: none;
@@ -42,6 +42,31 @@ button.settings-button, button.sound-button {
   color: var(--ink);
   border: 2.5px solid;
   border-radius: 15px 11px 13px 10px / 10px 14px 10px 16px;
+  box-shadow: 1px 3px var(--ink);
+  text-decoration: none;
+  transition: transform 0.12s ease, background 0.15s ease, color 0.15s ease;
+}
+a.instagram-button .instagram-icon {
+  width: 23px;
+  height: 23px;
+}
+a.instagram-button:hover {
+  background: linear-gradient(135deg, #ffd859 0%, #ff7a45 48%, #d62976 100%);
+  color: #fff;
+  transform: translateY(-1px);
+}
+a.instagram-button:active {
+  transform: translateY(1px);
+}
+a.instagram-link {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+}
+a.instagram-link .instagram-icon {
+  width: 17px;
+  height: 17px;
+  flex: none;
 }
 button.settings-button:hover:not(:disabled), button.sound-button:hover:not(:disabled) { background: #fff1b2 }
 button.sound-button[aria-pressed="true"] { background: #f2e8d4 }

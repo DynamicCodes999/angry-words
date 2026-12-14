@@ -1,5 +1,6 @@
 'use client'
 
+import { InstagramButton } from './InstagramButton'
 import { createContext, useContext, useEffect, useRef, useState, type ReactNode } from 'react'
 import {
   allowed, syncChoices, LIFETIME, PREFERENCES,
@@ -211,6 +212,7 @@ export function PrivacyButton({ label = 'Privacy settings' }: { label?: string }
 export function PrivacyLinks() {
   return (
     <footer className="privacy-links">
+      <InstagramButton />
       <a href="/privacy" target="_blank" rel="noreferrer">Privacy policy<span className="sr-only"> (opens in a new tab)</span></a>
       <PrivacyButton />
     </footer>
