@@ -2,21 +2,21 @@
 
 import Link from 'next/link'
 import { useRouter } from 'next/navigation'
-import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type SyntheticEvent } from 'react'
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type CSSProperties, type SyntheticEvent } from 'react'
 import { SettingsButton, usePrivacy } from '@/components/Privacy'
 import { HECKLES, NO_WIFI, partyLine, points, TOO_SHORT, type Line } from '@/lib/copy'
 import { matchRating, ratedTableLabel, STARTING_RATING, tierFor, trickTierFor, type RankProfile } from '@/lib/rankTiers'
 import { consumePowerup, creditRage, partyHeatReward, type TrapId } from '@/lib/shop'
-import { DUCK, type Draft, type PartyMove, type PartyView, type Seat } from '@/lib/types'
+import { DUCK, type Draft, type PartyMove, type PartyView, type Row, type Seat } from '@/lib/types'
 import { AnswerTiles, Cover, GameTitle, Mark } from './Menu'
 import { preset, readOutfit, STYLES, unlockedOutfit, type Outfit } from '@/lib/outfit'
 import { Customize, SAVED_OUTFIT, useBestStreak } from './Customize'
-import type { RoomSettings } from '@/lib/roomSettings'
+import { formatTurnTime, type RoomSettings } from '@/lib/roomSettings'
 import { RoomSettingsButton } from './RoomSettings'
 import { PublicRooms } from './PublicRooms'
 import { Board } from './Board'
 import { bestVerifiedGuess } from '@/lib/bestGuess'
-import { BestGuess } from './BestGuess'
+import { BestGuess, LastGuess } from './BestGuess'
 import { Heckles } from './Heckles'
 import { HowToPlay } from './HowToPlay'
 import { InstagramButton } from './InstagramButton'
@@ -296,6 +296,7 @@ export function Party({ code }: { code: string | null }) {
         typing={typing?.by === view.holder && typing.round === view.round && typing.row === view.rows.length ? typing.letters : ''}
         onType={onType}
         onGuess={(word) => { cancelDraft(); return send({ type: 'guess', ...signed, ...turn, word }) }}
+        onTruth={() => send({ type: 'truth', ...signed })}
         onHeckle={onHeckle}
         onAgain={() => send({ type: 'again', ...signed })}
         onNextRanked={nextRanked}
@@ -580,7 +581,7 @@ function LobbyControls({ onCustomize, view, me, busy, onStart, onSettings, oops 
             </strong>
           ) : (
             <>
-              <strong>{view.settings.public ? 'Public' : 'Private'} · {view.settings.turnSeconds}s · {view.settings.lives} ♥</strong>
+              <strong>{view.settings.public ? 'Public' : 'Private'} · {formatTurnTime(view.settings.turnSeconds)} · {view.settings.lives} ♥</strong>
               <RoomSettingsButton settings={view.settings} count={view.players.length} busy={busy}
                 onSave={view.host === me ? onSettings : undefined} error={oops?.says} />
             </>
@@ -618,6 +619,7 @@ type TableProps = {
   typing: string
   onType: (letters: string) => void
   onGuess: (word: string) => Promise<boolean>
+  onTruth: () => Promise<boolean>
   onHeckle: (line: number, trap?: TrapId) => void
   onAgain: () => void
   onNextRanked: () => void
@@ -626,7 +628,7 @@ type TableProps = {
 }
 
 /** The game itself, from one player's seat. */
-function Table({ view, me, onStart, onSettings, onCustomize, oops, setOops, busy, typing, onType, onGuess, onHeckle, onAgain, onNextRanked, onLeave, reconnecting }: TableProps) {
+function Table({ view, me, onStart, onSettings, onCustomize, oops, setOops, busy, typing, onType, onGuess, onTruth, onHeckle, onAgain, onNextRanked, onLeave, reconnecting }: TableProps) {
   const [menu, setMenu] = useState(false)
   const seconds = useCountdown(view.nextRound?.inMs, view.round)
   const [draft, setDraft] = useState('')
@@ -675,10 +677,20 @@ function Table({ view, me, onStart, onSettings, onCustomize, oops, setOops, busy
     by: view.players.find((p) => p.id === (row.by ?? null))?.name,
   })), [view.rows, view.players])
   const groupBest = useMemo(() => bestVerifiedGuess(allRows), [allRows])
+  const lastRoomRow = view.rows.at(-1)
+  const lastOtherRow = useMemo(() => {
+    if (!lastRoomRow || lastRoomRow.by === me) return undefined
+    return allRows.at(-1)
+  }, [lastRoomRow, allRows, me])
   const myRows = useMemo(() => view.rows
     .filter((row) => row.by === me)
     .map((row) => ({ ...row, by: undefined })), [view.rows, me])
-  const keyboardRows = useMemo(() => (groupBest ? [...myRows, groupBest] : myRows), [myRows, groupBest])
+  const keyboardRows = useMemo(() => {
+    const list: Row[] = [...myRows]
+    if (groupBest) list.push(groupBest)
+    if (lastOtherRow) list.push(lastOtherRow)
+    return list
+  }, [myRows, groupBest, lastOtherRow])
   const justExposedMine = view.rows.length >= 2 && view.rows.at(-2)?.by === me ? myRows.length - 1 : -1
   const commentary = useMemo(() => partyLine(view, me), [view, me])
   const line = oops ?? commentary
@@ -811,14 +823,36 @@ function Table({ view, me, onStart, onSettings, onCustomize, oops, setOops, busy
   const thrower = view.heckle && nameOf(view.heckle.from)
   const heckle = view.heckle && HECKLES[view.heckle.line]
   const turnKey = `${view.round}:${view.rows.length}:${view.holder}`
+  const timeLeft = useCountdown(
+    !lobby && !over && !view.ended ? (view.turnMs ?? undefined) : undefined,
+    view.round + '/' + view.holder + '/' + view.rows.length,
+  )
+  useEffect(() => {
+    if (mine && timeLeft > 0 && timeLeft <= 5) sound.tick(timeLeft <= 3)
+  }, [mine, timeLeft])
+  const urgent = mine && timeLeft > 0 && timeLeft <= 5
+  const fuseTotalMs = Math.max(1000, view.settings.turnSeconds * 1000)
+  const fusePct = view.turnMs ? Math.max(0, Math.min(100, (timeLeft * 1000 / fuseTotalMs) * 100)) : 0
+  const visibleRows = myRows.length + (mine && !view.ended ? 1 : 0)
+  const denseLevel = visibleRows >= 6 ? '2' : visibleRows >= 4 ? '1' : undefined
   const activeTrick = mine && shieldedTurn !== turnKey ? view.trick : undefined
   const cipherStyle = activeTrick === 'wingdings' ? view.round + view.rows.length : undefined
+  const canUseTruth = !view.settings.rated && !view.ended && shop.powerups.truth > 0 && Boolean(lastRoomRow?.hiddenLies)
+  const canUseShield = !view.settings.rated && mine && !view.ended && shop.powerups.shield > 0 && Boolean(activeTrick)
   function usePartyShield() {
-    if (!mine || view.settings.rated || !activeTrick) return
+    if (!canUseShield) return
     if (!consumePowerup('shield', persistShop)) return
     sound.caught()
     setShieldedTurn(turnKey)
   }
+  async function usePartyTruth() {
+    if (!canUseTruth || busy) return
+    if (await onTruth()) {
+      consumePowerup('truth', persistShop)
+      sound.caught()
+    }
+  }
+  const clockLabel = timeLeft >= 60 ? `${Math.floor(timeLeft / 60)}:${String(timeLeft % 60).padStart(2, '0')}` : `${timeLeft}s`
   return (
     <main className={lobby ? "game party lobby" : "game party match"} data-over={over || undefined} ref={screen}
       data-rage={lobby ? undefined : levelsUpTo(view.rage)}
@@ -837,23 +871,29 @@ function Table({ view, me, onStart, onSettings, onCustomize, oops, setOops, busy
       </header>
 
       <div className="arena">
-        {!lobby && <div className="turn" data-mine={mine || undefined}>
+        {!lobby && <div className="turn" data-mine={mine || undefined} data-urgent={urgent || undefined}>
           <strong role="status">
-            <Mark name="bolt" />{turn}
+            <Mark name="bolt" />{urgent ? `HURRY! ${turn}` : turn}
             {view.nextRound && <span className="sr-only">. {first} next.</span>}
           </strong>
           {view.ended || view.status === 'over' ? <span className="survivors">{alive} left</span> : (
             <>
-              <TurnClock view={view} mine={mine} />
+              <span className="turn-clock" role="timer" data-low={timeLeft <= 5 || undefined}>{clockLabel}</span>
               <div className="temper" role="meter" aria-label="Norm’s temper" aria-valuemin={0} aria-valuemax={6} aria-valuenow={view.rage}>
                 <span>Heat</span>
                 {[0, 1, 2, 3, 4, 5].map((n) => <i key={n} data-lit={view.rage > n || undefined} />)}
               </div>
+              <span className="turn-fuse" aria-hidden="true" style={{ '--fuse': `${fusePct}%` } as CSSProperties} />
             </>
           )}
         </div>}
         <div className="sightline">
           {reconnecting && <p className="reconnecting" role="status">Reconnecting…</p>}
+          {mine && !over && !view.ended && (
+            <p className="your-turn-banner" key={turnKey} data-urgent={urgent || undefined} aria-hidden="true">
+              {urgent ? `⏰ HURRY! ${timeLeft}s LEFT!` : bounced ? '🦆 YOUR TURN AGAIN!' : '⚡ YOUR TURN!'}
+            </p>
+          )}
           {view.status === 'playing' && view.settings.heartCap > 1 && self && !out &&
             <div className="my-hearts" role="status">
               <strong><span aria-hidden="true">♥</span> {self.lives}<span className="sr-only">{self.lives === 1 ? ' life' : ' lives'}</span></strong>
@@ -871,8 +911,8 @@ function Table({ view, me, onStart, onSettings, onCustomize, oops, setOops, busy
       ) : over ? (
         <Standings view={view} me={me} busy={busy} heat={matchHeat} onAgain={onAgain} onNextRanked={onNextRanked} onLeave={onLeave} error={oops?.says} />
       ) : (
-        <div className="play-area" data-duck={view.duck?.phase}>
-          <div className="table">
+        <div className="play-area" data-duck={view.duck?.phase} data-mine={mine || undefined} data-urgent={urgent || undefined}>
+          <div className="table" data-dense={denseLevel}>
             {!view.ended && <div className="round-help" role="status">
               {view.clue && <p><b>Clue</b> {view.clue}</p>}
               {trapped || bounced
@@ -881,7 +921,12 @@ function Table({ view, me, onStart, onSettings, onCustomize, oops, setOops, busy
                 ? <p key={view.heckle?.at}>{thrower} threw a {heckle.item.toLowerCase()}! “{heckle.shout}”</p>
                 : (!view.clue || oops) && line.means && <p>{line.means}</p>}
             </div>}
-            {!view.ended && <BestGuess rows={allRows} />}
+            {!view.ended && (groupBest || lastOtherRow) && (
+              <div className="shared-strips">
+                <BestGuess rows={allRows} />
+                <LastGuess row={lastOtherRow} />
+              </div>
+            )}
             <div className="history" ref={history}>
               {myRows.length > 0 || mine ? (
                 <>
@@ -913,29 +958,44 @@ function Table({ view, me, onStart, onSettings, onCustomize, oops, setOops, busy
             </div>
           ) : mine ? (
             <div className="party-keys">
-              {!view.settings.rated && shop.powerups.shield > 0 && activeTrick && (
-                <button type="button" className="powerup-btn party-shield" onClick={usePartyShield} disabled={busy}>
-                  🛡️ Use Prank shield ({shop.powerups.shield}/3)
-                </button>
+              {!view.settings.rated && (shop.powerups.truth > 0 || shop.powerups.shield > 0) && (
+                <div className="party-powerups" role="group" aria-label="Power-ups">
+                  {shop.powerups.truth > 0 && (
+                    <button
+                      type="button"
+                      className="powerup-btn party-shield"
+                      disabled={busy || !canUseTruth}
+                      data-ready={canUseTruth ? 'true' : undefined}
+                      title={canUseTruth ? 'Expose Norm’s hidden lie on the newest guess' : 'Usable when the newest guess has a hidden lie'}
+                      onClick={usePartyTruth}
+                    >
+                      🔍 Truth lens ({shop.powerups.truth}/3)
+                    </button>
+                  )}
+                  {shop.powerups.shield > 0 && (
+                    <button
+                      type="button"
+                      className="powerup-btn party-shield"
+                      disabled={busy || !canUseShield}
+                      data-ready={canUseShield ? 'true' : undefined}
+                      title={canUseShield ? 'Cancel Norm’s active typing prank' : 'Usable when Norm hits your turn with a typing prank'}
+                      onClick={usePartyShield}
+                    >
+                      🛡️ Prank shield ({shop.powerups.shield}/3)
+                    </button>
+                  )}
+                </div>
               )}
               <Keyboard rows={activeTrick === 'blackout' ? [] : keyboardRows} disabled={busy} ready={draft.length === 5}
                 dropped={view.dropped} cipher={cipherStyle} onPress={onKeyPress} />
             </div>
           ) : (
-            <Heckles view={view} out={!!out} busy={busy} equippedTrap={shop.equippedTrap} onThrow={onHeckle} />
+            <Heckles view={view} me={me} out={!!out} busy={busy} equippedTrap={shop.equippedTrap} onThrow={onHeckle} />
           )}
         </div>
       )}
     </main>
   )
-}
-
-function TurnClock({ view, mine }: { view: PartyView; mine: boolean }) {
-  const left = useCountdown(view.turnMs ?? undefined, view.round + '/' + view.holder + '/' + view.rows.length)
-  useEffect(() => {
-    if (mine && left > 0 && left <= 5) sound.tick(left <= 3)
-  }, [mine, left])
-  return <span className="turn-clock" role="timer" data-low={left <= 5 || undefined}>{left}s</span>
 }
 
 function useCountdown(inMs: number | undefined, turn: string | number) {

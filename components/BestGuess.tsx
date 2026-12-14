@@ -21,13 +21,32 @@ export const BestGuess = memo(function BestGuess({ rows }: { rows: Row[] }) {
           <path d="M11 2 15 9 23 10 17 15 18 23 11 19 4 22 6 14 1 8 9 8Z"
             stroke="currentColor" strokeWidth="2" strokeLinejoin="round" fill="#ffce37" />
         </svg>
-        Group best
+        Best
       </strong>
       <span className="best-author" title={best.by}>{best.by}</span>
       <span className="best-letters">
         {best.marks.map((mark, i) => <span key={i} className="tile" data-mark={mark}>{best.word[i]}</span>)}
       </span>
       <span className="best-greens">{greens}/5</span>
+    </div>
+  )
+})
+
+/** Shows the most recent pass made by another player so everyone sees what just happened. */
+export const LastGuess = memo(function LastGuess({ row }: { row?: Row }) {
+  if (!row) return null
+  const author = row.by ? ` by ${row.by}` : ''
+  const letters = row.marks.map((mark, i) => `${row.word[i].toUpperCase()}, ${spoken[mark]}`)
+  const tag = row.hiddenLies > 0 ? (row.hiddenLies === 1 ? '1 lie' : `${row.hiddenLies} lies`) : `${row.marks.filter(m => m === 'hit').length}/5`
+  const summary = `Last guess${author}. ${row.word.toUpperCase()}. ${letters.join('. ')}.`
+  return (
+    <div className="best-guess last-guess" role="img" aria-label={summary}>
+      <strong>Last</strong>
+      <span className="best-author" title={row.by}>{row.by}</span>
+      <span className="best-letters">
+        {row.marks.map((mark, i) => <span key={i} className="tile" data-mark={mark}>{row.word[i]}</span>)}
+      </span>
+      <span className={row.hiddenLies > 0 ? 'last-lie-tag' : 'best-greens'}>{tag}</span>
     </div>
   )
 })

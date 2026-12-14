@@ -87,8 +87,14 @@ test('one duck per round persists past the visual cooldown and only a new valid 
   guess(room, 'crane', 8010)
   assert.equal(room.holder, waiting.id)
   assert.equal(room.duck?.phase, 'spent')
-  applyMove(room, holder, { ...trap, target: waiting.id, row: 2 }, 8011)
+  // Original thrower ('out') already spent their own trap this round, so they cannot drop a second trap.
+  applyMove(room, out, { ...trap, target: waiting.id, row: 2 }, 8011)
   assert.equal(toPartyView(room, 8011).heckle, null)
+  // Another player ('holder') still has their own personal trap ready on the next turn!
+  applyMove(room, holder, { ...trap, target: waiting.id, row: 2 }, 8012)
+  const secondTrap = toPartyView(room, 8012)
+  assert.deepEqual(secondTrap.duck, { from: holder.id, target: waiting.id, phase: 'armed' })
+  assert.deepEqual(secondTrap.usedTraps, [out.id, holder.id])
 })
 
 test('an angry pass beats the duck and still reverses and scrambles, a solve ends the round', () => {
@@ -160,7 +166,7 @@ test('concurrent duck throws award one trap, and late letters cannot follow a bo
       { by: holder.id, letters: 'app', round: 1, row: 0 },
       { by: holder.id, letters: 'c', round: 1, row: 1 },
     ])
-    assert.equal((await lookAt(code, 5))?.view.turnMs, 19_998)
+    assert.equal((await lookAt(code, 5))?.view.turnMs, 74_998)
   } finally {
     done.abort()
     await listening
@@ -181,7 +187,7 @@ test('racing a pass with a duck can only trap the original holder or miss entire
     await Promise.all(passFirst ? [pass(), toss()] : [toss(), pass()])
     const after = (await lookAt(code, 101))!.view
     assert.equal(after.rows.length, 1)
-    assert.equal(after.turnMs, 19_999)
+    assert.equal(after.turnMs, 74_999)
     if (after.holder === holder.id) {
       assert.deepEqual(after.duck, { from: waiting.id, target: holder.id, phase: 'bounced' })
     } else {

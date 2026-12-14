@@ -93,16 +93,16 @@ test('a pass one millisecond before the boom protects each recipient, even throu
     const r = room()
     r.seed = 'room-' + n
     let boom = deadline(r)
-    assert.equal(boom, 20_000)
+    assert.equal(boom, 75_000)
     for (const word of ['anger', 'irate', 'brawl', 'apple']) {
       const passed: number = boom - 1
       const previous = r.holder!
       guess(r, previous, word, passed)
       assert.notEqual(r.holder, previous)
-      assert.equal(toPartyView(catchUp(r, boom), boom).turnMs, 19_999)
+      assert.equal(toPartyView(catchUp(r, boom), boom).turnMs, 74_999)
       assert.ok(r.players.every(p => !p.out))
       boom = deadline(r)
-      assert.equal(boom, passed + 20_000)
+      assert.equal(boom, passed + 75_000)
       assert.equal(catchUp(r, boom - 1).ended, null)
       assert.throws(() => guess(r, r.holder!, word, boom - 1), Nope)
       assert.equal(wakeAt(r, boom - 1), boom)
@@ -114,12 +114,12 @@ test('a pass one millisecond before the boom protects each recipient, even throu
     assert.equal(wakeAt(r, boom), boom + 6000)
     catchUp(r, boom + 6000)
     assert.equal(r.round, 2)
-    assert.equal(toPartyView(r, boom + 6000).turnMs, 20_000)
+    assert.equal(toPartyView(r, boom + 6000).turnMs, 75_000)
     assert.notEqual(r.holder, last)
   }
 })
 
-test('early passes and last-second departures each grant exactly 20 seconds', () => {
+test('early passes and last-second departures each grant the full default turn time (1m 15s)', () => {
   const r = room()
   const boom = deadline(r)
   guess(r, 'a', 'crane', 1000)
@@ -127,14 +127,14 @@ test('early passes and last-second departures each grant exactly 20 seconds', ()
   const holder = r.players.find(p => p.id === r.holder)!
   applyMove(r, holder, { type: 'leave', code: r.code, token: holder.token }, boom - 1)
   assert.notEqual(r.holder, holder.id)
-  assert.equal(deadline(r), boom - 1 + 20_000)
-  assert.equal(toPartyView(catchUp(r, boom + 19_998), boom + 19_998).turnMs, 1)
-  guess(r, r.holder!, 'wrath', boom + 19_998)
+  assert.equal(deadline(r), boom - 1 + 75_000)
+  assert.equal(toPartyView(catchUp(r, boom + 74_998), boom + 74_998).turnMs, 1)
+  guess(r, r.holder!, 'wrath', boom + 74_998)
   assert.equal(r.ended?.how, 'solved')
 })
 
 test('the last one left wins', () => {
-  const r = catchUp(room(['a', 'b']), 61_000)
+  const r = catchUp(room(['a', 'b']), 75_000)
   assert.equal(r.status, 'over')
   assert.equal(r.winner, 'b')
 })
@@ -353,11 +353,11 @@ test('the scoreboard counts accepted passes and solves across rounds, then reset
   const at = deadline(r)
   catchUp(r, at)
   assert.ok(toPartyView(r, at).nextRound?.first)
-  catchUp(r, at + 80_000)
+  catchUp(r, at + 85_000)
   assert.equal(r.status, 'over')
-  assert.equal(toPartyView(r, at + 80_000).nextRound, null)
-  applyMove(r, r.players[0], { type: 'again', code: r.code, token: r.players[0].token }, at + 81_000)
-  assert.ok(toPartyView(r, at + 81_000).players.every(p => !p.passes && !p.solves))
+  assert.equal(toPartyView(r, at + 85_000).nextRound, null)
+  applyMove(r, r.players[0], { type: 'again', code: r.code, token: r.players[0].token }, at + 86_000)
+  assert.ok(toPartyView(r, at + 86_000).players.every(p => !p.passes && !p.solves))
 })
 
 test('new players cannot change the final standings before the host reopens the lobby', () => {

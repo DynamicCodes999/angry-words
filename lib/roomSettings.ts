@@ -10,15 +10,22 @@ export type RoomSettings = {
 
 export const OPTIONS = {
   seats: [2, 3, 4, 5, 6, 7, 8],
-  turnSeconds: [8, 10, 15, 20, 25, 30],
+  turnSeconds: [8, 10, 15, 20, 30, 45, 60, 75],
   lives: [1, 2, 3, 4, 5],
   heartCap: [1, 2, 3, 4, 5],
   pointsPerHeart: [300, 450, 600, 900, 1200],
 } as const
 
-// Existing rooms keep the same rules, including a full 20 seconds on each pass.
+// Casual Hot Head defaults to 1m 15s (75s) of thinking time; hosts can lower it in Room settings.
 export const DEFAULT_SETTINGS: RoomSettings = {
-  public: false, seats: 8, turnSeconds: 20, lives: 1, heartCap: 1, pointsPerHeart: 600,
+  public: false, seats: 8, turnSeconds: 75, lives: 1, heartCap: 1, pointsPerHeart: 600,
+}
+
+export function formatTurnTime(seconds: number): string {
+  if (seconds < 60) return `${seconds}s`
+  const mins = Math.floor(seconds / 60)
+  const rem = seconds % 60
+  return rem ? `${mins}m ${rem}s` : `${mins}m`
 }
 
 /** Standard competitive ruleset for Rated Hot Head matches. */

@@ -55,15 +55,15 @@ test('Quickplay favors a fuller room, skips a name clash and keeps game and rema
   await act({ type: 'start', code, token }, now + 4)
   assert.deepEqual((await candidates(now + 5)).map(c => c.code), [other.code])
   await assert.rejects(act({ type: 'publicJoin', name: 'Sam', listing }, now + 5), /no longer open/)
-  const rematch = await act({ type: 'again', code, token }, now + 70_000)
+  const rematch = await act({ type: 'again', code, token }, now + 170_000)
   assert.equal(rematch.view.status, 'lobby')
-  const [reopened] = await candidates(now + 70_000)
+  const [reopened] = await candidates(now + 170_000)
   assert.equal(reopened.code, code)
   assert.notEqual(reopened.listing, listing)
 })
 
 test('a public listing expires without a verified host, even while a guest is watching', async () => {
-  const now = 400_000
+  const now = 500_000
   const seat = await openLobby('Ash', now)
   const { code } = seat
   const guest = (await act({ type: 'quickplay', name: 'Sky' }, now + 5000)).seat!

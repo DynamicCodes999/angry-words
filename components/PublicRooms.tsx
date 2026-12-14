@@ -3,6 +3,7 @@
 import { useEffect, useState, type SyntheticEvent } from 'react'
 import type { PublicRoom } from '@/lib/publicRooms'
 import { ratedTableLabel, type RankedEntry, type RankProfile } from '@/lib/rankTiers'
+import { formatTurnTime } from '@/lib/roomSettings'
 import { Mark } from './Menu'
 
 type Props = {
@@ -102,7 +103,7 @@ export function PublicRooms({ busy, refresh, error, onJoin, onRankLoaded }: Prop
                     {host}
                     {settings.rated && <em className="rated-badge">RANKED · {ratedTableLabel(settings.seats)}{rating !== undefined ? ` · ${rating}` : ''}</em>}
                   </strong>
-                  <span><Mark name="people" /> {count}/{settings.seats} · {settings.turnSeconds}s · {settings.lives} ♥</span>
+                  <span><Mark name="people" /> {count}/{settings.seats} · {formatTurnTime(settings.turnSeconds)} · {settings.lives} ♥</span>
                 </div>
                 <button type="button" aria-label={`Join ${host}’s ${settings.rated ? 'ranked ' : ''}room`} disabled={busy}
                   onClick={e => onJoin(e, listing)}>Join <Mark name="arrow" /></button>

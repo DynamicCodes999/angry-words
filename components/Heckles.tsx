@@ -52,19 +52,21 @@ const trapIcons: Record<TrapId, React.ReactNode> = {
 
 type Props = {
   view: PartyView
+  me: string
   busy: boolean
   equippedTrap: TrapId
   onThrow: (line: number, trap?: TrapId) => void
   out: boolean
 }
 
-export const Heckles = memo(function Heckles({ view, busy, equippedTrap, onThrow, out }: Props) {
+export const Heckles = memo(function Heckles({ view, me, busy, equippedTrap, onThrow, out }: Props) {
   const activeTrap = effectiveTrap(equippedTrap, !!view.settings.rated)
   const swappedForRanked = activeTrap !== equippedTrap
   const trapMeta = trapById(activeTrap)
   const armed = view.duck?.phase === 'armed'
+  const usedMine = Boolean(view.usedTraps?.includes(me))
   const prompt = armed ? `${trapById(view.duck?.kind ?? 'duck').name} set!` : view.heckle ? 'Let him catch his breath…'
-    : !view.duck ? `Drop your ${trapMeta.name.toLowerCase()}!` : out ? 'You’re out. Get even!' : 'Throw something at Norm!'
+    : !usedMine ? `Drop your ${trapMeta.name.toLowerCase()}!` : out ? 'You’re out. Get even!' : 'Throw something at Norm!'
   return (
     <div className="heckles" role="group" aria-label="Throws and trap">
       <p>{prompt}</p>
@@ -72,11 +74,11 @@ export const Heckles = memo(function Heckles({ view, busy, equippedTrap, onThrow
         <button type="button" key={item} onClick={() => onThrow(i, i === DUCK ? activeTrap : undefined)}
           className={i === DUCK ? 'duck-trap' : undefined}
           title={i === DUCK ? (swappedForRanked ? `${trapById(equippedTrap).name} is banned in Ranked. Using Duck trap.` : trapMeta.blurb) : undefined}
-          disabled={busy || !!view.heckle || (i === DUCK && !!view.duck)}>
+          disabled={busy || !!view.heckle || (i === DUCK && (usedMine || armed))}>
           <svg aria-hidden="true" viewBox="0 0 64 64" fill="none" stroke="currentColor" strokeWidth="3.2" strokeLinejoin="round" strokeLinecap="round">
             {i === DUCK ? trapIcons[activeTrap] : drawings[i]}
           </svg>
-          {i !== DUCK ? item : view.duck ? armed ? 'Trap set' : 'Trap used' : trapMeta.name}
+          {i !== DUCK ? item : usedMine ? 'Trap used' : armed ? 'Trap set' : trapMeta.name}
         </button>
       ))}
     </div>

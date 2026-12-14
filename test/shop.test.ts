@@ -165,3 +165,32 @@ test('power-ups cap at 3 owned and can be bought again once used', () => {
   assert.equal(refill.ok, true)
   assert.equal(refill.state.powerups.shield, 3)
 })
+
+test('Casual Hot Head Truth Lens exposes the newest hidden lie, while Ranked blocks power-ups', () => {
+  const makeRoom = (rated: boolean): Room => ({
+    code: 'BCDF', seed: 'truth-test', settings: rated ? ratedSettings(2) : DEFAULT_SETTINGS,
+    status: 'playing', host: 'a', round: 1, answer: 'wrath', guesses: [],
+    holder: 'a', direction: 1, reversed: false, fuseLit: 0, turnEndsAt: 75_000, ended: null, heckle: null, winner: null,
+    players: [
+      { id: 'a', token: 'a'.repeat(32), name: 'A', out: false, left: false, solves: 0, rating: 1000 },
+      { id: 'b', token: 'b'.repeat(32), name: 'B', out: false, left: false, solves: 0, rating: 1000 },
+    ],
+  })
+  const casual = makeRoom(false)
+  applyParty(casual, casual.players[0], { type: 'guess', code: 'BCDF', token: casual.players[0].token, word: 'apple' }, 100)
+  applyParty(casual, casual.players[1], { type: 'guess', code: 'BCDF', token: casual.players[1].token, word: 'crane' }, 200)
+  const before = toPartyView(casual, 200)
+  assert.equal(before.rows[1].hiddenLies, 1)
+  applyParty(casual, casual.players[0], { type: 'truth', code: 'BCDF', token: casual.players[0].token }, 250)
+  const after = toPartyView(casual, 250)
+  assert.equal(after.rows[1].hiddenLies, 0)
+  assert.equal(after.rows[1].lies.length, 1)
+
+  const ranked = makeRoom(true)
+  applyParty(ranked, ranked.players[0], { type: 'guess', code: 'BCDF', token: ranked.players[0].token, word: 'apple' }, 100)
+  applyParty(ranked, ranked.players[1], { type: 'guess', code: 'BCDF', token: ranked.players[1].token, word: 'crane' }, 200)
+  assert.throws(
+    () => applyParty(ranked, ranked.players[0], { type: 'truth', code: 'BCDF', token: ranked.players[0].token }, 250),
+    /Ranked/,
+  )
+})

@@ -52,7 +52,7 @@ test('exposing a real Hot Head lie ranks the corrected tiles without altering hi
   assert.deepEqual(history, before)
 })
 
-test('partyLine does not leak another player’s guessed word to other seats', () => {
+test('partyLine names the latest pass word while bestVerifiedGuess ranks across the whole group', () => {
   const base = {
     code: 'ABCD',
     status: 'playing',
@@ -79,8 +79,7 @@ test('partyLine does not leak another player’s guessed word to other seats', (
   } satisfies PartyView
 
   const otherSees = partyLine(base, 'c')
-  assert.ok(!otherSees.says.includes('ANGER'))
-  assert.ok(!(otherSees.means ?? '').includes('ANGER'))
+  assert.ok(otherSees.says.includes('ANGER'))
 
   const authorSees = partyLine(base, 'a')
   assert.ok(authorSees.says.includes('ANGER'))

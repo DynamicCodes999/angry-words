@@ -108,15 +108,15 @@ function guess(room: Room, word: string, now: number) {
   applyMove(room, player, { type: 'guess', code, token: player.token, word }, now)
 }
 
-test('pre-settings rooms stay private, get 20 seconds and lose on the first timeout', () => {
+test('pre-settings rooms stay private, get 75 seconds (1m 15s) and lose on the first timeout', () => {
   const room = playing()
   delete room.settings
   const view = toPartyView(room, 0)
   assert.deepEqual(view.settings, DEFAULT_SETTINGS)
   assert.equal(view.settings.public, false)
-  assert.equal(view.turnMs, 20_000)
+  assert.equal(view.turnMs, 75_000)
   assert.ok(view.players.every(p => p.lives === 1 && !p.points))
-  assert.equal(catchUp(room, 20_000).winner, 'b')
+  assert.equal(catchUp(room, 75_000).winner, 'b')
 })
 
 test('each pass resets the chosen clock and a timeout costs exactly one life, even across reconnects', () => {

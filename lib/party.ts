@@ -79,6 +79,10 @@ export type Room = {
   ended: (NonNullable<PartyView['ended']> & { at: number }) | null
   heckle: PartyView['heckle']
   duck?: PartyView['duck']
+  /** Player IDs who have already spent their personal trap this round. */
+  usedTraps?: string[]
+  /** Row indices exposed early by a Casual Truth Lens power-up. */
+  exposed?: number[]
   winner: string | null
   outCount?: number
   ratedResult?: RatedSummary
@@ -408,7 +412,9 @@ export function applyMove(room: Room, player: Player, move: Exclude<PartyMove, {
         if (move.line === DUCK) {
           const kind: TrapId = move.trap ?? 'duck'
           if (room.settings?.rated && !RANKED_TRAPS.has(kind)) throw new Nope('That trap is banned in Ranked.')
-          if (room.duck) return
+          if (room.usedTraps?.includes(player.id)) return
+          if (room.duck?.phase === 'armed') return
+          room.usedTraps = [...(room.usedTraps ?? []), player.id]
           if (kind === 'steal') {
             const currentEnd = boomAt(room)
             room.turnEndsAt = Math.max(now + 5_000, currentEnd - 4_000)
@@ -420,6 +426,14 @@ export function applyMove(room: Room, player: Player, move: Exclude<PartyMove, {
       }
       room.heckle = { from: player.id, line: move.line, at: now }
       return
+    case 'truth': {
+      if (room.settings?.rated) throw new Nope('Power-ups are disabled in Ranked.')
+      if (room.status !== 'playing' || room.ended) throw new Nope('Round is not active.')
+      const last = room.guesses.length - 1
+      if (last <= 0 || room.exposed?.includes(last)) throw new Nope('Nothing to expose on that row.')
+      room.exposed = [...(room.exposed ?? []), last]
+      return
+    }
     case 'guess':
       return guess(room, player, move.word, now)
   }
@@ -520,6 +534,8 @@ export function catchUp(room: Room, now: number): Room {
 function startRound(room: Room, at: number, holder: string | null) {
   room.round++
   delete room.duck
+  delete room.usedTraps
+  delete room.exposed
   // The room's own shuffle of the answers, so no word comes up twice in one room.
   const words = deck(room.seed)
   Object.assign(room, {
@@ -537,6 +553,8 @@ function startRound(room: Room, at: number, holder: string | null) {
 
 function finish(room: Room) {
   delete room.duck
+  delete room.usedTraps
+  delete room.exposed
   room.status = 'over'
   room.holder = null
   room.winner = alive(room)[0]?.id ?? room.ended?.who ?? null
@@ -636,7 +654,7 @@ export function toPartyView(room: Room, now: number): PartyView {
     })),
     round: room.round,
     // Keep the angry flag for the hot-pass animation.
-    rows: room.guesses.map((g, row) => ({ ...markRow(marking, row, row ? 1 : 0, playing && row === last, truths), by: g.by })),
+    rows: room.guesses.map((g, row) => ({ ...markRow(marking, row, row ? 1 : 0, playing && row === last && !room.exposed?.includes(row), truths), by: g.by })),
     holder: room.holder,
     turnMs: playing ? Math.max(0, boomAt(room) - now) : null,
     rage: room.ended?.how === 'boom' ? 6 : room.status === 'lobby' ? 2 : burnt,
@@ -654,6 +672,7 @@ export function toPartyView(room: Room, now: number): PartyView {
     } : null,
     heckle: playing && room.heckle && now - room.heckle.at < HECKLE_SHOWS ? room.heckle : null,
     ...(playing && room.duck && { duck: { ...room.duck } }),
+    ...(playing && room.usedTraps?.length ? { usedTraps: room.usedTraps } : {}),
     winner: room.winner,
     ...(room.ratedResult ? { ratedResult: room.ratedResult } : {}),
   }

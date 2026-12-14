@@ -399,7 +399,7 @@ export function partyLine(view: PartyView, me: string): Line {
   if (last?.angry && view.dropped) {
     const pass = view.reversed ? 'Reversed!' : 'Hot pass!'
     return {
-      says: last.by === me ? `${pass} ${last.word.toUpperCase()} set me off.` : `${pass} That angry word set me off.`,
+      says: `${pass} ${last.word.toUpperCase()} set me off.`,
       means: mine ? 'Your keys are in ABC order. Enter any new five-letter word.' : `${holder}’s keys are in ABC order this turn.`,
     }
   }
@@ -415,9 +415,7 @@ export function partyLine(view: PartyView, me: string): Line {
   return {
     says: view.rage >= 5 ? `${holder}, my ears are smoking!` : `your move, ${holder}.`,
     means: last
-      ? last.by === me
-        ? `You passed with ${last.word.toUpperCase()}.`
-        : `${name(last.by ?? null)} passed Norm on.`
+      ? `${last.by === me ? 'You' : name(last.by ?? null)} passed with ${last.word.toUpperCase()}.`
       : 'Watch the letters. Solve the word to save everyone.',
   }
 }

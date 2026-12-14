@@ -103,8 +103,10 @@ export type PartyView = {
   nextRound: { inMs: number; first: string | null } | null
   /** A spectator tossed something at Norm. `line` picks from the heckles, `at` tells one yell from the next. */
   heckle: { from: string; line: number; at: number } | null
-  /** The whole room gets one trap each round (duck bounce, ink bomb, cipher hex, or time thief). */
+  /** Active trap on the current turn (duck bounce, ink bomb, cipher hex, or time thief). */
   duck?: { from: string; target: string; phase: 'armed' | 'bounced' | 'spent'; kind?: TrapId }
+  /** Player IDs who have already spent their own personal trap this round. */
+  usedTraps?: string[]
   winner: string | null
   /** Settled Elo deltas after a Rated match finishes. */
   ratedResult?: RatedSummary
@@ -124,7 +126,7 @@ export type PartyMove =
   | { type: 'publicJoin'; listing: string; name: string; outfit?: Outfit; auto?: boolean }
   | { type: 'join'; code: string; name: string; outfit?: Outfit; auto?: boolean }
   | { type: 'outfit'; code: string; token: string; outfit: Outfit }
-  | { type: 'start' | 'again' | 'leave'; code: string; token: string }
+  | { type: 'start' | 'again' | 'leave' | 'truth'; code: string; token: string }
   | { type: 'guess'; code: string; token: string; word: string; round?: number; row?: number }
   | { type: 'heckle'; code: string; token: string; line: number; trap?: TrapId; target?: string; round?: number; row?: number }
   | { type: 'draft'; code: string; token: string; letters: string; round?: number; row?: number }

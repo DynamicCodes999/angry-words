@@ -186,17 +186,24 @@ button.powerup-btn.party-shield {
   border-radius: var(--wobble-small);
   box-shadow: 0 2px var(--ink);
 }
-.asks button.powerup-btn:disabled {
+.asks button.powerup-btn:disabled,
+button.powerup-btn.party-shield:disabled {
   background: #f3ead4;
   opacity: 0.65;
   box-shadow: none;
+  cursor: not-allowed;
 }
 .asks button.powerup-btn[data-ready='true'],
-button.powerup-btn.party-shield {
+button.powerup-btn.party-shield[data-ready='true'] {
   background: linear-gradient(180deg, #ffe577, #ffbe3b);
 }
 .party-keys { display: grid; gap: 6px; width: 100%; justify-items: stretch }
 .party-keys .keyboard { width: 100% }
-.party-keys button.powerup-btn.party-shield { justify-self: center }
+.party-powerups {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 6px;
+}
 .asks button.powerup-btn:hover:not(:disabled),
 button.powerup-btn.party-shield:hover:not(:disabled) { background: #ffe993 }

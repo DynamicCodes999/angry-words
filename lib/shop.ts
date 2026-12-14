@@ -43,7 +43,7 @@ export const SHOP_TRAPS: readonly ShopTrapItem[] = [
 export const POWERUP_CAP = 3
 
 export const SHOP_POWERUPS: readonly ShopPowerupItem[] = [
-  { id: 'truth', name: 'Truth lens', cost: 150, blurb: 'Exposes Norm’s hidden lie on your newest dashed row (max 3).' },
+  { id: 'truth', name: 'Truth lens', cost: 150, blurb: 'Exposes Norm’s hidden lie on the newest dashed row in Daily or Casual Hot Head (max 3).' },
   { id: 'shield', name: 'Prank shield', cost: 100, blurb: 'Cancels Norm’s active typing prank in Daily or Casual Hot Head (max 3).' },
 ]
 

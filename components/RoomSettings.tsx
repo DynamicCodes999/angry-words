@@ -1,7 +1,7 @@
 'use client'
 
 import { useId, useRef, useState } from 'react'
-import { HEART_POINTS, OPTIONS, type RoomSettings } from '@/lib/roomSettings'
+import { formatTurnTime, HEART_POINTS, OPTIONS, type RoomSettings } from '@/lib/roomSettings'
 import { Mark } from './Menu'
 
 type Props = {
@@ -99,7 +99,7 @@ export function RoomSettingsButton({ settings, count, onSave, busy, error }: Pro
                   {onSave && <button type="button" aria-label={`Decrease ${label.toLowerCase()}`} disabled={busy || lower === undefined}
                     onClick={() => lower !== undefined && change({ ...current, [key]: lower })}><Mark name="back" /></button>}
                   <strong aria-live="polite" aria-atomic="true">
-                    <span className="sr-only">{label} </span>{value}{key === 'turnSeconds' && 's'}
+                    <span className="sr-only">{label} </span>{key === 'turnSeconds' ? formatTurnTime(value) : value}
                   </strong>
                   {onSave && <button type="button" aria-label={`Increase ${label.toLowerCase()}`} disabled={busy || higher === undefined}
                     onClick={() => higher !== undefined && change({ ...current, [key]: higher })}><Mark name="arrow" /></button>}
