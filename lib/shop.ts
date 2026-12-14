@@ -1,7 +1,7 @@
 /** Client-safe catalog and wallet store for Conrad's Legit Shop. */
 
 export type TrapId = 'duck' | 'ink' | 'cipher' | 'steal'
-export type PowerupId = 'truth' | 'shield'
+export type PowerupId = 'truth' | 'shield' | 'serum'
 
 export type ShopGearItem = {
   id: number
@@ -44,6 +44,7 @@ export const POWERUP_CAP = 3
 
 export const SHOP_POWERUPS: readonly ShopPowerupItem[] = [
   { id: 'truth', name: 'Truth lens', cost: 150, blurb: 'Exposes Norm’s hidden lie on the newest dashed row in Daily or Casual Hot Head (max 3).' },
+  { id: 'serum', name: 'Truth serum', cost: 175, blurb: 'Removes ALL of Norm’s lies for 2 Daily guesses or 3 Casual Hot Head turns (max 3).' },
   { id: 'shield', name: 'Prank shield', cost: 100, blurb: 'Cancels Norm’s active typing prank in Daily or Casual Hot Head (max 3).' },
 ]
 
@@ -114,18 +115,18 @@ export const EMPTY_SHOP: ShopState = {
   gear: [],
   traps: ['duck'],
   equippedTrap: 'duck',
-  powerups: { truth: 0, shield: 0 },
+  powerups: { truth: 0, shield: 0, serum: 0 },
   credited: [],
 }
 
 const SHOP_KEY = 'angry-shop'
 const CREDIT_LIMIT = 40
-let memoryShop: ShopState = { ...EMPTY_SHOP, gear: [], traps: ['duck'], powerups: { truth: 0, shield: 0 }, credited: [] }
+let memoryShop: ShopState = { ...EMPTY_SHOP, gear: [], traps: ['duck'], powerups: { truth: 0, shield: 0, serum: 0 }, credited: [] }
 let loadedRaw: string | null = null
 const listeners = new Set<() => void>()
 
 function sanitize(raw: unknown): ShopState {
-  if (!raw || typeof raw !== 'object') return { ...EMPTY_SHOP, gear: [], traps: ['duck'], powerups: { truth: 0, shield: 0 }, credited: [] }
+  if (!raw || typeof raw !== 'object') return { ...EMPTY_SHOP, gear: [], traps: ['duck'], powerups: { truth: 0, shield: 0, serum: 0 }, credited: [] }
   const data = raw as Partial<ShopState>
   const rage = typeof data.rage === 'number' && Number.isFinite(data.rage) && data.rage >= 0 ? Math.floor(data.rage) : 0
   const gear = Array.isArray(data.gear)
@@ -140,10 +141,11 @@ function sanitize(raw: unknown): ShopState {
   const equippedTrap = isTrapId(data.equippedTrap) && traps.includes(data.equippedTrap) ? data.equippedTrap : 'duck'
   const truth = typeof data.powerups?.truth === 'number' && data.powerups.truth > 0 ? Math.min(POWERUP_CAP, Math.floor(data.powerups.truth)) : 0
   const shield = typeof data.powerups?.shield === 'number' && data.powerups.shield > 0 ? Math.min(POWERUP_CAP, Math.floor(data.powerups.shield)) : 0
+  const serum = typeof data.powerups?.serum === 'number' && data.powerups.serum > 0 ? Math.min(POWERUP_CAP, Math.floor(data.powerups.serum)) : 0
   const credited = Array.isArray(data.credited)
     ? data.credited.filter((id): id is string => typeof id === 'string').slice(-CREDIT_LIMIT)
     : []
-  return { rage, gear, traps, equippedTrap, powerups: { truth, shield }, credited, seeded: !!data.seeded }
+  return { rage, gear, traps, equippedTrap, powerups: { truth, shield, serum }, credited, seeded: !!data.seeded }
 }
 
 function notify() {

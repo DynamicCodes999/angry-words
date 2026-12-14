@@ -37,7 +37,7 @@ export function parseMove(text: string): Move | null {
   if (text.length > 100) return null
   try {
     const { type, word } = JSON.parse(text)
-    if (type === 'hint' || type === 'truth' || type === 'new') return { type }
+    if (type === 'hint' || type === 'truth' || type === 'serum' || type === 'forfeit' || type === 'new') return { type }
     if (type === 'guess' && typeof word === 'string' && /^[a-z]{5}$/.test(word)) return { type, word }
   } catch {
     // Not JSON, so not a move.
@@ -74,7 +74,7 @@ export function parsePartyMove(text: string): PartyMove | null {
     if (typeof token !== 'string' || !/^[0-9a-f]{32}$/.test(token)) return null
     if (type === 'settings' && settings) return { type, code, token, settings }
     if (type === 'outfit' && outfit) return { type, code, token, outfit }
-    if (type === 'start' || type === 'again' || type === 'leave' || type === 'truth') return { type, code, token }
+    if (type === 'start' || type === 'again' || type === 'leave' || type === 'truth' || type === 'serum') return { type, code, token }
     // Legacy clients omit both fields. A partial turn identifier is never valid.
     const timed = round !== undefined || row !== undefined
     if (timed && (!Number.isSafeInteger(round) || round < 1 || !Number.isSafeInteger(row) || row < 0)) return null

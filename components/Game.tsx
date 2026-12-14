@@ -395,7 +395,24 @@ export function Game({ start, initialMenu }: { start: View; initialMenu?: boolea
     }
   }
 
-  function rageQuit() {
+  async function rageQuit() {
+    if (actionLock.current || busy || scene !== null) return
+    // 50% chance Rage Quit actually works and forfeits the round!
+    if (Math.random() < 0.5) {
+      actionLock.current = true
+      try {
+        sound.lose()
+        const next = await play({ type: 'forfeit' })
+        if (next) {
+          setView(next)
+          setLine({ says: 'WAIT, THAT ACTUALLY WORKED?! BYE THEN.', means: 'Your 50/50 Rage Quit actually ended the round.', look: 'laughing' })
+          slam(screen.current, 5)
+        }
+      } finally {
+        actionLock.current = false
+      }
+      return
+    }
     sound.rageQuit()
     setRageQuits(rageQuits + 1)
     complain(copy.rageQuit(rageQuits + 1))
@@ -422,6 +439,16 @@ export function Game({ start, initialMenu }: { start: View; initialMenu?: boolea
     setView(next)
     setSpotlight('lie')
     setLine({ says: 'hey! no peeking under my tiles!!', means: 'Truth lens exposed Norm’s hidden lie.', look: 'mad' })
+  }
+
+  async function useTruthSerum() {
+    if (shop.powerups.serum <= 0 || busy || scene !== null) return
+    const next = await play({ type: 'serum' })
+    if (!next) return
+    consumePowerup('serum', persistShop)
+    sound.caught()
+    setView(next)
+    setLine({ says: 'blegh! okay fine, no lies for 2 guesses!!', means: 'Truth serum turned off Norm’s lies for your next 2 guesses.', look: 'mad' })
   }
 
   function usePrankShield() {
@@ -506,6 +533,18 @@ export function Game({ start, initialMenu }: { start: View; initialMenu?: boolea
                     🔍 Truth lens ({shop.powerups.truth}/3)
                   </button>
                 )}
+                {shop.powerups.serum > 0 && (
+                  <button
+                    type="button"
+                    className="powerup-btn"
+                    data-ready="true"
+                    title="Remove all of Norm’s lies for your next 2 guesses"
+                    onClick={useTruthSerum}
+                    disabled={busy || scene !== null}
+                  >
+                    🧪 Truth serum ({shop.powerups.serum}/3)
+                  </button>
+                )}
                 {shop.powerups.shield > 0 && (
                   <button
                     type="button"
@@ -517,6 +556,11 @@ export function Game({ start, initialMenu }: { start: View; initialMenu?: boolea
                   >
                     🛡️ Prank shield ({shop.powerups.shield}/3)
                   </button>
+                )}
+                {(view.honestLeft ?? 0) > 0 && (
+                  <span className="honest-pill" role="status">
+                    🧪 Honest ({view.honestLeft} left)
+                  </span>
                 )}
               </div>
             )}

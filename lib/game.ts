@@ -25,6 +25,12 @@ export type Game = {
   hinted: boolean
   /** Row indices exposed early by a Daily Truth Lens power-up. */
   exposed?: number[]
+  /** Row indices kept 100% honest by a Truth Serum power-up. */
+  honestRows?: number[]
+  /** Remaining lie-free guesses granted by Truth Serum. */
+  honestLeft?: number
+  /** True when the player's 50% Rage Quit actually worked and forfeited the round. */
+  forfeited?: boolean
   /** Per-player secret letter on Wild Wednesday. Stays gray on every non-winning guess. */
   wild?: string
 }
@@ -65,15 +71,32 @@ export function applyMove(game: Game, move: Move): Game {
     const row = game.guesses.length - 1
     if (row < 0) throw new Nope('Guess a word first.')
     const perRow = eventOn(game.day)?.lies ?? LIES_PER_ROW
-    if (!perRow[row] || game.exposed?.includes(row)) throw new Nope('Nothing to expose on that row.')
+    if (!perRow[row] || game.honestRows?.includes(row) || game.exposed?.includes(row)) throw new Nope('Nothing to expose on that row.')
     return { ...game, exposed: [...(game.exposed ?? []), row] }
+  }
+  if (move.type === 'serum') {
+    const last = game.guesses.length - 1
+    const exposed = last >= 0 && !game.exposed?.includes(last) ? [...(game.exposed ?? []), last] : game.exposed
+    return { ...game, ...(exposed ? { exposed } : {}), honestLeft: (game.honestLeft ?? 0) + 2 }
+  }
+  if (move.type === 'forfeit') {
+    return { ...game, forfeited: true }
   }
   if (!DICTIONARY.has(move.word)) throw new Nope("that's not a word. try another.")
   if (game.daily && !ANGRY_WORDS.has(move.word)) {
     throw new Nope("Give me a word about anger or conflict.")
   }
   if (game.guesses.includes(move.word)) throw new Nope('you already tried that one.')
-  return { ...game, guesses: [...game.guesses, move.word] }
+  const nextIndex = game.guesses.length
+  const useHonest = (game.honestLeft ?? 0) > 0
+  return {
+    ...game,
+    guesses: [...game.guesses, move.word],
+    ...(useHonest ? {
+      honestLeft: (game.honestLeft ?? 0) - 1,
+      honestRows: [...(game.honestRows ?? []), nextIndex],
+    } : {}),
+  }
 }
 
 function maskWild(word: string, marks: Mark[], wild?: string): Mark[] {
@@ -97,11 +120,13 @@ export function toView(game: Game): View {
     clue: game.hinted || status !== 'playing' ? CLUES[game.answer] : null,
     answer: status === 'playing' ? null : game.answer,
     ...(status !== 'playing' && wild ? { wild } : {}),
+    ...(status === 'playing' && (game.honestLeft ?? 0) > 0 ? { honestLeft: game.honestLeft } : {}),
   }
 }
 
-function statusOf({ guesses, answer }: Game): View['status'] {
+function statusOf({ guesses, answer, forfeited }: Game): View['status'] {
   if (guesses.at(-1) === answer) return 'won'
+  if (forfeited) return 'lost'
   return guesses.length >= TRIES ? 'lost' : 'playing'
 }
 
@@ -119,8 +144,9 @@ export function mark(guess: string, answer: string): Mark[] {
 
 function rowOf(game: Game, row: number, truths?: readonly Mark[][], wild?: string): Row {
   const perRow = eventOn(game.day)?.lies ?? LIES_PER_ROW
+  const lieCount = game.honestRows?.includes(row) ? 0 : perRow[row]
   const lying = statusOf(game) === 'playing' && row === game.guesses.length - 1 && !game.exposed?.includes(row)
-  const marked = markRow(game, row, perRow[row], lying, truths, wild)
+  const marked = markRow(game, row, lieCount, lying, truths, wild)
   marked.rarity = rarityOf(marked.word)
   return marked
 }

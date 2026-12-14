@@ -50,3 +50,28 @@ export const LastGuess = memo(function LastGuess({ row }: { row?: Row }) {
     </div>
   )
 })
+
+const LIVE_SLOTS = [0, 1, 2, 3, 4]
+
+/** Real-time letter tiles showing what the active holder is currently typing. */
+export const LiveTyping = memo(function LiveTyping({ name, letters }: { name?: string; letters: string }) {
+  if (!name) return null
+  return (
+    <div className="best-guess live-typing" role="status" aria-live="polite" aria-label={letters ? `${name} is typing ${letters.toUpperCase()}` : `${name} is thinking`}>
+      <strong>Live</strong>
+      <span className="best-author" title={name}>{name}</span>
+      <span className="best-letters">
+        {LIVE_SLOTS.map(i => (
+          <span
+            key={i}
+            className="tile"
+            data-filled={letters[i] ? '' : undefined}
+            data-next={i === letters.length ? '' : undefined}
+          >
+            {letters[i] ?? ''}
+          </span>
+        ))}
+      </span>
+    </div>
+  )
+})

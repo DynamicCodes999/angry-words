@@ -83,6 +83,10 @@ export type Room = {
   usedTraps?: string[]
   /** Row indices exposed early by a Casual Truth Lens power-up. */
   exposed?: number[]
+  /** Row indices kept 100% honest by Casual Truth Serum. */
+  honestRows?: number[]
+  /** Remaining lie-free turns granted by Casual Truth Serum. */
+  honestTurns?: number
   winner: string | null
   outCount?: number
   ratedResult?: RatedSummary
@@ -430,8 +434,20 @@ export function applyMove(room: Room, player: Player, move: Exclude<PartyMove, {
       if (room.settings?.rated) throw new Nope('Power-ups are disabled in Ranked.')
       if (room.status !== 'playing' || room.ended) throw new Nope('Round is not active.')
       const last = room.guesses.length - 1
-      if (last <= 0 || room.exposed?.includes(last)) throw new Nope('Nothing to expose on that row.')
+      if (last <= 0 || last >= 5 || room.honestRows?.includes(last) || room.exposed?.includes(last)) {
+        throw new Nope('Nothing to expose on that row.')
+      }
       room.exposed = [...(room.exposed ?? []), last]
+      return
+    }
+    case 'serum': {
+      if (room.settings?.rated) throw new Nope('Power-ups are disabled in Ranked.')
+      if (room.status !== 'playing' || room.ended) throw new Nope('Round is not active.')
+      const last = room.guesses.length - 1
+      if (last > 0 && last < 5 && !room.exposed?.includes(last)) {
+        room.exposed = [...(room.exposed ?? []), last]
+      }
+      room.honestTurns = (room.honestTurns ?? 0) + 3
       return
     }
     case 'guess':
@@ -445,7 +461,12 @@ function guess(room: Room, player: Player, word: string, now: number) {
   if (!DICTIONARY.has(word)) throw new Nope("that's not a word. try another.")
   if (room.guesses.some((g) => g.word === word)) throw new Nope('somebody already tried that one.')
 
+  const guessIndex = room.guesses.length
   room.guesses.push({ word, by: player.id })
+  if ((room.honestTurns ?? 0) > 0) {
+    room.honestTurns = (room.honestTurns ?? 0) - 1
+    room.honestRows = [...(room.honestRows ?? []), guessIndex]
+  }
   const angry = ANGRY_WORDS.has(word)
   earnHeart(room, player, word === room.answer ? HEART_POINTS.solve : angry ? HEART_POINTS.angry : HEART_POINTS.pass)
   if (word === room.answer) {
@@ -453,6 +474,20 @@ function guess(room: Room, player: Player, word: string, now: number) {
     delete room.duck
     room.ended = { how: 'solved', who: player.id, answer: room.answer, at: now }
     room.holder = null
+    // In Ranked (Best of 3), solving a word wins the round and takes 1 life from your opponent.
+    if (room.settings?.rated) {
+      for (const other of room.players) {
+        if (other.id === player.id || other.out) continue
+        other.lives = Math.max(0, (other.lives ?? room.settings.lives) - 1)
+        if (other.lives === 0) {
+          other.out = true
+          other.points = 0
+          room.outCount = (room.outCount ?? 0) + 1
+          other.outOrder = room.outCount
+        }
+      }
+      if (alive(room).length < 2) finish(room)
+    }
     return
   }
   // A hot pass sends Norm back the other way. Ordinary passes can still surprise you.
@@ -536,6 +571,8 @@ function startRound(room: Room, at: number, holder: string | null) {
   delete room.duck
   delete room.usedTraps
   delete room.exposed
+  delete room.honestRows
+  delete room.honestTurns
   // The room's own shuffle of the answers, so no word comes up twice in one room.
   const words = deck(room.seed)
   Object.assign(room, {
@@ -555,6 +592,8 @@ function finish(room: Room) {
   delete room.duck
   delete room.usedTraps
   delete room.exposed
+  delete room.honestRows
+  delete room.honestTurns
   room.status = 'over'
   room.holder = null
   room.winner = alive(room)[0]?.id ?? room.ended?.who ?? null
@@ -653,8 +692,11 @@ export function toPartyView(room: Room, now: number): PartyView {
       ...(rankFlex ? { rankFlex } : {}),
     })),
     round: room.round,
-    // Keep the angry flag for the hot-pass animation.
-    rows: room.guesses.map((g, row) => ({ ...markRow(marking, row, row ? 1 : 0, playing && row === last && !room.exposed?.includes(row), truths), by: g.by })),
+    // Keep the angry flag for the hot-pass animation. Lies stop after 5 guesses or while Truth Serum is active so rounds wrap up cleanly.
+    rows: room.guesses.map((g, row) => {
+      const lieCount = row > 0 && row < 5 && !room.honestRows?.includes(row) ? 1 : 0
+      return { ...markRow(marking, row, lieCount, playing && row === last && !room.exposed?.includes(row), truths), by: g.by }
+    }),
     holder: room.holder,
     turnMs: playing ? Math.max(0, boomAt(room) - now) : null,
     rage: room.ended?.how === 'boom' ? 6 : room.status === 'lobby' ? 2 : burnt,
@@ -673,6 +715,7 @@ export function toPartyView(room: Room, now: number): PartyView {
     heckle: playing && room.heckle && now - room.heckle.at < HECKLE_SHOWS ? room.heckle : null,
     ...(playing && room.duck && { duck: { ...room.duck } }),
     ...(playing && room.usedTraps?.length ? { usedTraps: room.usedTraps } : {}),
+    ...(playing && (room.honestTurns ?? 0) > 0 ? { honestTurns: room.honestTurns } : {}),
     winner: room.winner,
     ...(room.ratedResult ? { ratedResult: room.ratedResult } : {}),
   }

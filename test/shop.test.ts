@@ -1,7 +1,7 @@
 import '../scripts/in-memory.ts'
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
-import { applyMove as applySolo, dealDaily, Nope, toView } from '../lib/game.ts'
+import { applyMove as applySolo, dealDaily, Nope, toView, type Game } from '../lib/game.ts'
 import { parseMove, parsePartyMove } from '../lib/guard.ts'
 import { preset, readOutfit, unlockedOutfit } from '../lib/outfit.ts'
 import { applyMove as applyParty, toPartyView, type Room } from '../lib/party.ts'
@@ -150,7 +150,7 @@ test('Hot Head and Ranked Heat scales with the result and how well you played', 
 })
 
 test('power-ups cap at 3 owned and can be bought again once used', () => {
-  writeShop({ ...EMPTY_SHOP, rage: 1000, powerups: { truth: 0, shield: 0 } }, false)
+  writeShop({ ...EMPTY_SHOP, rage: 1000, powerups: { truth: 0, shield: 0, serum: 0 } }, false)
   assert.equal(buyPowerup('shield', false).ok, true)
   assert.equal(buyPowerup('shield', false).ok, true)
   assert.equal(buyPowerup('shield', false).ok, true)
@@ -193,4 +193,33 @@ test('Casual Hot Head Truth Lens exposes the newest hidden lie, while Ranked blo
     () => applyParty(ranked, ranked.players[0], { type: 'truth', code: 'BCDF', token: ranked.players[0].token }, 250),
     /Ranked/,
   )
+})
+
+test('Truth Serum removes lies in Solo (2 guesses) and Casual Hot Head (3 turns), and Solo forfeit ends the round', () => {
+  let solo: Game = { id: '2026-12-10', day: '2026-12-10', daily: true, answer: 'wrath', guesses: [], hinted: false }
+  solo = applySolo(solo, { type: 'guess', word: 'anger' })
+  solo = applySolo(solo, { type: 'serum' })
+  assert.equal(toView(solo).honestLeft, 2)
+  solo = applySolo(solo, { type: 'guess', word: 'angst' })
+  assert.equal(toView(solo).rows[1].hiddenLies, 0)
+  assert.equal(toView(solo).honestLeft, 1)
+  solo = applySolo(solo, { type: 'forfeit' })
+  assert.equal(toView(solo).status, 'lost')
+
+  const casual: Room = {
+    code: 'BCDF', seed: 'serum-test', settings: DEFAULT_SETTINGS,
+    status: 'playing', host: 'a', round: 1, answer: 'wrath', guesses: [],
+    holder: 'a', direction: 1, reversed: false, fuseLit: 0, turnEndsAt: 75_000, ended: null, heckle: null, winner: null,
+    players: [
+      { id: 'a', token: 'a'.repeat(32), name: 'A', out: false, left: false, solves: 0, rating: 1000 },
+      { id: 'b', token: 'b'.repeat(32), name: 'B', out: false, left: false, solves: 0, rating: 1000 },
+    ],
+  }
+  applyParty(casual, casual.players[0], { type: 'guess', code: 'BCDF', token: casual.players[0].token, word: 'apple' }, 100)
+  applyParty(casual, casual.players[1], { type: 'serum', code: 'BCDF', token: casual.players[1].token }, 150)
+  assert.equal(toPartyView(casual, 150).honestTurns, 3)
+  applyParty(casual, casual.players[1], { type: 'guess', code: 'BCDF', token: casual.players[1].token, word: 'crane' }, 200)
+  const after = toPartyView(casual, 200)
+  assert.equal(after.rows[1].hiddenLies, 0)
+  assert.equal(after.honestTurns, 2)
 })

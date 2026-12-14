@@ -371,6 +371,21 @@ function buildShowcaseProp(item: PreviewItem, compact: boolean) {
     part(tilted, new THREE.CylinderGeometry(7, 8.5, 46, seg), wood, [0, -32, 0])
     part(tilted, new THREE.CylinderGeometry(8.5, 8.5, 8, seg), brass, [0, -12, 0])
     oval(tilted, brass, [8.5, 6, 8.5], [0, -56, 0], undefined, compact)
+  } else if (item === 'serum') {
+    // Truth serum: glowing emerald potion flask with cork stopper and rising bubbles!
+    const cork = paint('#b97e42')
+    const potion = paint('#22d97e')
+    const glow = paint('#a8ffcb', false)
+    const rim = paint('#d8f8ff')
+    const bottle = group(root, [0, 56, 0])
+    bottle.rotation.z = 0.1
+    oval(bottle, potion, [32, 30, 32], [0, -8, 0], undefined, compact)
+    oval(bottle, glow, [10, 14, 6], [-13, -4, 24], [0, 0, 0.3], compact)
+    part(bottle, new THREE.CylinderGeometry(11, 14, 22, seg), rim, [0, 26, 0])
+    part(bottle, new THREE.TorusGeometry(13.5, 3.2, 8, seg), rim, [0, 36, 0], [Math.PI / 2, 0, 0])
+    part(bottle, new THREE.CylinderGeometry(9.5, 8.5, 13, seg), cork, [0, 44, 0])
+    oval(bottle, glow, [4, 4, 4], [10, 4, 18], undefined, compact)
+    oval(bottle, glow, [3, 3, 3], [4, 16, 12], undefined, compact)
   } else {
     // Prank shield: riveted cobalt-blue & gold buckler with lightning emblem!
     const blue = paint('#2f7fd4')

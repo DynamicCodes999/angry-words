@@ -59,6 +59,11 @@ type Props = {
   out: boolean
 }
 
+const THROW_HELP: readonly string[] = [
+  'Splat Norm with a tomato to distract whoever has him.',
+  'Smash a cream pie in Norm’s face to rattle the active player.',
+]
+
 export const Heckles = memo(function Heckles({ view, me, busy, equippedTrap, onThrow, out }: Props) {
   const activeTrap = effectiveTrap(equippedTrap, !!view.settings.rated)
   const swappedForRanked = activeTrap !== equippedTrap
@@ -70,17 +75,29 @@ export const Heckles = memo(function Heckles({ view, me, busy, equippedTrap, onT
   return (
     <div className="heckles" role="group" aria-label="Throws and trap">
       <p>{prompt}</p>
-      {HECKLES.map(({ item }, i) => (
-        <button type="button" key={item} onClick={() => onThrow(i, i === DUCK ? activeTrap : undefined)}
-          className={i === DUCK ? 'duck-trap' : undefined}
-          title={i === DUCK ? (swappedForRanked ? `${trapById(equippedTrap).name} is banned in Ranked. Using Duck trap.` : trapMeta.blurb) : undefined}
-          disabled={busy || !!view.heckle || (i === DUCK && (usedMine || armed))}>
-          <svg aria-hidden="true" viewBox="0 0 64 64" fill="none" stroke="currentColor" strokeWidth="3.2" strokeLinejoin="round" strokeLinecap="round">
-            {i === DUCK ? trapIcons[activeTrap] : drawings[i]}
-          </svg>
-          {i !== DUCK ? item : usedMine ? 'Trap used' : armed ? 'Trap set' : trapMeta.name}
-        </button>
-      ))}
+      {HECKLES.map(({ item }, i) => {
+        const helpText = i === DUCK
+          ? (swappedForRanked
+            ? `${trapById(equippedTrap).name} is disabled in Ranked, so your Duck trap is active: ${trapMeta.blurb}`
+            : `${trapMeta.blurb} (Your own trap, 1 per round.)`)
+          : THROW_HELP[i]
+        return (
+          <div className="throw-slot" key={item}>
+            <button type="button" onClick={() => onThrow(i, i === DUCK ? activeTrap : undefined)}
+              className={i === DUCK ? 'duck-trap' : undefined}
+              disabled={busy || !!view.heckle || (i === DUCK && (usedMine || armed))}>
+              <svg aria-hidden="true" viewBox="0 0 64 64" fill="none" stroke="currentColor" strokeWidth="3.2" strokeLinejoin="round" strokeLinecap="round">
+                {i === DUCK ? trapIcons[activeTrap] : drawings[i]}
+              </svg>
+              {i !== DUCK ? item : usedMine ? 'Trap used' : armed ? 'Trap set' : trapMeta.name}
+            </button>
+            <span className="throw-help" tabIndex={0} role="note" aria-label={`About ${i === DUCK ? trapMeta.name : item}: ${helpText}`}>
+              ?
+              <span className="throw-tip" role="tooltip">{helpText}</span>
+            </span>
+          </div>
+        )
+      })}
     </div>
   )
 })

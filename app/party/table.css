@@ -12,8 +12,9 @@
   grid-template:
     'header header header header' auto
     'turn turn turn turn' auto
-    'view view view view' minmax(265px, 1fr)
-    '. controls board .' auto / 1fr min(48vw, 510px) min(40vw, 425px) 1fr;
+    'shared shared shared shared' auto
+    'view view view view' minmax(235px, 1fr)
+    '. controls board .' auto / 1fr min(48vw, 510px) min(40vw, 440px) 1fr;
   align-items: center;
   justify-items: center;
 }
@@ -53,11 +54,17 @@
 .game.party .tag[data-won] { background: #ffdc47; color: var(--ink); text-decoration: none }
 .party:has(.arena) header { grid-area: header; width: 100% }
 .party:has(.arena) header .game-title { font-size: clamp(32px, min(5.4vw, 7svh), 68px) }
-.room-tools, .leave { display: flex; align-items: center; gap: 8px }
+.room-tools, .leave, .leave-group { display: flex; align-items: center; gap: 8px }
 .room-tools { justify-self: end }
 .room-tools span, .leave { font-size: clamp(16px, 1.65vw, 20px); font-weight: 750 }
 .room-tools span { color: var(--ink); background: #fff5d7; padding: 4px 12px; border: 2px solid; border-radius: var(--wobble-small) }
 .leave { background: #fffaf0; padding: 8px 14px }
+.party-rage-quit {
+  padding: 7px 11px;
+  font-size: clamp(13px, 1.4vw, 16px);
+  font-weight: 850;
+  white-space: nowrap;
+}
 .turn {
   position: relative;
   overflow: hidden;
@@ -127,29 +134,50 @@
   box-shadow: 0 0 0 2px #fff;
   font-weight: 900;
 }
-.your-turn-banner {
+.your-turn-sweep {
+  position: fixed;
+  left: 0;
+  right: 0;
+  top: 42%;
+  z-index: 40;
+  margin: 0;
+  display: flex;
+  justify-content: center;
+  pointer-events: none;
+  overflow: visible;
+}
+.your-turn-sweep span {
+  display: inline-block;
+  padding: 10px 30px;
+  background: linear-gradient(180deg, #ffe55e 0%, #ffad24 100%);
+  color: var(--ink);
+  border: 4px solid var(--ink);
+  border-radius: var(--wobble-small);
+  box-shadow: 4px 6px var(--ink), 0 0 24px rgba(255, 194, 42, 0.72);
+  font-size: clamp(22px, 4vw, 36px);
+  font-weight: 950;
+  letter-spacing: 0.04em;
+  white-space: nowrap;
+  will-change: transform, opacity;
+}
+.your-turn-urgent {
   position: absolute;
   top: 8px;
   left: 50%;
   translate: -50% 0;
-  z-index: 3;
+  z-index: 4;
   margin: 0;
-  padding: 5px 15px;
-  background: #ffcf3e;
-  color: var(--ink);
-  border: 3px solid var(--ink);
+  padding: 6px 16px;
+  background: #d91e16;
+  color: #fff;
+  border: 3px solid #4f0906;
   border-radius: var(--wobble-small);
-  box-shadow: 2px 4px var(--ink);
+  box-shadow: 2px 4px #4f0906;
   font-size: clamp(15px, 2vw, 20px);
   font-weight: 900;
   letter-spacing: 0.03em;
   white-space: nowrap;
   pointer-events: none;
-}
-.your-turn-banner[data-urgent] {
-  background: #d91e16;
-  color: #fff;
-  border-color: #4f0906;
 }
 .reconnecting {
   position: absolute;
@@ -322,7 +350,7 @@
 .lobby-links { text-align: center }
 .final-panel {
   grid-column: 1 / -1;
-  grid-row: 4;
+  grid-row: 5;
   display: grid;
   grid-template-columns: 1fr 1.25fr .9fr;
   gap: 16px;
@@ -363,7 +391,68 @@
   font-size: clamp(16px, 4.3vw, 19px);
   font-weight: 750;
 }
+.throw-slot {
+  position: relative;
+  display: grid;
+  min-width: 0;
+}
+.throw-help {
+  position: absolute;
+  top: 5px;
+  right: 5px;
+  z-index: 3;
+  display: grid;
+  place-items: center;
+  width: 22px;
+  height: 22px;
+  border-radius: 50%;
+  border: 2px solid var(--ink);
+  background: #fffdf6;
+  color: var(--ink);
+  font-size: 13px;
+  font-weight: 900;
+  line-height: 1;
+  cursor: help;
+  box-shadow: 0 1.5px var(--ink);
+}
+.throw-help:hover,
+.throw-help:focus-visible {
+  background: #ffda56;
+  outline: none;
+}
+.throw-tip {
+  position: absolute;
+  bottom: calc(100% + 8px);
+  right: -6px;
+  width: min(220px, 58vw);
+  padding: 8px 10px;
+  background: #231915;
+  color: #fffdf6;
+  border: 2px solid var(--ink);
+  border-radius: 10px;
+  box-shadow: 2px 4px rgba(0, 0, 0, 0.32);
+  font-size: 13px;
+  font-weight: 650;
+  line-height: 1.3;
+  text-align: left;
+  pointer-events: none;
+  opacity: 0;
+  transform: translateY(4px);
+  transition: opacity 140ms ease, transform 140ms ease;
+  z-index: 30;
+}
+.throw-slot:first-of-type .throw-tip {
+  right: auto;
+  left: -6px;
+}
+.throw-help:hover .throw-tip,
+.throw-help:focus-visible .throw-tip {
+  opacity: 1;
+  transform: translateY(0);
+}
 .heckles button {
+  width: 100%;
+  height: 100%;
   display: grid;
   align-content: center;
   justify-items: center;
@@ -440,8 +529,8 @@
   .turn[data-urgent] { animation: urgent-bar 0.42s ease-in-out infinite alternate }
   .turn[data-mine] strong { animation: handoff .34s ease-out }
   .turn-clock[data-low] { animation: low-pulse .38s ease-in-out infinite alternate }
-  .your-turn-banner { animation: your-turn-pop 2.1s cubic-bezier(.22, 1, .36, 1) forwards }
-  .your-turn-banner[data-urgent] { animation: low-pulse .42s ease-in-out infinite alternate }
+  .your-turn-sweep span { animation: brawl-turn-sweep 2.15s cubic-bezier(.12, .8, .22, 1) forwards }
+  .your-turn-urgent { animation: low-pulse .42s ease-in-out infinite alternate }
   .play-area[data-urgent] .keyboard { animation: urgent-keys .45s ease-in-out infinite alternate }
   .final-panel { animation: panel-pop .28s cubic-bezier(.22, 1, .36, 1) }
   .reveal .heat-earned { animation: heat-pop .38s .12s cubic-bezier(.22, 1, .36, 1) backwards }
@@ -459,11 +548,14 @@
     from { box-shadow: 1px 5px #8a100a, 0 0 0 3px rgba(226, 36, 20, 0.38) }
     to { box-shadow: 1px 5px #8a100a, 0 0 0 7px rgba(226, 36, 20, 0.85) }
   }
-  @keyframes your-turn-pop {
-    0% { opacity: 0; transform: translateY(-8px) scale(0.84) rotate(-2deg) }
-    14% { opacity: 1; transform: translateY(0) scale(1.04) rotate(0.5deg) }
-    78% { opacity: 1; transform: translateY(0) scale(1) }
-    100% { opacity: 0; transform: translateY(-6px) scale(0.95) }
+  /* Brawl Stars style: fast zip in from left, slow glide across center, fast zip off right. */
+  @keyframes brawl-turn-sweep {
+    0% { opacity: 0; transform: translateX(-110vw) skewX(-14deg) scale(0.92) }
+    16% { opacity: 1; transform: translateX(-5vw) skewX(-4deg) scale(1.04) }
+    30% { opacity: 1; transform: translateX(-1.5vw) skewX(0deg) scale(1) }
+    74% { opacity: 1; transform: translateX(2vw) skewX(0deg) scale(1) }
+    86% { opacity: 1; transform: translateX(7vw) skewX(-4deg) scale(1.02) }
+    100% { opacity: 0; transform: translateX(115vw) skewX(-14deg) scale(0.92) }
   }
   @keyframes low-pulse { to { transform: scale(1.12) } }
   @keyframes panel-pop { from { transform: translateY(10px) scale(0.97); opacity: 0.4 } }
@@ -479,7 +571,8 @@
     grid-template:
       'header header' auto
       'turn turn' auto
-      'view view' minmax(205px, 1fr)
+      'shared shared' auto
+      'view view' minmax(185px, 1fr)
       'controls board' auto / minmax(0, 1.1fr) minmax(0, 1fr);
   }
   .party:has(.arena) header .game-title { font-size: clamp(28px, 6.8vw, 46px) }
@@ -495,7 +588,7 @@
   .game.party:has(.arena) {
     padding-block: 6px 12px;
     gap: 7px;
-    grid-template-rows: auto auto minmax(156px, 1fr) auto;
+    grid-template-rows: auto auto auto minmax(140px, 1fr) auto;
   }
   .party:has(.arena) header .game-title { font-size: 34px }
   .play-area { --key-height: 39px }
@@ -507,11 +600,12 @@
     grid-template:
       'header' auto
       'turn' auto
-      'view' minmax(156px, 1fr)
+      'shared' auto
+      'view' minmax(140px, 1fr)
       'board' auto
       'controls' auto / minmax(0, 1fr);
   }
-  .game.lobby.party:has(.arena) { grid-template-areas: 'header' 'turn' 'view' 'controls' 'board' }
+  .game.lobby.party:has(.arena) { grid-template-areas: 'header' 'turn' 'shared' 'view' 'controls' 'board' }
   .party:has(.arena) header .game-title { font-size: clamp(26px, 8vw, 42px) }
   .leave { gap: 3px; font-size: 14px; padding: 8px }
   .room-tools { gap: 5px }
@@ -530,7 +624,7 @@
   .game.party .tag { font-size: 11px; padding: 1px 3px }
   .lobby-controls { gap: 5px; padding: 10px 8px 4px }
   .room-actions .ticket { padding: 9px 12px 13px; gap: 4px }
-  .final-panel { grid-row: 4 / 6; grid-template-columns: minmax(0, 1fr); width: min(100%, 440px); gap: 9px }
+  .final-panel { grid-row: 5 / 7; grid-template-columns: minmax(0, 1fr); width: min(100%, 440px); gap: 9px }
   .scores { max-height: 135px }
   .scores .standings { font-size: 14px }
   .rematch { display: flex; align-items: center; justify-content: center; gap: 9px; padding: 0 }
@@ -566,8 +660,8 @@
     grid-template:
       'header header' auto
       'turn board' auto
+      'shared board' auto
       'view board' 1fr
-      'view controls' auto
       'view controls' auto / minmax(0, 1fr) minmax(265px, 43vw);
     padding-block: 5px 10px;
     gap: 5px 12px;

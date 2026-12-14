@@ -28,11 +28,11 @@ export function formatTurnTime(seconds: number): string {
   return rem ? `${mins}m ${rem}s` : `${mins}m`
 }
 
-/** Standard competitive ruleset for Rated Hot Head matches. */
+/** Standard competitive ruleset for Ranked Hot Head matches (Best of 3, 30s starting clock). */
 export const RATED_RULES = {
-  turnSeconds: 15,
+  turnSeconds: 30,
   lives: 2,
-  heartCap: 3,
+  heartCap: 2,
   pointsPerHeart: 600,
 } as const
 

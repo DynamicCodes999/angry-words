@@ -16,7 +16,7 @@ import { RoomSettingsButton } from './RoomSettings'
 import { PublicRooms } from './PublicRooms'
 import { Board } from './Board'
 import { bestVerifiedGuess } from '@/lib/bestGuess'
-import { BestGuess, LastGuess } from './BestGuess'
+import { BestGuess, LastGuess, LiveTyping } from './BestGuess'
 import { Heckles } from './Heckles'
 import { HowToPlay } from './HowToPlay'
 import { InstagramButton } from './InstagramButton'
@@ -297,6 +297,7 @@ export function Party({ code }: { code: string | null }) {
         onType={onType}
         onGuess={(word) => { cancelDraft(); return send({ type: 'guess', ...signed, ...turn, word }) }}
         onTruth={() => send({ type: 'truth', ...signed })}
+        onSerum={() => send({ type: 'serum', ...signed })}
         onHeckle={onHeckle}
         onAgain={() => send({ type: 'again', ...signed })}
         onNextRanked={nextRanked}
@@ -568,8 +569,8 @@ function LobbyControls({ onCustomize, view, me, busy, onStart, onSettings, oops 
               <strong>{myRating} <em className="tier-pill" data-tier={myTier.id}>{myTier.name}</em></strong>
             </div>
             <div>
-              <span>Lives</span>
-              <strong>{view.settings.lives} ♥</strong>
+              <span>Format</span>
+              <strong>Best of 3</strong>
             </div>
           </div>
         )}
@@ -577,7 +578,7 @@ function LobbyControls({ onCustomize, view, me, busy, onStart, onSettings, oops 
           {view.settings.rated ? (
             <strong>
               <em className="rated-badge">RANKED</em>
-              {' '}{view.settings.turnSeconds}s · {view.settings.lives} ♥ · Tricks: {trickTier.label}
+              {' '}Best of 3 · {view.settings.turnSeconds}s · Tricks: {trickTier.label}
             </strong>
           ) : (
             <>
@@ -620,6 +621,7 @@ type TableProps = {
   onType: (letters: string) => void
   onGuess: (word: string) => Promise<boolean>
   onTruth: () => Promise<boolean>
+  onSerum: () => Promise<boolean>
   onHeckle: (line: number, trap?: TrapId) => void
   onAgain: () => void
   onNextRanked: () => void
@@ -628,7 +630,7 @@ type TableProps = {
 }
 
 /** The game itself, from one player's seat. */
-function Table({ view, me, onStart, onSettings, onCustomize, oops, setOops, busy, typing, onType, onGuess, onTruth, onHeckle, onAgain, onNextRanked, onLeave, reconnecting }: TableProps) {
+function Table({ view, me, onStart, onSettings, onCustomize, oops, setOops, busy, typing, onType, onGuess, onTruth, onSerum, onHeckle, onAgain, onNextRanked, onLeave, reconnecting }: TableProps) {
   const [menu, setMenu] = useState(false)
   const seconds = useCountdown(view.nextRound?.inMs, view.round)
   const [draft, setDraft] = useState('')
@@ -838,6 +840,7 @@ function Table({ view, me, onStart, onSettings, onCustomize, oops, setOops, busy
   const activeTrick = mine && shieldedTurn !== turnKey ? view.trick : undefined
   const cipherStyle = activeTrick === 'wingdings' ? view.round + view.rows.length : undefined
   const canUseTruth = !view.settings.rated && !view.ended && shop.powerups.truth > 0 && Boolean(lastRoomRow?.hiddenLies)
+  const canUseSerum = !view.settings.rated && !view.ended && shop.powerups.serum > 0
   const canUseShield = !view.settings.rated && mine && !view.ended && shop.powerups.shield > 0 && Boolean(activeTrick)
   function usePartyShield() {
     if (!canUseShield) return
@@ -852,6 +855,28 @@ function Table({ view, me, onStart, onSettings, onCustomize, oops, setOops, busy
       sound.caught()
     }
   }
+  async function usePartySerum() {
+    if (!canUseSerum || busy) return
+    if (await onSerum()) {
+      consumePowerup('serum', persistShop)
+      sound.caught()
+    }
+  }
+  function partyRageQuit() {
+    if (busy) return
+    if (Math.random() < 0.5) {
+      sound.boom()
+      onLeave()
+      return
+    }
+    sound.rageQuit()
+    slam(screen.current, 4)
+    setOops({
+      says: 'nah, rage quit machine broke. you’re staying.',
+      means: '50/50 Rage Quit failed! Press again if you dare.',
+      look: 'laughing',
+    })
+  }
   const clockLabel = timeLeft >= 60 ? `${Math.floor(timeLeft / 60)}:${String(timeLeft % 60).padStart(2, '0')}` : `${timeLeft}s`
   return (
     <main className={lobby ? "game party lobby" : "game party match"} data-over={over || undefined} ref={screen}
@@ -859,9 +884,22 @@ function Table({ view, me, onStart, onSettings, onCustomize, oops, setOops, busy
       data-prank={activeTrick}
       data-letters={activeTrick ? draft.length : undefined}>
       <header>
-        <button type="button" className="leave" disabled={busy} onClick={onLeave}>
-          <Mark name="back" /> Leave
-        </button>
+        <div className="leave-group">
+          <button type="button" className="leave" disabled={busy} onClick={onLeave}>
+            <Mark name="back" /> Leave
+          </button>
+          {!lobby && !over && (
+            <button
+              type="button"
+              className="rage-quit party-rage-quit"
+              disabled={busy}
+              title="50% chance this actually boots you out of the match!"
+              onClick={partyRageQuit}
+            >
+              Rage quit
+            </button>
+          )}
+        </div>
         <GameTitle party onMenu={() => { setStamp(null); setMenu(true) }} />
         <div className="room-tools">
           <span>{lobby ? view.players.length + ' of ' + view.settings.seats : 'Round ' + view.round}</span>
@@ -890,8 +928,13 @@ function Table({ view, me, onStart, onSettings, onCustomize, oops, setOops, busy
         <div className="sightline">
           {reconnecting && <p className="reconnecting" role="status">Reconnecting…</p>}
           {mine && !over && !view.ended && (
-            <p className="your-turn-banner" key={turnKey} data-urgent={urgent || undefined} aria-hidden="true">
-              {urgent ? `⏰ HURRY! ${timeLeft}s LEFT!` : bounced ? '🦆 YOUR TURN AGAIN!' : '⚡ YOUR TURN!'}
+            <p className="your-turn-sweep" key={turnKey} aria-hidden="true">
+              <span>{bounced ? '🦆 YOUR TURN AGAIN!' : '⚡ YOUR TURN!'}</span>
+            </p>
+          )}
+          {urgent && !over && !view.ended && (
+            <p className="your-turn-urgent" aria-hidden="true">
+              ⏰ HURRY! {timeLeft}s LEFT!
             </p>
           )}
           {view.status === 'playing' && view.settings.heartCap > 1 && self && !out &&
@@ -906,6 +949,18 @@ function Table({ view, me, onStart, onSettings, onCustomize, oops, setOops, busy
         </div>
         <Stage rage={view.rage} look={line.look} says={line.says} view={view} me={me} stamp={stamp} />
       </div>
+      {!lobby && !over && !view.ended && (groupBest || lastOtherRow || !mine || (view.honestTurns ?? 0) > 0) && (
+        <div className="shared-bar" aria-label="Group clues and live typing">
+          <BestGuess rows={allRows} />
+          <LastGuess row={lastOtherRow} />
+          {!mine && <LiveTyping name={nameOf(view.holder)} letters={typing} />}
+          {(view.honestTurns ?? 0) > 0 && (
+            <span className="honest-pill" role="status">
+              🧪 Honest ({view.honestTurns} left)
+            </span>
+          )}
+        </div>
+      )}
       {lobby ? (
         <LobbyControls {...{ view, me, busy, onStart, onCustomize, onSettings, oops }} />
       ) : over ? (
@@ -921,12 +976,6 @@ function Table({ view, me, onStart, onSettings, onCustomize, oops, setOops, busy
                 ? <p key={view.heckle?.at}>{thrower} threw a {heckle.item.toLowerCase()}! “{heckle.shout}”</p>
                 : (!view.clue || oops) && line.means && <p>{line.means}</p>}
             </div>}
-            {!view.ended && (groupBest || lastOtherRow) && (
-              <div className="shared-strips">
-                <BestGuess rows={allRows} />
-                <LastGuess row={lastOtherRow} />
-              </div>
-            )}
             <div className="history" ref={history}>
               {myRows.length > 0 || mine ? (
                 <>
@@ -958,7 +1007,7 @@ function Table({ view, me, onStart, onSettings, onCustomize, oops, setOops, busy
             </div>
           ) : mine ? (
             <div className="party-keys">
-              {!view.settings.rated && (shop.powerups.truth > 0 || shop.powerups.shield > 0) && (
+              {!view.settings.rated && (shop.powerups.truth > 0 || shop.powerups.serum > 0 || shop.powerups.shield > 0) && (
                 <div className="party-powerups" role="group" aria-label="Power-ups">
                   {shop.powerups.truth > 0 && (
                     <button
@@ -970,6 +1019,18 @@ function Table({ view, me, onStart, onSettings, onCustomize, oops, setOops, busy
                       onClick={usePartyTruth}
                     >
                       🔍 Truth lens ({shop.powerups.truth}/3)
+                    </button>
+                  )}
+                  {shop.powerups.serum > 0 && (
+                    <button
+                      type="button"
+                      className="powerup-btn party-shield"
+                      disabled={busy || !canUseSerum}
+                      data-ready={canUseSerum ? 'true' : undefined}
+                      title="Remove ALL of Norm’s lies for the next 3 turns"
+                      onClick={usePartySerum}
+                    >
+                      🧪 Truth serum ({shop.powerups.serum}/3)
                     </button>
                   )}
                   {shop.powerups.shield > 0 && (

@@ -43,9 +43,11 @@ export type View = {
   answer: string | null
   /** Secret wild letter on Wild Wednesday. Omitted until the game is over. */
   wild?: string
+  /** Remaining lie-free guesses granted by a Truth Serum power-up. */
+  honestLeft?: number
 }
 
-export type Move = { type: 'guess'; word: string } | { type: 'hint' } | { type: 'truth' } | { type: 'new' }
+export type Move = { type: 'guess'; word: string } | { type: 'hint' } | { type: 'truth' } | { type: 'serum' } | { type: 'forfeit' } | { type: 'new' }
 
 /** Rubber duck's index in HECKLES. */
 export const DUCK = 2
@@ -107,6 +109,8 @@ export type PartyView = {
   duck?: { from: string; target: string; phase: 'armed' | 'bounced' | 'spent'; kind?: TrapId }
   /** Player IDs who have already spent their own personal trap this round. */
   usedTraps?: string[]
+  /** Remaining lie-free turns in Casual Hot Head granted by Truth Serum. */
+  honestTurns?: number
   winner: string | null
   /** Settled Elo deltas after a Rated match finishes. */
   ratedResult?: RatedSummary
@@ -126,7 +130,7 @@ export type PartyMove =
   | { type: 'publicJoin'; listing: string; name: string; outfit?: Outfit; auto?: boolean }
   | { type: 'join'; code: string; name: string; outfit?: Outfit; auto?: boolean }
   | { type: 'outfit'; code: string; token: string; outfit: Outfit }
-  | { type: 'start' | 'again' | 'leave' | 'truth'; code: string; token: string }
+  | { type: 'start' | 'again' | 'leave' | 'truth' | 'serum'; code: string; token: string }
   | { type: 'guess'; code: string; token: string; word: string; round?: number; row?: number }
   | { type: 'heckle'; code: string; token: string; line: number; trap?: TrapId; target?: string; round?: number; row?: number }
   | { type: 'draft'; code: string; token: string; letters: string; round?: number; row?: number }

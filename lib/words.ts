@@ -1079,6 +1079,9 @@ trank tranq trapt tsked tumor turds tusks twats ulcer umped unlaw unrip usury ve
 vomit wacko wacks wacky wager wanks warps wasps weary weepy welch welsh wench whang whelm whipt
 whore widow wiled wilts wiper wipes woful wolfs wonks wonky woozy worse wrick wussy yacks yappy
 yawps yechs yobbo yocks yokel yucks yucky yukky zilch zingy zombi zonks
+yeets stans karen pwned bruhs chads incel hatin fakin sussy malds dawgs thots cucks laggy buggy
+farty gyatt skibi zesty glaze doxed doxes ratio based beefy barfs weird corny coped copes booze
+gamer nooby twerk vapes memes moggs
 `.trim().split(/\s+/)
 
 export const ANGRY_WORDS = new Set([...ANSWERS, ...EXTRA_ANGRY_WORDS])

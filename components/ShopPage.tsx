@@ -134,6 +134,15 @@ function ShopIcon({ kind }: { kind: string }) {
           <path d="M10 11.5a4 4 0 0 1 4-2" fill="none" stroke="#fff" strokeWidth="2" strokeLinecap="round" />
         </svg>
       )
+    case 'serum':
+      return (
+        <svg viewBox="0 0 32 32" aria-hidden="true">
+          <rect x="13" y="4" width="6" height="4.5" rx="1" fill="#c28342" stroke="#231917" strokeWidth="2" />
+          <path d="M12.5 8.5h7v4l5.5 7.5c1.4 2 0 5-2.5 5h-13c-2.5 0-3.9-3-2.5-5l5.5-7.5Z" fill="#23d67d" stroke="#231917" strokeWidth="2.3" strokeLinejoin="round" />
+          <circle cx="13" cy="20" r="1.8" fill="#c8ffe1" />
+          <circle cx="18.5" cy="18.5" r="1.3" fill="#c8ffe1" />
+        </svg>
+      )
     default: // shield
       return (
         <svg viewBox="0 0 32 32" aria-hidden="true">

@@ -65,8 +65,9 @@ test('ratedQuickplay pairs players, settles ratings atomically once on timeout, 
   assert.ok(first.seat)
   assert.equal(first.view.settings.rated, true)
   assert.equal(first.view.settings.seats, 2)
-  assert.equal(first.view.settings.turnSeconds, 15)
+  assert.equal(first.view.settings.turnSeconds, 30)
   assert.equal(first.view.settings.lives, 2)
+  assert.equal(first.view.settings.heartCap, 2)
   assert.equal(first.view.players[0].rating, STARTING_RATING)
   assert.ok((await candidates(now)).some(c => c.code === first.seat!.code && c.settings.rated))
 
@@ -76,9 +77,9 @@ test('ratedQuickplay pairs players, settles ratings atomically once on timeout, 
   assert.equal(second.view.code, first.seat.code)
   assert.equal(second.view.players.length, 2)
 
-  // Start the match and let turns alternate until one player loses both lives (3 timeouts).
+  // Start the match and let turns alternate until one player loses both lives (3 timeouts = Best of 3).
   await act({ type: 'start', code: first.seat.code, token: first.seat.token }, now + 1000, { id: idA })
-  const endAt = now + 1000 + 3 * 15_000 + 2 * 6_000 + 100
+  const endAt = now + 1000 + 3 * 30_000 + 2 * 6_000 + 100
   const seen1 = await lookAt(first.seat.code, endAt)
   assert.ok(seen1)
   assert.equal(seen1.view.status, 'over')
@@ -213,13 +214,15 @@ test('ranked rooms reject settings edits and scale Norm tricks by Elo tier (plus
   assert.ok(casualHits >= 3, `expected casual Hot Head tricks, got ${casualHits}/40`)
 })
 
-test('high-Elo Ranked speeds up the turn clock, unlocks 3D flex tiers, tracks 3+ win streaks and pays streak bounties', () => {
-  // Faster clock at Furious (12s) and Meltdown (10s).
-  assert.equal(rankedTurnSeconds(1000), 15)
-  assert.equal(rankedTurnSeconds(1449), 15)
-  assert.equal(rankedTurnSeconds(1450), 12)
-  assert.equal(rankedTurnSeconds(1699), 12)
-  assert.equal(rankedTurnSeconds(1700), 10)
+test('high-Elo Ranked speeds up the turn clock from 30s, unlocks 3D flex tiers, tracks 3+ win streaks and pays streak bounties', () => {
+  // Starting Elo gets 30s, stepping down at Heated (25s), Furious (20s), and Meltdown (15s).
+  assert.equal(rankedTurnSeconds(1000), 30)
+  assert.equal(rankedTurnSeconds(1249), 30)
+  assert.equal(rankedTurnSeconds(1250), 25)
+  assert.equal(rankedTurnSeconds(1449), 25)
+  assert.equal(rankedTurnSeconds(1450), 20)
+  assert.equal(rankedTurnSeconds(1699), 20)
+  assert.equal(rankedTurnSeconds(1700), 15)
 
   // Ranked-exclusive 3D cosmetics unlock by peak rating.
   assert.equal(flexFor(1249, 5), undefined)
@@ -248,7 +251,7 @@ test('high-Elo Ranked speeds up the turn clock, unlocks 3D flex tiers, tracks 3+
     ],
   }
   const view = toPartyView(highRoom, 0)
-  assert.equal(view.settings.turnSeconds, 10)
+  assert.equal(view.settings.turnSeconds, 15)
   assert.equal(view.players[0].winStreak, 4)
   assert.equal(view.players[0].rankFlex, 'meltdown')
   assert.equal(view.players[1].winStreak, undefined)

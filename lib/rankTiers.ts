@@ -73,11 +73,12 @@ export function flexFor(peak: number, games = 1): RankFlex | undefined {
   return undefined
 }
 
-/** High-Elo Ranked matches speed up the turn clock: 15s -> 12s (Furious) -> 10s (Meltdown). */
+/** Ranked turn clock starts at 30s and speeds up as your Elo climbs: 30s -> 25s (Heated) -> 20s (Furious) -> 15s (Meltdown). */
 export function rankedTurnSeconds(rating: number): number {
-  if (rating >= 1700) return 10
-  if (rating >= 1450) return 12
-  return 15
+  if (rating >= 1700) return 15
+  if (rating >= 1450) return 20
+  if (rating >= 1250) return 25
+  return 30
 }
 
 export type PartyTrick = 'flip' | 'mirror' | 'blackout' | 'ink' | 'echo' | 'wingdings'
