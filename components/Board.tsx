@@ -16,13 +16,14 @@ type Props = {
   echo?: boolean
   cipher?: number
   room?: boolean
+  exposedRow?: number
   calls?: Calls
   onCall?: (column: number) => void
 }
 
 /** Keep row keys stable when another guess arrives. */
-export const Board = memo(function Board({ rows, draft, size = 6, bonus = 0, active = true, invalid = 0, echo = false, cipher, room = false, calls, onCall }: Props) {
-  const justExposed = rows.length - 2
+export const Board = memo(function Board({ rows, draft, size = 6, bonus = 0, active = true, invalid = 0, echo = false, cipher, room = false, exposedRow, calls, onCall }: Props) {
+  const justExposed = exposedRow ?? rows.length - 2
   return (
     <div className="board" role="group" aria-label={room ? 'Room guesses' : 'Your guesses'}>
       {Array.from({ length: size }, (_, n) => {

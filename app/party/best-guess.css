@@ -36,7 +36,7 @@
 /* The pinned strip takes the place of the oldest visible row. Keep the
    current guess and draft together except on the shortest screens. */
 @media (min-width: 1050px) {
-  .best-guess + .history { --rows: 2 }
+  .best-guess + .history { --rows: 3 }
 }
 @media (max-height: 370px) and (orientation: landscape) {
   .best-guess + .history { --rows: 1 }

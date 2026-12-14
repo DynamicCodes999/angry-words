@@ -961,9 +961,9 @@ body::after {
   background: radial-gradient(ellipse at center, transparent 42%, rgba(220, 30, 14, 0.48) 82%, rgba(160, 8, 4, 0.84) 100%);
   box-shadow: inset 0 0 110px 22px rgba(200, 16, 8, 0.45);
 }
-body:has(.game[data-rage~='4'])::after { opacity: 0.38 }
-body:has(.game[data-rage~='5'])::after { opacity: 0.82 }
-body:has(.game[data-rage~='6'])::after { opacity: 1 }
+body:has(.game:not(.party)[data-rage~='4'])::after { opacity: 0.38 }
+body:has(.game:not(.party)[data-rage~='5'])::after { opacity: 0.82 }
+body:has(.game:not(.party)[data-rage~='6'])::after { opacity: 1 }
 
 /* High-rage chaos: burning speech bubble, sizzling title, glowing active row, and screen quake. */
 .game[data-rage~='5'] .speech {
@@ -975,8 +975,8 @@ body:has(.game[data-rage~='6'])::after { opacity: 1 }
   box-shadow: 0 3px #b81a10, 0 0 10px rgba(244, 83, 28, 0.35);
 }
 @media (prefers-reduced-motion: no-preference) {
-  body:has(.game[data-rage~='5'])::after { animation: rage-vignette 0.95s ease-in-out infinite alternate }
-  body:has(.game[data-rage~='6'])::after { animation: rage-vignette-max 0.55s ease-in-out infinite alternate }
+  body:has(.game:not(.party)[data-rage~='5'])::after { animation: rage-vignette 0.95s ease-in-out infinite alternate }
+  body:has(.game:not(.party)[data-rage~='6'])::after { animation: rage-vignette-max 0.55s ease-in-out infinite alternate }
   .game:not(.party)[data-rage~='5']:not(:has(.results)) header .game-title {
     animation: title-sizzle 220ms steps(2) infinite;
   }

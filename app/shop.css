@@ -195,6 +195,8 @@ button.powerup-btn.party-shield {
 button.powerup-btn.party-shield {
   background: linear-gradient(180deg, #ffe577, #ffbe3b);
 }
-.party-keys { display: grid; gap: 6px; width: 100%; justify-items: center }
+.party-keys { display: grid; gap: 6px; width: 100%; justify-items: stretch }
+.party-keys .keyboard { width: 100% }
+.party-keys button.powerup-btn.party-shield { justify-self: center }
 .asks button.powerup-btn:hover:not(:disabled),
 button.powerup-btn.party-shield:hover:not(:disabled) { background: #ffe993 }

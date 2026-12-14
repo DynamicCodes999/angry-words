@@ -2,8 +2,10 @@ import '../scripts/in-memory.ts'
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
 import { bestVerifiedGuess } from '../lib/bestGuess.ts'
+import { partyLine } from '../lib/copy.ts'
 import { mark, markRow } from '../lib/game.ts'
-import type { Row } from '../lib/types.ts'
+import { preset } from '../lib/outfit.ts'
+import type { PartyView, Row } from '../lib/types.ts'
 
 function verified(word: string): Row {
   return { word, marks: mark(word, 'fires'), hiddenLies: 0, lies: [], angry: false }
@@ -48,4 +50,38 @@ test('exposing a real Hot Head lie ranks the corrected tiles without altering hi
   assert.equal(best, exposed)
   assert.ok(!JSON.stringify(best).includes(game.answer))
   assert.deepEqual(history, before)
+})
+
+test('partyLine does not leak another player’s guessed word to other seats', () => {
+  const base = {
+    code: 'ABCD',
+    status: 'playing',
+    host: 'a',
+    settings: { seats: 4, public: false, turnSeconds: 20, lives: 3, heartCap: 3, pointsPerHeart: 300, rated: false },
+    players: [
+      { id: 'a', name: 'Ava', out: false, left: false, lives: 3, points: 0, passes: 1, solves: 0, outfit: preset(0) },
+      { id: 'b', name: 'Ben', out: false, left: false, lives: 3, points: 0, passes: 0, solves: 0, outfit: preset(1) },
+      { id: 'c', name: 'Cal', out: false, left: false, lives: 3, points: 0, passes: 0, solves: 0, outfit: preset(2) },
+    ],
+    round: 1,
+    rows: [{ ...verified('anger'), angry: true, by: 'a' }],
+    holder: 'b',
+    turnMs: 15_000,
+    rage: 2,
+    faking: false,
+    reversed: false,
+    dropped: true,
+    clue: null,
+    ended: null,
+    nextRound: null,
+    heckle: null,
+    winner: null,
+  } satisfies PartyView
+
+  const otherSees = partyLine(base, 'c')
+  assert.ok(!otherSees.says.includes('ANGER'))
+  assert.ok(!(otherSees.means ?? '').includes('ANGER'))
+
+  const authorSees = partyLine(base, 'a')
+  assert.ok(authorSees.says.includes('ANGER'))
 })

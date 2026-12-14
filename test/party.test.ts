@@ -206,6 +206,25 @@ test('the room knows when it next changes on its own', () => {
   assert.equal(wakeAt(r, 40_000), null)
 })
 
+test('ordinary passes move strictly clockwise and back-to-back hot passes do not ping-pong two players', () => {
+  const r = room(['a', 'b', 'c'])
+  const order: string[] = [r.holder!]
+  for (const word of ['crane', 'petal', 'cloud', 'music', 'piano', 'apple']) {
+    guess(r, r.holder!, word)
+    assert.equal(r.reversed, false)
+    order.push(r.holder!)
+  }
+  assert.deepEqual(order, ['a', 'b', 'c', 'a', 'b', 'c', 'a'])
+
+  // First hot pass from 'a' reverses to 'c'; an immediate hot pass from 'c' continues to 'b' instead of bouncing back to 'a'.
+  guess(r, 'a', 'anger')
+  assert.equal(r.holder, 'c')
+  assert.equal(r.reversed, true)
+  guess(r, 'c', 'angst')
+  assert.equal(r.holder, 'b')
+  assert.equal(r.reversed, false)
+})
+
 test('a hot pass reverses the order with three players, and scrambles the next keyboard even with two', () => {
   for (const ids of [['a', 'b'], ['a', 'b', 'c']]) {
     const r = room(ids)

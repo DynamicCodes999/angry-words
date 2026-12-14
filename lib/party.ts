@@ -450,7 +450,8 @@ function guess(room: Room, player: Player, word: string, now: number) {
     room.turnEndsAt = now + turnLength(room)
     return
   }
-  const reverse = angry || roll(room.seed, room.round, room.guesses.length, 'turn') % 100 < 15
+  // A hot pass (angry word) reverses direction, but never twice in a row so Norm does not ping-pong two players.
+  const reverse = angry && !room.reversed
   room.reversed = alive(room).length > 2 && reverse
   if (room.reversed) room.direction = room.direction === 1 ? -1 : 1
   passToNext(room, player.id, now)
@@ -525,6 +526,7 @@ function startRound(room: Room, at: number, holder: string | null) {
     answer: words[(room.round - 1) % words.length],
     guesses: [],
     holder,
+    direction: 1 as const,
     reversed: false,
     heckle: null,
     fuseLit: at,

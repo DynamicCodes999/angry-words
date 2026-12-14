@@ -15,6 +15,7 @@ import type { RoomSettings } from '@/lib/roomSettings'
 import { RoomSettingsButton } from './RoomSettings'
 import { PublicRooms } from './PublicRooms'
 import { Board } from './Board'
+import { bestVerifiedGuess } from '@/lib/bestGuess'
 import { BestGuess } from './BestGuess'
 import { Heckles } from './Heckles'
 import { HowToPlay } from './HowToPlay'
@@ -669,10 +670,16 @@ function Table({ view, me, onStart, onSettings, onCustomize, oops, setOops, busy
   const self = view.players.find(p => p.id === me)
   const out = self?.out
   const nameOf = (id: string | null) => view.players.find((p) => p.id === id)?.name
-  const rows = useMemo(() => view.rows.map((row) => ({
+  const allRows = useMemo(() => view.rows.map((row) => ({
     ...row,
     by: view.players.find((p) => p.id === (row.by ?? null))?.name,
   })), [view.rows, view.players])
+  const groupBest = useMemo(() => bestVerifiedGuess(allRows), [allRows])
+  const myRows = useMemo(() => view.rows
+    .filter((row) => row.by === me)
+    .map((row) => ({ ...row, by: undefined })), [view.rows, me])
+  const keyboardRows = useMemo(() => (groupBest ? [...myRows, groupBest] : myRows), [myRows, groupBest])
+  const justExposedMine = view.rows.length >= 2 && view.rows.at(-2)?.by === me ? myRows.length - 1 : -1
   const commentary = useMemo(() => partyLine(view, me), [view, me])
   const line = oops ?? commentary
 
@@ -874,11 +881,26 @@ function Table({ view, me, onStart, onSettings, onCustomize, oops, setOops, busy
                 ? <p key={view.heckle?.at}>{thrower} threw a {heckle.item.toLowerCase()}! “{heckle.shout}”</p>
                 : (!view.clue || oops) && line.means && <p>{line.means}</p>}
             </div>}
-            {!view.ended && <BestGuess rows={rows} />}
+            {!view.ended && <BestGuess rows={allRows} />}
             <div className="history" ref={history}>
-              <Board rows={rows} draft={mine ? draft : typing} room active={mine} invalid={mine ? invalid : 0}
-                echo={activeTrick === 'echo'} cipher={cipherStyle}
-                size={view.ended ? rows.length : rows.length + 1} />
+              {myRows.length > 0 || mine ? (
+                <>
+                  <p className="my-board-label">Your guesses</p>
+                  <Board
+                    rows={myRows}
+                    draft={mine ? draft : ''}
+                    room
+                    exposedRow={justExposedMine}
+                    active={mine}
+                    invalid={mine ? invalid : 0}
+                    echo={activeTrick === 'echo'}
+                    cipher={cipherStyle}
+                    size={view.ended ? myRows.length : mine ? myRows.length + 1 : myRows.length}
+                  />
+                </>
+              ) : !view.ended ? (
+                <p className="my-board-empty">Your guesses will appear here on your turn.</p>
+              ) : null}
             </div>
           </div>
           {view.ended ? (
@@ -896,7 +918,7 @@ function Table({ view, me, onStart, onSettings, onCustomize, oops, setOops, busy
                   🛡️ Use Prank shield ({shop.powerups.shield}/3)
                 </button>
               )}
-              <Keyboard rows={activeTrick === 'blackout' ? [] : view.rows} disabled={busy} ready={draft.length === 5}
+              <Keyboard rows={activeTrick === 'blackout' ? [] : keyboardRows} disabled={busy} ready={draft.length === 5}
                 dropped={view.dropped} cipher={cipherStyle} onPress={onKeyPress} />
             </div>
           ) : (
