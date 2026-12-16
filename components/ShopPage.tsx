@@ -29,20 +29,20 @@ import { InstagramButton } from './InstagramButton'
 
 const TAB_QUIPS: Record<ShopTab, string> = {
   gear: "Try it on the podium. Looking legit costs extra, pal.",
-  traps: "Click any trap to inspect it! Ranked bans the nastiest ones.",
-  powerups: "Need an edge on Norm? Bring me more Heat.",
+  traps: "Click a trap to check it out. Ranked bans the dirtiest ones.",
+  powerups: "Want an edge on Norm? Bring me more Heat.",
 }
 
 const SALE_QUIPS = [
   "Sold! No refunds, no receipts, no eye contact.",
   "Cha-ching! Pleasure taking your Heat.",
-  "100% legit. Fell right off the back of a truck.",
+  "100% legit. Fresh off the back of a totally normal truck.",
   "A real steal. Mostly for me.",
 ]
 
 const STINGY_QUIPS = [
-  "Short on Heat? Go lose your temper and come back.",
-  "No credit, pal. Earn more Heat first.",
+  "Short on Heat? Go win a round and come back.",
+  "No credit, pal. Come back when you've got the Heat.",
 ]
 
 /** Hand-inked cartoon preview thumbnail icons for every item in Conrad's Legit Shop. */

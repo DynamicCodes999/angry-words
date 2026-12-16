@@ -441,7 +441,7 @@ export function Game({ start, initialMenu }: { start: View; initialMenu?: boolea
         const next = await play({ type: 'forfeit' })
         if (next) {
           setView(next)
-          setLine({ says: 'WAIT, THAT ACTUALLY WORKED?! BYE THEN.', means: 'Your 50/50 Rage Quit actually ended the round.', look: 'laughing' })
+          setLine({ says: 'WAIT, THAT ACTUALLY WORKED?! BYE THEN.', means: 'Whoa, the 50/50 Rage Quit actually worked.', look: 'laughing' })
           slam(screen.current, 5)
         }
       } finally {
@@ -641,28 +641,28 @@ export function Game({ start, initialMenu }: { start: View; initialMenu?: boolea
             <div className="bluff-modal bluff-quit" role="status">
               <span className="bluff-spinner" aria-hidden="true" />
               <strong>Host disconnected</strong>
-              <p>Norm left the session. Searching for a replacement host…</p>
+              <p>Norm walked out. Looking for another host…</p>
             </div>
           )}
           {scene?.effect === 'ban' && (
             <div className="bluff-modal bluff-ban" role="alert">
               <span className="bluff-code">ERROR 403 · ACCOUNT SUSPENDED</span>
-              <strong>You have been banned from Angry Words</strong>
-              <p>Reason: Repeatedly submitting terrible 5-letter guesses. Appeal window: Closed.</p>
+              <strong>You&apos;ve been banned from Angry Words</strong>
+              <p>Reason: That guess was so bad our servers flagged it. Appeal denied.</p>
             </div>
           )}
           {scene?.effect === 'tax' && (
             <div className="bluff-modal bluff-tax" role="status">
-              <span className="bluff-code">HEAT GARNISHMENT NOTICE</span>
-              <strong>Balance seized: -100% Heat</strong>
-              <p>Norm collected your Heat for rent and emotional damages.</p>
+              <span className="bluff-code">HEAT GARNISHMENT</span>
+              <strong>Balance wiped: -100% Heat</strong>
+              <p>Norm took your Heat for rent and emotional damages.</p>
             </div>
           )}
           {scene?.effect === 'spoiler' && (
             <div className="bluff-modal bluff-spoiler" role="status">
-              <span className="bluff-code">ROUND VOIDED · ANSWER LEAKED</span>
+              <span className="bluff-code">ROUND VOIDED · WORD LEAKED</span>
               <AnswerTiles word="pizza" />
-              <p>Host spoiled today&apos;s word. Closing puzzle…</p>
+              <p>Norm spoiled today&apos;s word. Closing puzzle…</p>
             </div>
           )}
         </div>
@@ -685,7 +685,7 @@ export function Game({ start, initialMenu }: { start: View; initialMenu?: boolea
             </div>
             <h2>{scene.effect === 'win' ? `You got it in ${rows.length}!` : 'Norm wins this one'}</h2>
             <AnswerTiles word={scene.effect === 'win' ? (rows.at(-1)?.word ?? 'wrath') : 'sloth'} />
-            <p>{scene.effect === 'win' ? 'Clean solve. Updating your streak…' : 'Out of guesses. Better luck tomorrow.'}</p>
+            <p>{scene.effect === 'win' ? 'Nice solve. Saving your streak…' : 'Out of tries. Come back tomorrow.'}</p>
             <div className="actions">
               <button type="button" className="primary" disabled>{view.daily ? 'Play practice' : 'Next word'}</button>
               <button type="button" disabled>Share</button>

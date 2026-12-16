@@ -22,16 +22,15 @@ export function HowToPlay({ menu = false, party = false }: { menu?: boolean; par
         <h2 id="how-to-play">{party ? 'How Hot Head works' : 'How to play'}</h2>
         {party ? (
           <ol className="rules">
-            <li>Use Quickplay to find a waiting group, pick a public room or enter a friend’s code. Try Ranked 1v1 for fixed 2-life duels (15s clock, speeding up to 12s at Furious and 10s at Meltdown). Climb to Heated (1250+), Furious (1450+), and Meltdown (1700+) to unlock a Halo, Gold Tie, and Orbiting Sparks, and win 3+ Ranked matches in a row to light a fire streak on your name tag.</li>
-            <li>Hosting a casual room? It starts private. Open Room settings in the lobby to change the rules or choose Public so anyone can join.</li>
-            <li>Everyone shares one secret word. When Norm lands on you, enter a new five-letter word to pass him on.</li>
-            <li>After two guesses, the star pins the earlier word with the most real greens. Yellows break ties. The newest guess has to wait for the next one.</li>
-            <li>Play an angry word like WRATH to put the next player’s keys in ABC order (and reverse direction with 3+ players). Norm also pulls classic tricks like upside-down rows, backwards typing, ink spills, hidden key colors, and rare symbol fonts. In Ranked, higher Elo makes Norm pull tricks more often.</li>
-            <li>You get 20 seconds by default. Run out of time and you lose a heart. Lose your last one and you’re out. Rejected guesses don’t reset the clock.</li>
-            <li>Below the heart cap, earn 50 Heat per pass, 100 for an angry pass or 250 for a solve. Check Room settings for the Heat needed to earn a heart.</li>
-            <li>Waiting or out? Throw something at Norm. The room gets one throw every three seconds.</li>
-            <li>Once per round, drop your equipped trap (Duck trap by default, or swap it in Conrad&apos;s Legit Shop for Ink bomb, Cipher hex, or Time thief). Casual-only traps are disabled in Ranked.</li>
-            <li>Solve the word to save everyone this round. The last player standing wins.</li>
+            <li>Jump into Quickplay, browse public rooms, or type a friend’s code. Want stakes? Play Ranked 1v1 (Best of 3, clock starts at 30s and drops to 25s, 20s, and 15s as your Elo climbs). Hit Heated (1250+), Furious (1450+), and Meltdown (1700+) to unlock a Halo, Gold Tie, and Orbiting Sparks, and win 3+ in a row to light a fire streak on your name tag.</li>
+            <li>Hosting a casual room? It starts private. Open Room settings in the lobby to tweak the clock, lives, or flip it to Public.</li>
+            <li>Everyone shares one secret word. When Norm lands on you, type a new five-letter word to pass him along.</li>
+            <li>Your guesses stay on your own board, while the top bar pins the group’s Best guess and the Last guess so everyone stays in the loop.</li>
+            <li>Play an angry word like WRATH to knock the next player’s keys into ABC order (and flip turn direction with 3+ players). Norm also pulls tricks like upside-down rows, backwards typing, ink spills, shaking keys, live key scrambles, lights-out typing, ant-sized text, and rare symbol fonts. Higher Ranked Elo means nastier tricks.</li>
+            <li>Casual rooms give you 1m 15s per turn by default. Run out of time and you lose a heart. Lose your last one and you’re out. Invalid guesses don’t reset your clock.</li>
+            <li>Below the heart cap, earn 50 Heat per pass, 100 for an angry pass, or 250 for a solve toward another heart.</li>
+            <li>Waiting or knocked out? Throw tomatoes or cream pies at Norm, or drop your own once-per-round trap (Duck trap by default, or swap it in Conrad&apos;s Legit Shop for Ink bomb, Cipher hex, or Time thief). Casual-only traps are turned off in Ranked.</li>
+            <li>Need a hint in Casual? Buy a clue with 75 Heat or pop your Truth lens, Truth serum, and Prank shield power-ups. Solve the word to take a round (or cost your opponent a heart in Ranked). Last player standing wins.</li>
           </ol>
         ) : <p>In Daily, every guess must be a five-letter word about anger, violence or conflict. Try IRATE, BRAWL or TAUNT. Off-theme guesses cost no tries. Practice accepts any five-letter word.</p>}
         <ul>
@@ -44,7 +43,7 @@ export function HowToPlay({ menu = false, party = false }: { menu?: boolean; par
         <ul>
           <li><span className="tile" data-mark="miss" data-lied="">E</span> Circled tiles show the corrected color.</li>
         </ul>
-        {party ? <p>Keep an eye on Norm. When he gets angry enough, he’ll give you a clue.</p> : <>
+        {party ? <p>After 5 guesses in a round, Norm stops lying so the round can actually finish.</p> : <>
           <p>Tap a tile in the dashed row to call Norm’s bluff. Your next valid guess reveals the truth. Catch him on row two or three to block his next typing trick. Either fake counts on Friday. A wrong call shakes the board but costs no points.</p>
           <p>Norm changes his tricks with the daily word at midnight UTC. His fake-outs never cost you extra guesses or points.</p>
           <h3>Word rarity</h3>
@@ -56,7 +55,7 @@ export function HowToPlay({ menu = false, party = false }: { menu?: boolean; par
           <h3>Streak rewards</h3>
           <p>Turn on Save my stats in Settings to keep your Daily wins on this device. Win three days in a row for Lightning cuffs. In Hot Head, open Customize player to wear them and see the next unlock.</p>
           <h3>Heat &amp; Conrad&apos;s Legit Shop</h3>
-          <p>A first-try win earns 600 Heat. Each extra guess knocks off 100. Every angry word adds 50, even on a miss. A real hint costs 50 if you win. Spend your earned Heat at Conrad&apos;s Legit Shop on 3D Hot Head gear, swappable traps, and Daily power-ups (Truth lens and Prank shield).</p>
+          <p>A first-try win earns 600 Heat, with 100 less per extra guess. Every angry word adds 50, even on a miss. A real hint costs 50 if you win. Spend your Heat at Conrad&apos;s Legit Shop on 3D gear, swappable Hot Head traps, and power-ups (Truth lens, Truth serum, and Prank shield) for Daily and Casual Hot Head.</p>
           <h3>Weekly events</h3>
           <ul className="events">
             {EVENTS.map(({ name, rule }) => (

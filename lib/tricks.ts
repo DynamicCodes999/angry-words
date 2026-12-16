@@ -140,100 +140,100 @@ export function beatsAfter(view: View, bluff?: Bluff): Beat[] {
           look: 'happy',
         },
         'SIKE!',
-        honest ? 'i said it. the tiles didn’t, nerd.' : 'SIKE!! those greens were on loan, punk.',
-        "You didn't win. Norm faked the victory screen.",
+        honest ? 'i said you won. the tiles didn’t.' : 'SIKE. those greens were rented, punk.',
+        "You didn't win. Norm faked the results screen.",
       )
     case 'loss':
       return fake(
         {
-          says: 'game over. out of guesses.',
-          means: 'Round ended. Better luck tomorrow.',
+          says: 'that’s game. out of tries.',
+          means: 'Round over. Come back tomorrow.',
           stamp: '',
           effect: 'loss',
           rage: 6,
           look: 'smug',
         },
         'SIKE!',
-        'haha you should’ve seen your face, nerd.',
+        'haha you should’ve seen your face.',
         `You didn't lose. You still have ${guesses(left)} left.`,
       )
     case 'wipe':
       return fake(
         {
           says: 'oops. deleted your whole game. start over.',
-          means: 'Session reset. Guess 1 of 6.',
+          means: 'Board cleared. Guess 1 of 6.',
           stamp: '',
           effect: 'wipe',
           rage: 0,
         },
         'SIKE!',
-        'SIKE!! haha bro you really thought i wiped your board.',
-        "Your guesses weren't deleted. Norm just reset the screen to mess with you.",
+        'SIKE. bro you really thought i wiped your board.',
+        "Your guesses are fine. Norm just hid the board to mess with you.",
       )
     case 'tax':
       return fake(
         {
-          says: 'i’m garnishing your heat. rent’s due.',
-          means: 'Balance deducted: -100% Heat.',
+          says: 'taking your heat. rent’s due.',
+          means: 'Balance wiped: -100% Heat.',
           stamp: '',
           effect: 'tax',
           look: 'smug',
         },
         'REFUND',
-        'fine. keep the change, punk.',
-        'Your points are safe. Norm only faked the deduction.',
+        'alright fine, keep it.',
+        'Your Heat is safe. Norm only faked the notice.',
       )
     case 'double':
       return fake(
         {
-          says: 'heard you press enter twice. that’s two guesses.',
-          means: 'Duplicate entry recorded (-2 guesses).',
+          says: 'heard you hit enter twice. that’s two guesses.',
+          means: 'Counted twice. Two guesses spent.',
           stamp: '',
           effect: 'double',
           look: 'smug',
         },
         'JUST ONE',
-        'must’ve been an echo. stop mashing enter.',
+        'must’ve been an echo. quit mashing enter.',
         `That only counted once. You still have ${guesses(left)} left.`,
       )
     case 'quit':
       return fake(
         {
-          says: 'nah i’m done. find another host.',
-          means: 'Norm left the game.',
+          says: 'yeah i’m done. find another host.',
+          means: 'Norm walked out.',
           stamp: '',
           effect: 'quit',
           rage: 6,
         },
         'I’M BACK',
-        'SIKE! forgot my tie. plus ur still buns.',
-        'Norm pretended to quit. Your game never stopped.',
+        'SIKE. forgot my tie. you’re still buns though.',
+        'Norm pretended to walk out. Your game never stopped.',
       )
     case 'ban':
       return fake(
         {
-          says: 'that guess was so buns i banned your account.',
-          means: 'Error 403: Account permanently suspended.',
+          says: 'that guess was so bad i banned your account.',
+          means: 'Error 403: Account suspended.',
           stamp: '',
           effect: 'ban',
           rage: 6,
           look: 'smug',
         },
         'JK!',
-        'jk. who else am i gonna roast, nerd?',
-        "You're not banned. Norm just popped up a fake ban notice.",
+        'jk. who else am i gonna roast?',
+        "You're not banned. Norm just threw up a fake warning.",
       )
     case 'spoiler':
       return fake(
         {
           says: 'ugh whatever, the word is PIZZA. happy now?',
-          means: 'Answer spoiled. Round voided.',
+          means: 'Word leaked. Closing round.',
           stamp: '',
           effect: 'spoiler',
           rage: 6,
         },
         'LIED!',
-        'haha bro that’s not even the word. ur gullible.',
+        'haha that’s not even the word. you really bought that.',
         "It's definitely not PIZZA. Keep guessing.",
       )
   }

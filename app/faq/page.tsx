@@ -35,31 +35,31 @@ export const metadata: Metadata = {
 const FAQS = [
   {
     q: 'What is Angry Words?',
-    a: 'Angry Words is a free daily 5-letter word game where every answer is an angry or hostile word, and Norm, the short-tempered host, lies on one tile per row while pulling pranks on your board and keyboard.',
+    a: 'Angry Words is a free daily 5-letter word game where every answer is an angry word, and Norm (the short-tempered host) lies on one tile per row while messing with your board and keyboard.',
   },
   {
     q: 'How do Norm’s lying tiles work?',
-    a: 'Your first guess is always honest so you have something real to go on. After that, Norm fakes the color of one tile on each new row until your next guess exposes the real color. Tap the tile you think is lying before submitting your next word to call his bluff and earn bonus Heat.',
+    a: 'Your first guess is always honest. After that, Norm fakes one tile color on each new row until your next guess exposes it. Tap the tile you think is lying before submitting your next word to catch him and block his next typing trick.',
   },
   {
     q: 'What are Wild Wednesday and No Lies Sunday?',
-    a: 'Every week has special daily twists. On No Lies Sunday, every tile color is honest all game. On Wild Wednesday, one secret letter per player stays gray on non-winning guesses so you have to deduce around it.',
+    a: 'Different days of the week add their own twist. On No Lies Sunday, every tile color is real all game. On Wild Wednesday, one secret letter per player stays gray on non-winning guesses so you have to figure out the word around it.',
   },
   {
     q: 'What do the rarity diamonds next to guesses mean?',
-    a: 'Every submitted word in Daily and Practice gets a rarity badge (Common, Uncommon, Rare, Epic, or Legendary) based on how rarely that word appears in everyday English. Rare guesses show off your vocabulary without changing tile colors or lies.',
+    a: 'Every submitted word in Daily and Practice gets a rarity diamond (Common, Uncommon, Rare, Epic, or Legendary) based on how rarely it shows up in everyday English. It is just for bragging rights and does not change colors or lies.',
   },
   {
     q: 'What is Hot Head multiplayer and Ranked 1v1?',
-    a: 'Hot Head is a 2 to 8 player 3D rooftop party mode where you pass a furious Norm around by typing 5-letter words before the timer runs out and he blows up. You can join casual rooms with friends or jump into Ranked 1v1 to climb the Elo leaderboard and unlock exclusive high-tier gear.',
+    a: 'Hot Head is a 2 to 8 player 3D rooftop party mode where you pass a furious Norm around by typing 5-letter words before he blows up. Play casual rooms with friends (1m 15s default clock) or jump into Ranked 1v1 Best of 3 duels to climb the Elo ladder and unlock high-rank cosmetics.',
   },
   {
     q: 'How do Heat and Conrad’s Legit Shop work?',
-    a: 'You earn Heat by finishing Daily puzzles, practicing, and winning Hot Head or Ranked matches. Spend Heat at Conrad’s Legit Shop on 3D cosmetics, swappable Hot Head traps (like Ink Bomb, Cipher Hex, and Time Thief), and Truth Lens or Prank Shield power-ups (up to 3 owned at a time).',
+    a: 'You earn Heat by finishing Daily puzzles, practicing, and playing Hot Head or Ranked matches. Spend Heat at Conrad’s Legit Shop on 3D gear (also swappable in Customize player), Hot Head traps (Ink bomb, Cipher hex, Time thief), and power-ups (Truth lens, Truth serum, and Prank shield, up to 3 each).',
   },
   {
     q: 'When does the daily word reset?',
-    a: 'A fresh daily Angry Word and new set of Norm tricks drop every day at midnight UTC. After finishing today’s Daily, you can play unlimited Practice words or jump straight into Hot Head.',
+    a: 'A new daily Angry Word and fresh set of Norm tricks drop every day at midnight UTC. Once you finish today’s Daily, you can play unlimited Practice words or hop into Hot Head.',
   },
 ] as const
 

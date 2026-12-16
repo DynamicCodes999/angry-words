@@ -22,14 +22,14 @@ export const EVENTS: Event[] = [
   {
     weekday: 3,
     name: 'Wild Wednesday',
-    rule: 'One secret letter stays gray all game, even if it is in the word. Each player gets their own.',
+    rule: "One secret letter stays gray all game, even when it's in the word. Everyone gets their own.",
     hello: "one letter is playing dead today. stays gray no matter what.",
     wild: true,
   },
   {
     weekday: 5,
     name: 'Petty Friday',
-    rule: 'Two tiles lie after the first guess. Win for 200 extra points.',
+    rule: 'Two tiles lie after row one. Win for 200 bonus Heat.',
     hello: "i get to lie twice today. my favorite day.",
     lies: [0, 2, 2, 2, 2, 0],
     winBonus: 200,

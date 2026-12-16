@@ -299,11 +299,11 @@ export function partyLine(view: PartyView, me: string): Line {
   if (view.status === 'lobby') {
     if (view.settings.rated) {
       if (view.players.length < 2) {
-        return { says: 'Waiting for a challenger…', means: 'Ranked 1v1 uses fixed rules (15s, 2 lives).', look: 'smug' }
+        return { says: 'Waiting on an opponent…', means: 'Ranked 1v1 is Best of 3. Clock starts at 30s and gets faster as you climb.', look: 'smug' }
       }
       return {
-        says: view.host === me ? 'Challenger is here! Start the duel!' : 'Challenger is here! Mind the fuse.',
-        means: 'Higher Ranked Elo makes Norm pull more tricks.',
+        says: view.host === me ? 'They showed up. Hit start!' : 'Opponent is in. Ready up.',
+        means: 'Higher Ranked Elo means faster clocks and nastier Norm tricks.',
         look: 'smug',
       }
     }
@@ -392,15 +392,15 @@ export function partyLine(view: PartyView, me: string): Line {
   if (mine && view.trick) {
     const trickLines = {
       flip: { says: 'upside down turn. good luck.', means: 'Your typing row flips upside down until 5 letters.' },
-      mirror: { says: 'backwards turn! keep up.', means: 'Your letters fill right to left this turn.' },
-      blackout: { says: 'hid your key colors. remember them?', means: 'Keyboard hint colors are hidden this turn.' },
-      ink: { says: 'oops, spilled ink on your row.', means: 'Norm covered your letters until all 5 are typed.' },
-      echo: { says: 'echo… echo… echo…', means: 'Every letter echoes across the empty boxes.' },
-      wingdings: { says: 'changed your font. figure it out.', means: 'Keys stay in their normal QWERTY spots.' },
-      quake: { says: 'STOP MASHING MY KEYS PUNK!!', means: 'Your row and keyboard shake violently until 5 letters.' },
-      scramble: { says: 'catch your keys, nerd! they’re running!', means: 'On-screen keys re-shuffle after every letter you type.' },
-      blind: { says: 'lights out, nerd. type it from memory.', means: 'Typed letters stay invisible until all 5 are filled.' },
-      tiny: { says: 'hope you brought glasses, punk.', means: 'Your letters and keys are ant-sized until 5 letters.' },
+      mirror: { says: 'backwards turn. keep up.', means: 'Your letters fill right to left this turn.' },
+      blackout: { says: 'hid your key colors. hope you paid attention.', means: 'Keyboard hint colors are off this turn.' },
+      ink: { says: 'oops, spilled ink on your row.', means: 'Your letters stay covered until all 5 are typed.' },
+      echo: { says: 'echo… echo… echo…', means: 'Your newest letter echoes across the empty boxes.' },
+      wingdings: { says: 'changed your font. figure it out.', means: 'Keys are still in normal QWERTY spots.' },
+      quake: { says: 'QUIT MASHING MY KEYS!!', means: 'Your row and keys shake until all 5 letters are in.' },
+      scramble: { says: 'catch your keys, they’re running.', means: 'On-screen keys scramble after every letter you type.' },
+      blind: { says: 'lights out. type it from memory.', means: 'Typed letters stay hidden until all 5 are filled.' },
+      tiny: { says: 'hope you brought glasses.', means: 'Your letters and keys shrink until 5 letters.' },
     } as const
     return { ...trickLines[view.trick], look: 'smug' }
   }
