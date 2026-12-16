@@ -451,31 +451,43 @@ function Door({ player, clearError, code, oops, busy, send }: DoorProps) {
   const error = missing ? 'Enter your name first.' : oops?.says
   const message = error && <p className="oops" id="room-error" role="alert">{error}</p>
   return (
-    <main className={`game welcome party cover-menu${code ? '' : ' room-door'}`}>
-      <div className="cover-tools">
-        <InstagramButton iconOnly />
-        <SoundButton />
-        <SettingsButton />
-      </div>
-      <Cover party complaint={oops?.says} />
-      <div className="choices">
+    <main className={`game welcome party cover-menu${code ? ' room-invite' : ' room-door'}`}>
+      <nav className="door-bar" aria-label="Hot Head navigation">
+        <DailyButton />
+        <div className="door-bar-right">
+          <ShopButton from="party" disabled={busy} />
+          <HowToPlay menu party />
+          <InstagramButton iconOnly />
+          <SoundButton />
+          <SettingsButton />
+        </div>
+      </nav>
+
+      <div className="door-hero">
         <GameTitle party onMenu={() => {
           clearError()
           setMissing(false)
           setJoining('')
           if (code) router.replace('/party')
         }} />
-        <p className="intro">Pass Norm before he blows up!</p>
-        {myRank && (
-          <div className="door-rank" aria-label={`Your Hot Head rating is ${myRank.rating}, ${myRank.tier.name}`}>
-            <span className="tier-pill" data-tier={myRank.tier.id}>{myRank.tier.name}</span>
-            <strong>{myRank.rating}</strong>
-            {myRank.streak >= 3 && <span className="streak-fire" title={`${myRank.streak} Ranked wins in a row`}>🔥{myRank.streak}</span>}
-            <small>{myRank.games ? `${myRank.wins}W-${myRank.games - myRank.wins}L${myRank.rank ? ` · #${myRank.rank}` : ''}` : 'Unranked'}</small>
-          </div>
-        )}
+        <div className="door-subrow">
+          <p className="intro">Pass Norm before he blows up!</p>
+          {myRank && (
+            <div className="door-rank" aria-label={`Your Hot Head rating is ${myRank.rating}, ${myRank.tier.name}`}>
+              <span className="tier-pill" data-tier={myRank.tier.id}>{myRank.tier.name}</span>
+              <strong>{myRank.rating}</strong>
+              {myRank.streak >= 3 && <span className="streak-fire" title={`${myRank.streak} Ranked wins in a row`}>🔥{myRank.streak}</span>}
+              <small>{myRank.games ? `${myRank.wins}W-${myRank.games - myRank.wins}L${myRank.rank ? ` · #${myRank.rank}` : ''}` : 'Unranked'}</small>
+            </div>
+          )}
+        </div>
+      </div>
+
+      <Cover party complaint={oops?.says} />
+
+      <div className="choices door-play-card">
         <div className="room-form">
-          <form onSubmit={e => {
+          <form className="door-identity" onSubmit={e => {
             e.preventDefault()
             if (code || joining.length === 4) go(e, { type: 'join', code: code || joining, name })
             else field.current?.blur()
@@ -499,53 +511,78 @@ function Door({ player, clearError, code, oops, busy, send }: DoorProps) {
               </span>
             </label>
             {(nameProblem || !usingCode) && message}
-            <button type={code ? 'submit' : 'button'} className="primary command" disabled={busy}
-              onClick={code ? undefined : e => go(e, { type: 'quickplay', name })}>
-              <Mark name={code ? 'people' : 'bolt'} />
-              {code ? busy ? 'Joining…' : `Join room ${code}` : busy && action === 'quickplay' ? 'Finding a room…' : 'Quickplay'}
-              <Mark name="arrow" />
-            </button>
-          </form>
-          {code ? <Link href="/party">Use a different code</Link> : (
-            <>
-              <button type="button" className="command rated-play" disabled={busy} onClick={e => go(e, { type: 'ratedQuickplay', name })}>
-                <Mark name="bolt" />
-                {busy && action === 'ratedQuickplay' ? 'Matching…' : 'Ranked 1v1'}
-                <Mark name="arrow" />
-              </button>
-              <button type="button" className="command create-room" disabled={busy} onClick={e => go(e, { type: 'create', name })}>
+            {code && (
+              <button type="submit" className="primary command" disabled={busy}>
                 <Mark name="people" />
-                {busy && action === 'create' ? 'Creating…' : 'Create a room'}
+                {busy ? 'Joining…' : `Join room ${code}`}
                 <Mark name="arrow" />
               </button>
-              <p className="or">or join with a code</p>
-              <form className="join" onSubmit={(e) => go(e, { type: 'join', code: joining, name })}>
-                <input
-                  aria-label="Room code"
-                  value={joining}
+            )}
+          </form>
+
+          {code ? (
+            <Link className="door-alt-link" href="/party">Use a different code</Link>
+          ) : (
+            <>
+              <div className="door-modes" role="group" aria-label="Play modes">
+                <button
+                  type="button"
+                  className="primary mode-card"
                   disabled={busy}
-                  aria-describedby={!nameProblem && usingCode && oops ? 'room-error' : undefined}
-                  onChange={(e) => {
-                    clearError()
-                    setJoining(e.target.value.toUpperCase().replace(/[^A-Z]/g, '').slice(0, 4))
-                  }}
-                  placeholder="CODE"
-                  autoCapitalize="characters"
-                  autoComplete="off"
-                  spellCheck={false}
-                />
-                <button disabled={busy || joining.length !== 4}>{busy && usingCode ? 'Joining…' : <>Join <Mark name="arrow" /></>}</button>
-              </form>
-              {!nameProblem && usingCode && message}
+                  onClick={e => go(e, { type: 'quickplay', name })}
+                >
+                  <span className="mode-title"><Mark name="bolt" /> {busy && action === 'quickplay' ? 'Finding…' : 'Quickplay'}</span>
+                  <small>Casual · 2–8 players</small>
+                </button>
+                <button
+                  type="button"
+                  className="rated-play mode-card"
+                  disabled={busy}
+                  onClick={e => go(e, { type: 'ratedQuickplay', name })}
+                >
+                  <span className="mode-title"><Mark name="bolt" /> {busy && action === 'ratedQuickplay' ? 'Matching…' : 'Ranked 1v1'}</span>
+                  <small>Best of 3 · Elo ladder</small>
+                </button>
+              </div>
+
+              <div className="door-friends">
+                <div className="door-friends-head">
+                  <span>Play with friends</span>
+                </div>
+                <button
+                  type="button"
+                  className="command create-room"
+                  disabled={busy}
+                  onClick={e => go(e, { type: 'create', name })}
+                >
+                  <Mark name="people" />
+                  {busy && action === 'create' ? 'Creating…' : 'Create a room'}
+                  <Mark name="arrow" />
+                </button>
+                <form className="join" onSubmit={(e) => go(e, { type: 'join', code: joining, name })}>
+                  <input
+                    aria-label="Room code"
+                    value={joining}
+                    disabled={busy}
+                    aria-describedby={!nameProblem && usingCode && oops ? 'room-error' : undefined}
+                    onChange={(e) => {
+                      clearError()
+                      setJoining(e.target.value.toUpperCase().replace(/[^A-Z]/g, '').slice(0, 4))
+                    }}
+                    placeholder="CODE"
+                    autoCapitalize="characters"
+                    autoComplete="off"
+                    spellCheck={false}
+                  />
+                  <button disabled={busy || joining.length !== 4}>{busy && usingCode ? 'Joining…' : <>Join <Mark name="arrow" /></>}</button>
+                </form>
+                {!nameProblem && usingCode && message}
+              </div>
             </>
           )}
         </div>
-        <div className="menu-links">
-          <DailyButton />
-          <ShopButton from="party" disabled={busy} />
-          <HowToPlay menu party />
-        </div>
       </div>
+
       {!code && <PublicRooms busy={busy} refresh={refresh}
         onRankLoaded={setMyRank}
         error={!nameProblem && action === 'publicJoin' ? oops?.says : undefined}

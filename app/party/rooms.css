@@ -1,11 +1,173 @@
-/* Hot Head's notice board shares the room form's paper and ink. */
-.game.party.room-door .choices { gap: clamp(12px, 1.9svh, 19px); min-width: 0 }
-.room-door .choices .room-form { gap: 12px }
-.room-door .rated-play { background: #ff9c28; color: var(--ink) }
-.room-door .rated-play:hover:not(:disabled) { background: #ffb14f }
-.room-door .create-room { background: #ffcf43 }
-.room-door .create-room:hover:not(:disabled) { background: #ffde74 }
-.room-door .or { margin-top: 0 }
+/* Hot Head's landing hub: clean top bar, punchy hero, grouped Play card, and live Rooms board. */
+.game.party:is(.room-door, .room-invite) {
+  display: grid;
+  width: 100%;
+  max-width: 1260px;
+  min-height: 100dvh;
+  align-content: start;
+  justify-items: center;
+  padding: max(12px, env(safe-area-inset-top)) clamp(12px, 2.5vw, 28px) max(22px, env(safe-area-inset-bottom));
+  gap: 14px 24px;
+}
+
+.door-bar {
+  grid-column: 1 / -1;
+  width: 100%;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 8px 12px;
+}
+.door-bar-right {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  gap: 8px;
+}
+.door-bar .daily-return {
+  min-height: 40px;
+  padding: 7px 12px;
+  font-size: clamp(13px, 1.35vw, 15.5px);
+}
+.door-bar :is(.settings-button, .sound-button) {
+  width: 40px;
+  height: 40px;
+}
+
+.door-hero {
+  grid-column: 1 / -1;
+  display: grid;
+  justify-items: center;
+  gap: 6px;
+  margin-bottom: 2px;
+}
+.door-hero h1.game-title {
+  font-size: clamp(42px, 6.2vw, 68px);
+}
+.door-subrow {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex-wrap: wrap;
+  gap: 8px 14px;
+}
+.door-subrow .intro {
+  margin: 0;
+  font-size: clamp(15px, 1.6vw, 18px);
+  font-weight: 650;
+}
+
+.door-play-card {
+  width: min(100%, 468px);
+  padding: 16px;
+  background: #fffdf6;
+  border: 3px solid var(--ink);
+  border-radius: var(--wobble-small);
+  box-shadow: 3px 5px var(--ink);
+  gap: 12px;
+  min-width: 0;
+}
+.door-play-card .room-form {
+  width: 100%;
+  max-width: none;
+  gap: 12px;
+}
+.game.party .door-play-card .door-identity {
+  display: grid;
+  grid-template-columns: 104px minmax(0, 1fr);
+  align-items: center;
+  gap: 12px;
+}
+.game.party .door-play-card .door-identity > :is(.command, .oops) { grid-column: 1 / -1 }
+.game.party .door-play-card .field {
+  font-size: 16px;
+  font-weight: 750;
+  text-align: left;
+}
+.game.party .door-play-card .room-form input {
+  font-size: 18px;
+  padding-block: 10px;
+}
+
+.door-modes {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 10px;
+  width: 100%;
+}
+.door-modes .mode-card {
+  display: grid;
+  justify-items: center;
+  align-content: center;
+  gap: 3px;
+  padding: 12px 10px;
+  border: 2.5px solid var(--ink);
+  border-radius: var(--wobble-small);
+  box-shadow: 0 4px var(--ink);
+  text-align: center;
+  line-height: 1.15;
+}
+.door-modes .mode-title {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 5px;
+  font-size: clamp(16px, 1.7vw, 19px);
+  font-weight: 850;
+  white-space: nowrap;
+}
+.door-modes .mode-card small {
+  font-size: 12px;
+  font-weight: 700;
+  opacity: 0.9;
+}
+.door-modes .rated-play { background: #ff9c28; color: var(--ink) }
+.door-modes .rated-play:hover:not(:disabled) { background: #ffb14f }
+
+.door-friends {
+  display: grid;
+  gap: 9px;
+  padding-top: 11px;
+  border-top: 2px dashed #dfc9a1;
+  width: 100%;
+}
+.door-friends-head {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 13px;
+  font-weight: 800;
+  text-transform: uppercase;
+  letter-spacing: 0.05em;
+  color: #6b5342;
+}
+.door-friends .create-room {
+  background: #ffcf43;
+  padding-block: 10px;
+  font-size: 18px;
+}
+.door-friends .create-room:hover:not(:disabled) { background: #ffde74 }
+.game.party .door-friends .join {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: 8px;
+}
+.game.party .door-friends .join input {
+  font-size: 18px;
+  padding-block: 9px;
+}
+.game.party .door-friends .join button {
+  padding: 9px 16px;
+  font-size: 17px;
+  font-weight: 800;
+}
+.door-alt-link {
+  font-weight: 750;
+  color: var(--ink);
+  text-underline-offset: 3px;
+}
 
 .door-rank {
   display: inline-flex;
@@ -170,28 +332,47 @@
 .turn[data-urgent] .my-hearts strong { color: var(--ink) }
 
 @media (min-width: 1080px) {
-  .page:has(.room-door) { grid-template-columns: minmax(0, 1fr) min(1440px, 95vw) minmax(0, 1fr) }
-  .game.cover-menu.room-door { grid-template-columns: 1fr minmax(370px, 1.13fr) minmax(284px, .88fr); gap: 3.4%; padding-block: 28px }
-  .party.room-door h1.game-title { font-size: min(6.25vw, 83px) }
-  .room-door .public-rooms { max-width: 355px }
+  .page:has(.room-door) { grid-template-columns: minmax(0, 1fr) min(1320px, 95vw) minmax(0, 1fr) }
+  .game.cover-menu.room-door {
+    grid-template-columns: minmax(210px, 0.78fr) minmax(390px, 1.15fr) minmax(300px, 0.92fr);
+    align-items: start;
+    gap: 14px 26px;
+  }
+  .game.cover-menu.room-invite {
+    grid-template-columns: minmax(240px, 0.9fr) minmax(380px, 1.1fr);
+    align-items: start;
+  }
+  .room-door .cover { width: min(100%, 310px); align-self: center }
+  .room-door .public-rooms { width: 100%; max-width: 375px }
 }
 @media (min-width: 800px) and (max-width: 1079px) {
-  .game.room-door { grid-template-columns: .87fr 1fr; grid-template-rows: auto auto; gap: 20px 4% }
-  .room-door .choices { grid-area: 1 / 2 / 3 / 3 }
-  .room-door .cover { width: min(100%, 370px); align-self: end }
-  .room-door .public-rooms { align-self: start }
-  .room-door .empty-rooms { padding: 16px }
-  .room-door .empty-rooms .open-seat { display: none }
-  .room-door .public-rooms ul { max-height: 242px }
+  .game.cover-menu.room-door {
+    grid-template-columns: minmax(0, 1.15fr) minmax(0, 0.95fr);
+    align-items: start;
+    gap: 14px 20px;
+  }
+  .room-door .cover { display: none }
+  .room-door .door-play-card { width: 100% }
+  .room-door .public-rooms { width: 100% }
+  .room-door .public-rooms ul { max-height: 260px }
 }
 @media (max-width: 799px) {
-  .game.room-door .cover { width: min(65%, 23svh) }
-  .game.room-door h1.game-title { font-size: clamp(43px, 12vw, 56px) }
-  .room-door .public-rooms { margin-top: 14px }
+  .game.cover-menu.room-door { gap: 12px }
+  .door-bar { gap: 6px }
+  .door-bar .daily-return { padding: 6px 9px; font-size: 13px; min-height: 36px }
+  .door-bar :is(.settings-button, .sound-button) { width: 36px; height: 36px }
+  .game.room-door .cover { width: min(56%, 190px) }
+  .door-hero h1.game-title { font-size: clamp(38px, 11vw, 52px) }
+  .door-play-card { padding: 13px }
+  .door-play-card .door-identity { grid-template-columns: 92px minmax(0, 1fr); gap: 10px }
+  .room-door .public-rooms { width: min(100%, 468px) }
   .empty-rooms { grid-template-columns: 30% 1fr; text-align: left; gap: 6px 10px; padding: 16px; justify-items: start }
   .empty-rooms .open-seat { grid-row: span 2; width: 100%; align-self: center }
   .empty-rooms strong { font-size: 17px }
   .empty-rooms p { font-size: 15px }
+}
+@media (max-width: 440px) {
+  .door-modes { grid-template-columns: 1fr }
 }
 @media (max-width: 390px) {
   .room-options .room-settings-trigger { font-size: 14px }
