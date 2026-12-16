@@ -16,6 +16,13 @@
   flex: none;
   text-decoration: none;
 }
+.shop-trigger {
+  background: linear-gradient(180deg, #ffe56e 0%, #ffbf3c 100%) !important;
+  color: var(--ink) !important;
+}
+.shop-trigger:hover {
+  background: linear-gradient(180deg, #ffed8a 0%, #ffcb52 100%) !important;
+}
 .shop-trigger svg { width: 1.15em; height: 1.15em; flex: none }
 
 dialog.shop-dialog {
@@ -170,32 +177,56 @@ dialog.shop-dialog {
   line-height: 1.3;
 }
 
-/* Power-up buttons in Daily (.asks) and Casual Hot Head (.party-keys) */
-.asks button.powerup-btn,
-button.powerup-btn.party-shield {
+/* Power-up docks right above the keyboard in Daily (.daily-keys) and Casual Hot Head (.party-keys) */
+.daily-keys {
+  display: grid;
+  gap: 6px;
+  width: 100%;
+  justify-items: stretch;
+}
+.daily-keys .keyboard { width: 100% }
+.powerup-dock,
+.party-powerups {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 6px;
+}
+.powerup-btn {
   display: inline-flex;
   align-items: center;
   justify-content: center;
   gap: 4px;
   padding: 4px 10px;
-  font-size: 13.5px;
+  font-size: clamp(12px, 3vw, 13.5px);
   font-weight: 800;
   background: #ffdf6b;
   color: var(--ink);
   border: 2px solid var(--ink);
   border-radius: var(--wobble-small);
   box-shadow: 0 2px var(--ink);
+  text-decoration: none;
+  white-space: nowrap;
 }
-.asks button.powerup-btn:disabled,
-button.powerup-btn.party-shield:disabled,
+.powerup-btn:disabled,
 button.powerup-btn.party-clue:disabled {
   background: #f3ead4;
-  opacity: 0.65;
+  opacity: 0.68;
   box-shadow: none;
   cursor: not-allowed;
 }
-.asks button.powerup-btn[data-ready='true'],
-button.powerup-btn.party-shield[data-ready='true'],
+.powerup-btn.powerup-empty {
+  background: #f8f1e2;
+  color: #6b5848;
+  border-style: dashed;
+  box-shadow: none;
+}
+a.powerup-btn.powerup-empty:hover {
+  background: #fff2c4;
+  color: var(--ink);
+  border-style: solid;
+}
+.powerup-btn[data-ready='true'],
 button.powerup-btn.party-clue[data-ready='true'] {
   background: linear-gradient(180deg, #ffe577, #ffbe3b);
 }
@@ -207,12 +238,4 @@ button.powerup-btn.party-clue {
 }
 .party-keys { display: grid; gap: 6px; width: 100%; justify-items: stretch }
 .party-keys .keyboard { width: 100% }
-.party-powerups {
-  display: flex;
-  flex-wrap: wrap;
-  justify-content: center;
-  gap: 6px;
-}
-.asks button.powerup-btn:hover:not(:disabled),
-button.powerup-btn.party-shield:hover:not(:disabled),
-button.powerup-btn.party-clue:hover:not(:disabled) { background: #ffe993 }
+.powerup-btn:hover:not(:disabled):not(.powerup-empty) { background: #ffe993 }

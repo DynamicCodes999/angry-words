@@ -455,7 +455,6 @@ function Door({ player, clearError, code, oops, busy, send }: DoorProps) {
       <nav className="door-bar" aria-label="Hot Head navigation">
         <DailyButton />
         <div className="door-bar-right">
-          <ShopButton from="party" disabled={busy} />
           <HowToPlay menu party />
           <InstagramButton iconOnly />
           <SoundButton />
@@ -577,6 +576,16 @@ function Door({ player, clearError, code, oops, busy, send }: DoorProps) {
                   <button disabled={busy || joining.length !== 4}>{busy && usingCode ? 'Joining…' : <>Join <Mark name="arrow" /></>}</button>
                 </form>
                 {!nameProblem && usingCode && message}
+              </div>
+
+              <div className="door-shop-row">
+                <ShopButton
+                  from="party"
+                  disabled={busy}
+                  label="Conrad's Shop"
+                  subtitle="Cosmetics · Traps · Power-ups"
+                  className="door-shop-cta"
+                />
               </div>
             </>
           )}
@@ -1136,44 +1145,48 @@ function Table({ view, me, onStart, onSettings, onCustomize, oops, setOops, busy
             </div>
           ) : mine ? (
             <div className="party-keys">
-              {!view.settings.rated && (shop.powerups.truth > 0 || shop.powerups.serum > 0 || shop.powerups.shield > 0) && (
+              {!view.settings.rated && (
                 <div className="party-powerups" role="group" aria-label="Power-ups">
-                  {shop.powerups.truth > 0 && (
-                    <button
-                      type="button"
-                      className="powerup-btn party-shield"
-                      disabled={busy || !canUseTruth}
-                      data-ready={canUseTruth ? 'true' : undefined}
-                      title={canUseTruth ? 'Expose Norm’s hidden lie on the newest guess' : 'Usable when the newest guess has a hidden lie'}
-                      onClick={usePartyTruth}
-                    >
-                      🔍 Truth lens ({shop.powerups.truth}/3)
-                    </button>
-                  )}
-                  {shop.powerups.serum > 0 && (
-                    <button
-                      type="button"
-                      className="powerup-btn party-shield"
-                      disabled={busy || !canUseSerum}
-                      data-ready={canUseSerum ? 'true' : undefined}
-                      title="Remove ALL of Norm’s lies for the next 3 turns"
-                      onClick={usePartySerum}
-                    >
-                      🧪 Truth serum ({shop.powerups.serum}/3)
-                    </button>
-                  )}
-                  {shop.powerups.shield > 0 && (
-                    <button
-                      type="button"
-                      className="powerup-btn party-shield"
-                      disabled={busy || !canUseShield}
-                      data-ready={canUseShield ? 'true' : undefined}
-                      title={canUseShield ? 'Cancel Norm’s active typing prank' : 'Usable when Norm hits your turn with a typing prank'}
-                      onClick={usePartyShield}
-                    >
-                      🛡️ Prank shield ({shop.powerups.shield}/3)
-                    </button>
-                  )}
+                  <button
+                    type="button"
+                    className={`powerup-btn party-shield${shop.powerups.truth === 0 ? ' powerup-empty' : ''}`}
+                    disabled={busy || !canUseTruth}
+                    data-ready={canUseTruth ? 'true' : undefined}
+                    title={shop.powerups.truth === 0
+                      ? 'None owned. Buy Truth lens in Conrad’s Shop between matches.'
+                      : canUseTruth
+                        ? 'Expose Norm’s hidden lie on the newest guess'
+                        : 'Usable when the newest guess has a hidden lie'}
+                    onClick={usePartyTruth}
+                  >
+                    🔍 Truth lens ({shop.powerups.truth}/3)
+                  </button>
+                  <button
+                    type="button"
+                    className={`powerup-btn party-shield${shop.powerups.serum === 0 ? ' powerup-empty' : ''}`}
+                    disabled={busy || !canUseSerum}
+                    data-ready={canUseSerum ? 'true' : undefined}
+                    title={shop.powerups.serum === 0
+                      ? 'None owned. Buy Truth serum in Conrad’s Shop between matches.'
+                      : 'Remove ALL of Norm’s lies for the next 3 turns'}
+                    onClick={usePartySerum}
+                  >
+                    🧪 Truth serum ({shop.powerups.serum}/3)
+                  </button>
+                  <button
+                    type="button"
+                    className={`powerup-btn party-shield${shop.powerups.shield === 0 ? ' powerup-empty' : ''}`}
+                    disabled={busy || !canUseShield}
+                    data-ready={canUseShield ? 'true' : undefined}
+                    title={shop.powerups.shield === 0
+                      ? 'None owned. Buy Prank shield in Conrad’s Shop between matches.'
+                      : canUseShield
+                        ? 'Cancel Norm’s active typing prank'
+                        : 'Usable when Norm hits your turn with a typing prank'}
+                    onClick={usePartyShield}
+                  >
+                    🛡️ Prank shield ({shop.powerups.shield}/3)
+                  </button>
                 </div>
               )}
               <Keyboard rows={activeTrick === 'blackout' ? [] : keyboardRows} disabled={busy} ready={draft.length === 5}
@@ -1182,7 +1195,7 @@ function Table({ view, me, onStart, onSettings, onCustomize, oops, setOops, busy
                 onPress={onKeyPress} />
             </div>
           ) : (
-            <Heckles view={view} me={me} out={!!out} busy={busy} equippedTrap={shop.equippedTrap} onThrow={onHeckle} />
+            <Heckles view={view} me={me} out={!!out} busy={busy} equippedTrap={shop.equippedTrap} trapLoadout={shop.trapLoadout} onThrow={onHeckle} />
           )}
         </div>
       )}

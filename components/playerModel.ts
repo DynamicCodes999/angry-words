@@ -465,11 +465,18 @@ export function buildPlayer(scene: THREE.Scene, index: number, outfit: Outfit, c
     oval(head, skin, [10, 13, 10], [s * 40, -5, 0], undefined, compact)
     oval(head, ear, [4, 6.5, 3.8], [s * 44, -5, 6], undefined, compact)
   }
-  // The Viking helm replaces whatever hat or hairdo is on top. Keep the hair at the back and sides.
-  if (outfit.shopGear === 3) oval(head, hair, [44, 34, 41], [0, 6, -9], undefined, compact)
-  else hairstyle(head, colors.style, hair, fabric, compact)
+  // Viking helm replaces all top hair/hats; Royal crown replaces caps/beanies while keeping hair fringe.
+  const hatStyle = colors.style === 'cap' || colors.style === 'beanie'
+  if (outfit.shopGear === 3) {
+    oval(head, hair, [44, 34, 41], [0, 6, -9], undefined, compact)
+  } else if (outfit.shopGear === 6 && hatStyle) {
+    oval(head, hair, [44, 34, 41], [0, 6, -9], undefined, compact)
+    oval(head, hair, [38, 13, 27], [0, 25, 10], [0.2, 0, 0], compact)
+  } else {
+    hairstyle(head, colors.style, hair, fabric, compact)
+  }
   if (outfit.shopGear) {
-    const [crownY, crownZ] = CROWN_FIT[colors.style]
+    const [crownY, crownZ] = outfit.shopGear === 6 && hatStyle ? [40, -3] : CROWN_FIT[colors.style]
     dressShopGear(person, head, limbs, outfit.shopGear, crownY, crownZ, compact)
   }
   batchStatic(head)
@@ -521,8 +528,8 @@ export function buildPlayer(scene: THREE.Scene, index: number, outfit: Outfit, c
     ring.visible = next === 'panic' || next === 'mad'
     state = next
     face.draw(state)
-    if (state === 'won') crown ??= winnerCrown(head, colors.style)
-    if (crown) crown.visible = state === 'won'
+    if (state === 'won' && outfit.shopGear !== 6) crown ??= winnerCrown(head, colors.style)
+    if (crown) crown.visible = state === 'won' && outfit.shopGear !== 6
     for (const material of [skin, fabric, hair, cheeks, denim, shoes]) {
       material.color.set(material === skin ? colors.skin : material === fabric ? colors.shirt :
         material === hair ? colors.hair : material === denim ? '#30334b' : '#ffffff')

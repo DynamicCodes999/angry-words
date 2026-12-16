@@ -47,7 +47,7 @@ function canvasMap(width: number, height: number, scale: number, draw: (c: Canva
   const canvas = document.createElement('canvas')
   canvas.width = Math.round(width * scale)
   canvas.height = Math.round(height * scale)
-  const ctx = canvas.getContext('2d', { willReadFrequently: true })!
+  const ctx = canvas.getContext('2d')!
   ctx.scale(scale, scale)
   draw(ctx)
   const map = new THREE.CanvasTexture(canvas)
@@ -394,16 +394,31 @@ function buildShowcaseProp(item: PreviewItem, compact: boolean) {
     part(root, new THREE.CylinderGeometry(3, 3, 18, 8), brass, [0, 96, 0])
     oval(root, brass, [7, 7, 7], [0, 105, 0], undefined, compact)
   } else if (item === 'quake') {
-    // Heavy iron Quake Stomp anvil cracked with molten orange fissures!
-    const iron = paint('#363240')
+    // Chunky cartoon Seismic War-Mallet with glowing magma bands & shockwave rings (smooth curved geometry, zero box outline artifacts).
+    const iron = paint('#3b3547')
+    const steel = paint('#6d687d', false)
+    const handle = paint('#8a4e26')
     const magma = new THREE.MeshBasicMaterial({ color: '#ff7d1c' })
-    const core = new THREE.MeshBasicMaterial({ color: '#ffe663' })
-    part(root, new THREE.BoxGeometry(72, 18, 46), iron, [0, 22, 0])
-    part(root, new THREE.BoxGeometry(50, 24, 34), iron, [0, 42, 0])
-    part(root, new THREE.BoxGeometry(82, 24, 42), iron, [0, 64, 0])
-    part(root, new THREE.BoxGeometry(54, 6, 44), magma, [0, 64, 0])
-    part(root, new THREE.BoxGeometry(10, 26, 44), core, [0, 64, 0])
-    part(root, new THREE.TorusGeometry(46, 3.2, 6, seg), magma, [0, 12, 0], [Math.PI / 2, 0, 0])
+    const core = new THREE.MeshBasicMaterial({ color: '#ffea63' })
+    // Tilted heavy mallet slamming into the podium!
+    const mallet = group(root, [0, 48, 0])
+    mallet.rotation.z = -0.32
+    // Wooden handle + brass pommel
+    part(mallet, new THREE.CylinderGeometry(7.5, 9, 64, seg), handle, [0, -18, 0])
+    oval(mallet, brass, [10.5, 7, 10.5], [0, -49, 0], undefined, compact)
+    part(mallet, new THREE.CylinderGeometry(10, 10, 10, seg), brass, [0, 10, 0])
+    // Rounded cylindrical mallet head + end-cap shock rims
+    part(mallet, new THREE.CylinderGeometry(23, 23, 66, seg), iron, [0, 26, 0], [0, 0, Math.PI / 2])
+    for (const sx of [-31, 31]) {
+      oval(mallet, steel, [6, 22, 22], [sx, 26, 0], undefined, compact)
+      part(mallet, new THREE.TorusGeometry(23.5, 3.6, 8, seg), brass, [sx * 0.72, 26, 0], [0, Math.PI / 2, 0])
+    }
+    // Glowing seismic energy ring around the mallet waist
+    part(mallet, new THREE.TorusGeometry(23.6, 4.2, 8, seg), magma, [0, 26, 0], [0, Math.PI / 2, 0])
+    oval(mallet, core, [6, 10, 4], [0, 26, 24.5], undefined, compact)
+    // Glowing shockwave rings radiating across the podium floor!
+    part(root, new THREE.TorusGeometry(36, 3.4, 8, seg), core, [0, 10, 0], [Math.PI / 2, 0, 0])
+    part(root, new THREE.TorusGeometry(52, 2.8, 8, seg), magma, [0, 8, 0], [Math.PI / 2, 0, 0])
   } else if (item === 'blind') {
     // Blackout Lights-Out lantern with dimmed purple glass and crimson X slash!
     const obsidian = paint('#241c30')
@@ -936,7 +951,7 @@ export function createShopWorld(box: HTMLElement, ready: () => void, fail: () =>
     renderer.render(scene, camera)
 
     // Project Conrad's 3D head right above his fedora without reading DOM layout during a frame.
-    if (bubble && anchor) {
+    if (bubble && anchor && (active || !lastBX || (Math.floor(time * 12) & 1) === 0)) {
       conrad.head.updateWorldMatrix(true, false)
       crown.set(0, 62, 10).applyMatrix4(conrad.head.matrixWorld).project(camera)
       const screenX = (1 + crown.x) * width / 2 - anchor.left

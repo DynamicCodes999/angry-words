@@ -12,6 +12,7 @@ import {
   buyTrap,
   consumePowerup,
   creditRage,
+  effectiveLoadout,
   effectiveTrap,
   EMPTY_SHOP,
   equipGear,
@@ -19,8 +20,10 @@ import {
   PARTY_CLUE_COST,
   partyHeatReward,
   readShop,
+  removeTrapFromLoadout,
   SHOP_GEAR,
   spendHeat,
+  toggleTrapLoadout,
   writeShop,
 } from '../lib/shop.ts'
 
@@ -264,4 +267,38 @@ test('Hot Head clues stay hidden during play until purchased with Heat, and stay
     () => applyParty(ranked, ranked.players[0], { type: 'clue', code: 'BCDF', token: ranked.players[0].token }, 1000),
     /Ranked/,
   )
+})
+
+test('Hot Head 3-trap loadout caps at 3 slots, toggles cleanly, and filters Ranked-only traps', () => {
+  writeShop({ ...EMPTY_SHOP, rage: 5000, traps: ['duck'], equippedTrap: 'duck', trapLoadout: ['duck'] }, false)
+  // Buying 2 more traps fills slots 2 and 3 automatically.
+  assert.equal(buyTrap('ink', false).ok, true)
+  assert.equal(buyTrap('quake', false).ok, true)
+  assert.deepEqual(readShop(false).trapLoadout, ['duck', 'ink', 'quake'])
+
+  // Buying a 4th trap (cipher) keeps loadout at 3.
+  assert.equal(buyTrap('cipher', false).ok, true)
+  assert.equal(readShop(false).trapLoadout.length, 3)
+  assert.ok(readShop(false).trapLoadout.includes('cipher'))
+
+  // Toggle fails with 'full' if trying to add another owned trap while 3 slots are filled.
+  const full = toggleTrapLoadout('quake', false)
+  assert.equal(full.ok, false)
+  assert.equal(full.reason, 'full')
+
+  // Removing a trap frees a slot, then toggling adds the new trap.
+  removeTrapFromLoadout('cipher', false)
+  assert.equal(readShop(false).trapLoadout.length, 2)
+  assert.equal(toggleTrapLoadout('quake', false).ok, true)
+  assert.deepEqual(readShop(false).trapLoadout, ['duck', 'ink', 'quake'])
+
+  // Unowned trap cannot be toggled in.
+  const unowned = toggleTrapLoadout('scramble', false)
+  assert.equal(unowned.ok, false)
+  assert.equal(unowned.reason, 'unowned')
+
+  // effectiveLoadout filters out casual-only traps in Ranked and falls back to ['duck'] if empty.
+  assert.deepEqual(effectiveLoadout(['cipher', 'blind', 'steal'], true), ['duck'])
+  assert.deepEqual(effectiveLoadout(['ink', 'cipher', 'quake'], true), ['ink', 'quake'])
+  assert.deepEqual(effectiveLoadout(['ink', 'cipher', 'quake'], false), ['ink', 'cipher', 'quake'])
 })

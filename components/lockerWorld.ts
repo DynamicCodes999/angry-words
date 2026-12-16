@@ -38,7 +38,7 @@ function canvasMap(width: number, height: number, scale: number, draw: (c: Canva
   const canvas = document.createElement('canvas')
   canvas.width = Math.round(width * scale)
   canvas.height = Math.round(height * scale)
-  const ctx = canvas.getContext('2d', { willReadFrequently: true })!
+  const ctx = canvas.getContext('2d')!
   ctx.scale(scale, scale)
   draw(ctx)
   const map = new THREE.CanvasTexture(canvas)
@@ -218,8 +218,8 @@ function buildLockerRoom(scene: THREE.Scene, compact: boolean) {
     if (obj instanceof THREE.Mesh) obj.userData.staticBackdrop = true
   })
 
-  // Hanging gym spotlight fixture directly above the turntable.
-  const lamp = group(room, [0, 440, 24])
+  // Hanging gym spotlight fixture perched above the "PLAYER LOCKER" sign.
+  const lamp = group(room, [0, 515, 24])
   part(lamp, new THREE.CylinderGeometry(3, 3, 124, 6), paint('#242732'), [0, -62, 0])
   part(lamp, new THREE.ConeGeometry(40, 26, compact ? 10 : 18), brass, [0, -134, 0])
   oval(lamp, paint('#fff7bd', false), [16, 11, 16], [0, -145, 0], undefined, compact)
@@ -275,6 +275,9 @@ export function createLockerWorld(
   let disposed = false
   let visible = true
   let resizing = false
+  let changed = 0
+  let avgSpent = 0
+  let frameDelay = 0
   let lastHopAt = initial.hopAt
   let hopBorn = -9
   const now = () => performance.now() / 1000
@@ -332,6 +335,7 @@ export function createLockerWorld(
       lastHopAt = next.hopAt
       hopBorn = now()
     }
+    changed = now()
     invalidate()
   }
 
@@ -339,41 +343,58 @@ export function createLockerWorld(
   function draw() {
     frame = 0
     if (disposed || !visible || document.hidden || !width) return
+    const t = now()
+    const still = reduce.matches
+    const targetYaw = (cue.angle * Math.PI) / 180
+    const spinning = Math.abs(figure.root.rotation.y - targetYaw) > 0.01
+    const hopping = t - hopBorn < 0.45
+    const active = resizing || spinning || hopping || t - changed < 1.1
+    const parked = renderer.software && !active && t - changed > 2
+    if (!still && !parked) frame = requestAnimationFrame(draw)
+    const fps = renderer.software ? (active ? 12 : 4) : compact ? (active ? 26 : 14) : active ? 45 : 24
+    if (!resizing && (!dirty || renderer.software) && last && t - last < Math.max(1 / fps, frameDelay) && frame) return
+
     if (resizing) {
       renderer.resize(width, height)
       resizing = false
     }
-    const t = now()
-    const dt = last ? Math.min(t - last, 0.05) : 0.016
+    const dt = still || !last || parked ? 0.016 : Math.min(t - last, 0.08)
     last = t
-    const still = reduce.matches
+    dirty = false
+    const time = still || parked ? 0 : t
 
-    const targetYaw = (cue.angle * Math.PI) / 180
     figure.root.rotation.y = still ? targetYaw : turn(figure.root.rotation.y, targetYaw, dt)
     const hopAge = t - hopBorn
     const hopLift = !still && hopAge >= 0 && hopAge < 0.36 ? Math.sin((hopAge / 0.36) * Math.PI) * 26 : 0
     figure.root.position.y = 30 + hopLift
-    figure.pose(hopLift > 1 ? 'won' : 'calm', t)
-    figure.animate(t, dt, 0.12 * Math.max(0, Math.cos(figure.root.rotation.y)))
-    interior.lamp.rotation.z = still ? 0 : Math.sin(t * 1.05) * 0.03
+    figure.pose(hopLift > 1 ? 'won' : 'calm', time)
+    figure.animate(time, dt, 0.12 * Math.max(0, Math.cos(figure.root.rotation.y)))
+    interior.lamp.rotation.z = still ? 0 : Math.sin(time * 1.05) * 0.03
 
     renderer.render(scene, camera)
+    const spent = now() - t
+    avgSpent = avgSpent ? avgSpent * 0.75 + spent * 0.25 : spent
+    if (renderer.software) frameDelay = Math.min(0.4, Math.max(spent * 2.2, avgSpent * 2))
+    else if (compact) frameDelay = avgSpent > 0.014 ? Math.min(0.12, avgSpent * 2.2) : 0
     if (!shown) {
       shown = true
       ready()
     }
-    dirty = false
-    if (!still || Math.abs(figure.root.rotation.y - targetYaw) > 0.01) {
-      frame = requestAnimationFrame(draw)
-    }
+    if (still && spinning && !frame) frame = requestAnimationFrame(draw)
   }
 
   const sizes = new ResizeObserver(fit)
   sizes.observe(box)
   const sightlineEl = box.closest('.locker-page')?.querySelector<HTMLElement>('.locker-sightline')
   if (sightlineEl) sizes.observe(sightlineEl)
+  const visibility = new IntersectionObserver(([entry]) => {
+    visible = entry.isIntersecting
+    if (visible) invalidate()
+  })
+  visibility.observe(box)
   const onVis = () => { if (!document.hidden && visible) invalidate() }
   document.addEventListener('visibilitychange', onVis)
+  reduce.addEventListener('change', invalidate)
   fit()
 
   return {
@@ -383,7 +404,9 @@ export function createLockerWorld(
       visible = false
       cancelAnimationFrame(frame)
       sizes.disconnect()
+      visibility.disconnect()
       document.removeEventListener('visibilitychange', onVis)
+      reduce.removeEventListener('change', invalidate)
       interior.dispose()
       disposeModel(scene)
       renderer.dispose()

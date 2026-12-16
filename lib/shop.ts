@@ -48,6 +48,7 @@ export const SHOP_TRAPS: readonly ShopTrapItem[] = [
 ]
 
 export const POWERUP_CAP = 3
+export const TRAP_LOADOUT_CAP = 3
 export const PARTY_CLUE_COST = 75
 
 export const SHOP_POWERUPS: readonly ShopPowerupItem[] = [
@@ -69,6 +70,17 @@ export function trapById(id: TrapId): ShopTrapItem {
 export function effectiveTrap(equipped: TrapId, rated: boolean): TrapId {
   if (rated && !RANKED_TRAPS.has(equipped)) return 'duck'
   return equipped
+}
+
+export function effectiveLoadout(loadout: readonly TrapId[], rated: boolean): TrapId[] {
+  const unique: TrapId[] = []
+  for (const id of loadout) {
+    if (!isTrapId(id) || unique.includes(id)) continue
+    if (rated && !RANKED_TRAPS.has(id)) continue
+    unique.push(id)
+    if (unique.length >= TRAP_LOADOUT_CAP) break
+  }
+  return unique.length > 0 ? unique : ['duck']
 }
 
 export type PartyHeatInput = {
@@ -110,9 +122,11 @@ export type ShopState = {
   equippedGear?: number | null
   /** Owned Hot Head traps ('duck' is always included). */
   traps: TrapId[]
-  /** Currently equipped Hot Head 3rd-slot trap. */
+  /** Primary equipped Hot Head trap (synced to trapLoadout[0] or 'duck'). */
   equippedTrap: TrapId
-  /** Consumable counts for Daily power-ups. */
+  /** Up to 3 traps equipped for Hot Head. */
+  trapLoadout: TrapId[]
+  /** Consumable counts for Daily and Casual Hot Head power-ups. */
   powerups: Record<PowerupId, number>
   /** Recently credited match/puzzle IDs so reloads never double-pay. */
   credited: string[]
@@ -125,18 +139,19 @@ export const EMPTY_SHOP: ShopState = {
   gear: [],
   traps: ['duck'],
   equippedTrap: 'duck',
+  trapLoadout: ['duck'],
   powerups: { truth: 0, shield: 0, serum: 0 },
   credited: [],
 }
 
 const SHOP_KEY = 'angry-shop'
 const CREDIT_LIMIT = 40
-let memoryShop: ShopState = { ...EMPTY_SHOP, gear: [], traps: ['duck'], powerups: { truth: 0, shield: 0, serum: 0 }, credited: [] }
+let memoryShop: ShopState = { ...EMPTY_SHOP, gear: [], traps: ['duck'], trapLoadout: ['duck'], powerups: { truth: 0, shield: 0, serum: 0 }, credited: [] }
 let loadedRaw: string | null = null
 const listeners = new Set<() => void>()
 
 function sanitize(raw: unknown): ShopState {
-  if (!raw || typeof raw !== 'object') return { ...EMPTY_SHOP, gear: [], traps: ['duck'], powerups: { truth: 0, shield: 0, serum: 0 }, credited: [] }
+  if (!raw || typeof raw !== 'object') return { ...EMPTY_SHOP, gear: [], traps: ['duck'], trapLoadout: ['duck'], powerups: { truth: 0, shield: 0, serum: 0 }, credited: [] }
   const data = raw as Partial<ShopState>
   const rage = typeof data.rage === 'number' && Number.isFinite(data.rage) && data.rage >= 0 ? Math.floor(data.rage) : 0
   const gear = Array.isArray(data.gear)
@@ -153,14 +168,26 @@ function sanitize(raw: unknown): ShopState {
       if (isTrapId(id) && !traps.includes(id)) traps.push(id)
     }
   }
-  const equippedTrap = isTrapId(data.equippedTrap) && traps.includes(data.equippedTrap) ? data.equippedTrap : 'duck'
+  const fallbackTrap = isTrapId(data.equippedTrap) && traps.includes(data.equippedTrap) ? data.equippedTrap : 'duck'
+  const trapLoadout: TrapId[] = []
+  if (Array.isArray(data.trapLoadout)) {
+    for (const id of data.trapLoadout) {
+      if (isTrapId(id) && traps.includes(id) && !trapLoadout.includes(id)) {
+        trapLoadout.push(id)
+        if (trapLoadout.length >= TRAP_LOADOUT_CAP) break
+      }
+    }
+  } else {
+    trapLoadout.push(fallbackTrap)
+  }
+  const equippedTrap = trapLoadout.includes(fallbackTrap) ? fallbackTrap : (trapLoadout[0] ?? 'duck')
   const truth = typeof data.powerups?.truth === 'number' && data.powerups.truth > 0 ? Math.min(POWERUP_CAP, Math.floor(data.powerups.truth)) : 0
   const shield = typeof data.powerups?.shield === 'number' && data.powerups.shield > 0 ? Math.min(POWERUP_CAP, Math.floor(data.powerups.shield)) : 0
   const serum = typeof data.powerups?.serum === 'number' && data.powerups.serum > 0 ? Math.min(POWERUP_CAP, Math.floor(data.powerups.serum)) : 0
   const credited = Array.isArray(data.credited)
     ? data.credited.filter((id): id is string => typeof id === 'string').slice(-CREDIT_LIMIT)
     : []
-  return { rage, gear, ...(equippedGear !== undefined ? { equippedGear } : {}), traps, equippedTrap, powerups: { truth, shield, serum }, credited, seeded: !!data.seeded }
+  return { rage, gear, ...(equippedGear !== undefined ? { equippedGear } : {}), traps, equippedTrap, trapLoadout, powerups: { truth, shield, serum }, credited, seeded: !!data.seeded }
 }
 
 function notify() {
@@ -235,19 +262,28 @@ export function equipGear(id: number | undefined | null, persist: boolean): Shop
   return writeShop({ ...current, equippedGear: id }, persist)
 }
 
+function addTrapToLoadout(loadout: readonly TrapId[], id: TrapId): TrapId[] {
+  if (loadout.includes(id)) return [...loadout]
+  if (loadout.length < TRAP_LOADOUT_CAP) return [...loadout, id]
+  return [...loadout.slice(0, TRAP_LOADOUT_CAP - 1), id]
+}
+
 export function buyTrap(id: TrapId, persist: boolean): { ok: boolean; state: ShopState } {
   const item = SHOP_TRAPS.find(t => t.id === id)
   const current = readShop(persist)
   if (!item) return { ok: false, state: current }
   if (current.traps.includes(id)) {
-    return { ok: true, state: writeShop({ ...current, equippedTrap: id }, persist) }
+    const trapLoadout = addTrapToLoadout(current.trapLoadout, id)
+    return { ok: true, state: writeShop({ ...current, equippedTrap: id, trapLoadout }, persist) }
   }
   if (current.rage < item.cost) return { ok: false, state: current }
+  const trapLoadout = addTrapToLoadout(current.trapLoadout, id)
   const next = writeShop({
     ...current,
     rage: current.rage - item.cost,
     traps: [...current.traps, id],
     equippedTrap: id,
+    trapLoadout,
   }, persist)
   return { ok: true, state: next }
 }
@@ -255,7 +291,33 @@ export function buyTrap(id: TrapId, persist: boolean): { ok: boolean; state: Sho
 export function equipTrap(id: TrapId, persist: boolean): ShopState {
   const current = readShop(persist)
   if (!current.traps.includes(id)) return current
-  return writeShop({ ...current, equippedTrap: id }, persist)
+  const trapLoadout = addTrapToLoadout(current.trapLoadout, id)
+  return writeShop({ ...current, equippedTrap: id, trapLoadout }, persist)
+}
+
+export function toggleTrapLoadout(
+  id: TrapId,
+  persist: boolean,
+): { ok: boolean; reason?: 'unowned' | 'full'; state: ShopState } {
+  const current = readShop(persist)
+  if (!current.traps.includes(id)) return { ok: false, reason: 'unowned', state: current }
+  if (current.trapLoadout.includes(id)) {
+    const trapLoadout = current.trapLoadout.filter(t => t !== id)
+    const equippedTrap = trapLoadout[0] ?? 'duck'
+    return { ok: true, state: writeShop({ ...current, trapLoadout, equippedTrap }, persist) }
+  }
+  if (current.trapLoadout.length >= TRAP_LOADOUT_CAP) {
+    return { ok: false, reason: 'full', state: current }
+  }
+  const trapLoadout = [...current.trapLoadout, id]
+  return { ok: true, state: writeShop({ ...current, trapLoadout, equippedTrap: trapLoadout[0] ?? id }, persist) }
+}
+
+export function removeTrapFromLoadout(id: TrapId, persist: boolean): ShopState {
+  const current = readShop(persist)
+  if (!current.trapLoadout.includes(id)) return current
+  const trapLoadout = current.trapLoadout.filter(t => t !== id)
+  return writeShop({ ...current, trapLoadout, equippedTrap: trapLoadout[0] ?? 'duck' }, persist)
 }
 
 export function buyPowerup(id: PowerupId, persist: boolean): { ok: boolean; state: ShopState } {

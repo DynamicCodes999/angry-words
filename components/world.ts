@@ -34,7 +34,7 @@ function sameOutfit(a: Outfit, b: Outfit) {
 function figure(scene: THREE.Scene, index: number, outfit: Outfit, compact: boolean, rankFlex?: RankFlex) {
   const model = buildPlayer(scene, index, outfit, compact, rankFlex)
   const tag = label(model.root, 'tag')
-  return { ...model, index, outfit, rankFlex, tag, home: new THREE.Vector3() }
+  return { ...model, index, outfit, rankFlex, tag, home: new THREE.Vector3(), dressKey: '' }
 }
 
 type Figure = ReturnType<typeof figure>
@@ -49,8 +49,13 @@ function dress(model: Figure, player: PartyPlayer, view: PartyView, me: string, 
   const mine = player.id === me
   const holder = player.id === view.holder
   const won = view.winner === player.id
-  const tag = model.tag.element
   const lives = view.status === 'playing' && view.settings.heartCap > 1 && !player.out ? player.lives : 0
+  const mad = holder && (view.duck?.phase === 'bounced' || view.dropped)
+  const pose = won ? 'won' : player.out ? 'out' : mad ? 'mad' : holder ? 'panic' : 'calm'
+  const key = `${player.name}|${mine ? 1 : 0}|${holder ? 1 : 0}|${won ? 1 : 0}|${player.out ? 1 : 0}|${player.left ? 1 : 0}|${lives}|${player.winStreak ?? 0}|${view.settings.rated ? 1 : 0}|${player.rating ?? ''}|${pose}`
+  if (model.dressKey === key) return
+  model.dressKey = key
+  const tag = model.tag.element
   tag.textContent = mine ? 'You' : player.name
   const prefix = [
     player.winStreak && player.winStreak >= 3 ? `🔥${player.winStreak}` : '',
@@ -68,8 +73,7 @@ function dress(model: Figure, player: PartyPlayer, view: PartyView, me: string, 
   tag.toggleAttribute('data-holder', holder)
   tag.toggleAttribute('data-won', won)
   tag.toggleAttribute('data-out', player.out)
-  const mad = holder && (view.duck?.phase === 'bounced' || view.dropped)
-  model.pose(won ? 'won' : player.out ? 'out' : mad ? 'mad' : holder ? 'panic' : 'calm', t)
+  model.pose(pose, t)
 }
 
 export function createWorld(box: HTMLElement, ready: () => void, fail: () => void, software: boolean): World {
@@ -81,6 +85,7 @@ export function createWorld(box: HTMLElement, ready: () => void, fail: () => voi
   const sightline = box.closest('.arena')?.querySelector<HTMLElement>('.sightline')
   const quip = sightline?.querySelector<HTMLElement>('.quip')
   const crown = new THREE.Vector3()
+  const spotVec = new THREE.Vector3()
   let voice: { center: number; top: number; limit: number; height: number; ceiling: number } | undefined
   const preview = box.parentElement?.hasAttribute('data-preview')
   const thumbnail = !!box.closest('.profile-figure')
@@ -293,7 +298,7 @@ export function createWorld(box: HTMLElement, ready: () => void, fail: () => voi
     const target = view?.holder
     const seat = target && figures.get(target)
     // Offset Norm from the sightline to the seat directly opposite us.
-    const spot = new THREE.Vector3()
+    const spot = spotVec.set(0, 0, 0)
     if (view) {
       spot.set(0, 0, 65)
       if (target === me) spot.set(47, 0, 158)

@@ -1,5 +1,6 @@
 'use client'
 
+import Link from 'next/link'
 import { useRouter } from 'next/navigation'
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { callRecord, judgeCall, type Calls } from '@/lib/calls'
@@ -576,42 +577,6 @@ export function Game({ start, initialMenu }: { start: View; initialMenu?: boolea
                 <button type="button" className="rage-quit" onClick={rageQuit} disabled={busy || scene !== null}>
                   Rage quit
                 </button>
-                {shop.powerups.truth > 0 && (
-                  <button
-                    type="button"
-                    className="powerup-btn"
-                    data-ready={(lastGuess?.hiddenLies ?? 0) > 0 || undefined}
-                    title={(lastGuess?.hiddenLies ?? 0) > 0 ? 'Expose Norm’s hidden lie now' : 'Available once a dashed lying row appears'}
-                    onClick={useTruthLens}
-                    disabled={busy || scene !== null || (lastGuess?.hiddenLies ?? 0) === 0}
-                  >
-                    🔍 Truth lens ({shop.powerups.truth}/3)
-                  </button>
-                )}
-                {shop.powerups.serum > 0 && (
-                  <button
-                    type="button"
-                    className="powerup-btn"
-                    data-ready="true"
-                    title="Remove all of Norm’s lies for your next 2 guesses"
-                    onClick={useTruthSerum}
-                    disabled={busy || scene !== null}
-                  >
-                    🧪 Truth serum ({shop.powerups.serum}/3)
-                  </button>
-                )}
-                {shop.powerups.shield > 0 && (
-                  <button
-                    type="button"
-                    className="powerup-btn"
-                    data-ready={Boolean(prank) || undefined}
-                    title={prank ? 'Cancel Norm’s active typing prank now' : 'Available when Norm pulls a typing prank'}
-                    onClick={usePrankShield}
-                    disabled={busy || scene !== null || !prank}
-                  >
-                    🛡️ Prank shield ({shop.powerups.shield}/3)
-                  </button>
-                )}
                 {(view.honestLeft ?? 0) > 0 && (
                   <span className="honest-pill" role="status">
                     🧪 Honest ({view.honestLeft} left)
@@ -692,10 +657,62 @@ export function Game({ start, initialMenu }: { start: View; initialMenu?: boolea
             </div>
           </section>
         ) : (
-          <Keyboard rows={prank === 'blackout' ? [] : rows} dropped={prank === 'keyboard'}
-            cipher={prank === 'wingdings' ? tricks.index : undefined}
-            scramble={prank === 'scramble' ? tricks.index * 17 + draft.length : undefined}
-            onPress={press} ready={draft.length === 5} disabled={busy || !!scene} />
+          <div className="daily-keys">
+            <div className="powerup-dock" role="group" aria-label="Power-ups">
+              {shop.powerups.truth > 0 ? (
+                <button
+                  type="button"
+                  className="powerup-btn"
+                  data-ready={(lastGuess?.hiddenLies ?? 0) > 0 || undefined}
+                  title={(lastGuess?.hiddenLies ?? 0) > 0 ? 'Expose Norm’s hidden lie now' : 'Available once a dashed lying row appears'}
+                  onClick={useTruthLens}
+                  disabled={busy || scene !== null || (lastGuess?.hiddenLies ?? 0) === 0}
+                >
+                  🔍 Truth lens ({shop.powerups.truth}/3)
+                </button>
+              ) : (
+                <Link className="powerup-btn powerup-empty" href="/shop?tab=powerups" title="Buy Truth lens in Conrad’s Shop">
+                  🔍 Truth lens (0)
+                </Link>
+              )}
+              {shop.powerups.serum > 0 ? (
+                <button
+                  type="button"
+                  className="powerup-btn"
+                  data-ready="true"
+                  title="Remove all of Norm’s lies for your next 2 guesses"
+                  onClick={useTruthSerum}
+                  disabled={busy || scene !== null}
+                >
+                  🧪 Truth serum ({shop.powerups.serum}/3)
+                </button>
+              ) : (
+                <Link className="powerup-btn powerup-empty" href="/shop?tab=powerups" title="Buy Truth serum in Conrad’s Shop">
+                  🧪 Truth serum (0)
+                </Link>
+              )}
+              {shop.powerups.shield > 0 ? (
+                <button
+                  type="button"
+                  className="powerup-btn"
+                  data-ready={Boolean(prank) || undefined}
+                  title={prank ? 'Cancel Norm’s active typing prank now' : 'Available when Norm pulls a typing prank'}
+                  onClick={usePrankShield}
+                  disabled={busy || scene !== null || !prank}
+                >
+                  🛡️ Prank shield ({shop.powerups.shield}/3)
+                </button>
+              ) : (
+                <Link className="powerup-btn powerup-empty" href="/shop?tab=powerups" title="Buy Prank shield in Conrad’s Shop">
+                  🛡️ Prank shield (0)
+                </Link>
+              )}
+            </div>
+            <Keyboard rows={prank === 'blackout' ? [] : rows} dropped={prank === 'keyboard'}
+              cipher={prank === 'wingdings' ? tricks.index : undefined}
+              scramble={prank === 'scramble' ? tricks.index * 17 + draft.length : undefined}
+              onPress={press} ready={draft.length === 5} disabled={busy || !!scene} />
+          </div>
         )}
       </main>
       <div className="fire" data-rage={levelsUpTo(rage)} />

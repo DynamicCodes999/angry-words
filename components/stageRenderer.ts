@@ -66,7 +66,7 @@ export function stageRenderer(compact: boolean, solo: boolean, software: boolean
     // full-size back buffer on every orientation change.
     const budget = cpu
       ? (solo ? 120_000 : compact ? 115_000 : 260_000)
-      : compact ? (solo ? 260_000 : 380_000) : 2_600_000
+      : compact ? (solo ? 260_000 : 380_000) : 1_900_000
     const cap = cpu && !solo ? (compact ? 0.72 : 1) : compact && !solo ? 1 : 2
     // Tiny un-antialiased previews need enough samples for the eyes and glasses.
     const density = solo && (cpu || compact) ? 2 : devicePixelRatio

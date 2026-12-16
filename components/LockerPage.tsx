@@ -15,7 +15,16 @@ import {
   unlockedOutfit,
   type Outfit,
 } from '@/lib/outfit'
-import { equipGear, SHOP_GEAR } from '@/lib/shop'
+import {
+  equipGear,
+  removeTrapFromLoadout,
+  SHOP_GEAR,
+  SHOP_TRAPS,
+  toggleTrapLoadout,
+  TRAP_LOADOUT_CAP,
+  trapById,
+  type TrapId,
+} from '@/lib/shop'
 import { SAVED_OUTFIT, useBestStreak } from './Customize'
 import { InstagramButton } from './InstagramButton'
 import { Mark } from './Menu'
@@ -26,18 +35,18 @@ import type { LockerCue, LockerWorld } from './lockerWorld'
 import * as sound from './sound'
 import { SoundButton } from './SoundButton'
 
-export type LockerTab = 'look' | 'cosmetics' | 'rewards'
+export type LockerTab = 'look' | 'cosmetics' | 'traps' | 'rewards'
 
-function LockerStage(cue: LockerCue) {
+function LockerStage({ outfit, angle, hopAt }: LockerCue) {
   const box = useRef<HTMLDivElement>(null)
   const world = useRef<LockerWorld | null>(null)
-  const latest = useRef(cue)
+  const latest = useRef<LockerCue>({ outfit, angle, hopAt })
   const [attempt, setAttempt] = useState(0)
 
   useEffect(() => {
-    latest.current = cue
-    world.current?.show(cue)
-  }, [cue])
+    latest.current = { outfit, angle, hopAt }
+    world.current?.show(latest.current)
+  }, [outfit, angle, hopAt])
 
   useEffect(() => {
     if (attempt >= 2) return
@@ -76,26 +85,51 @@ export function LockerPage({ from, initialTab = 'look' }: { from?: string; initi
   const [angle, setAngle] = useState(0)
   const [hopAt, setHopAt] = useState(0)
   const [savedNotice, setSavedNotice] = useState(false)
+  const [trapNotice, setTrapNotice] = useState<string | null>(null)
   const drag = useRef({ x: 0, angle: 0 })
+  const scrollRef = useRef<HTMLDivElement>(null)
+
+  const hydrated = useRef(false)
+  const shopGearRef = useRef({ equipped: shop.equippedGear, owned: shop.gear })
+  shopGearRef.current = { equipped: shop.equippedGear, owned: shop.gear }
 
   useEffect(() => {
-    let base = preset(0)
+    let base: Outfit | null = null
     if (persistPlayer) {
       try {
-        const parsed = readOutfit(JSON.parse(localStorage.getItem(SAVED_OUTFIT) ?? 'null'))
-        if (parsed) base = parsed
+        base = readOutfit(JSON.parse(localStorage.getItem(SAVED_OUTFIT) ?? 'null'))
       } catch { /* Local storage can be blocked. */ }
     }
-    const unlocked = unlockedOutfit(base, best)
-    const activeCosmetic = shop.equippedGear === null
-      ? undefined
-      : (shop.equippedGear && shop.gear.includes(shop.equippedGear)
-        ? shop.equippedGear
-        : (unlocked.shopGear && shop.gear.includes(unlocked.shopGear) ? unlocked.shopGear : undefined))
-    const merged: Outfit = { ...unlocked, ...(activeCosmetic ? { shopGear: activeCosmetic } : {}) }
-    if (!activeCosmetic) delete merged.shopGear
-    setSavedOutfit(merged)
-  }, [persistPlayer, best, shop.equippedGear, shop.gear])
+    setSavedOutfit((prev) => {
+      const source = base ?? (hydrated.current ? prev : preset(0))
+      hydrated.current = true
+      const unlocked = unlockedOutfit(source, best)
+      const { equipped, owned } = shopGearRef.current
+      const activeCosmetic = equipped === null
+        ? undefined
+        : (equipped && owned.includes(equipped)
+          ? equipped
+          : (unlocked.shopGear && owned.includes(unlocked.shopGear) ? unlocked.shopGear : undefined))
+      const merged: Outfit = { ...unlocked, ...(activeCosmetic ? { shopGear: activeCosmetic } : {}) }
+      if (!activeCosmetic) delete merged.shopGear
+      return merged
+    })
+  }, [persistPlayer, best])
+
+  useEffect(() => {
+    setSavedOutfit((prev) => {
+      const activeCosmetic = shop.equippedGear === null
+        ? undefined
+        : (shop.equippedGear && shop.gear.includes(shop.equippedGear)
+          ? shop.equippedGear
+          : (prev.shopGear && shop.gear.includes(prev.shopGear) ? prev.shopGear : undefined))
+      if (prev.shopGear === activeCosmetic) return prev
+      const next: Outfit = { ...prev }
+      if (activeCosmetic) next.shopGear = activeCosmetic
+      else delete next.shopGear
+      return next
+    })
+  }, [shop.equippedGear, shop.gear])
 
   useEffect(() => {
     if (!savedNotice) return
@@ -103,16 +137,26 @@ export function LockerPage({ from, initialTab = 'look' }: { from?: string; initi
     return () => clearTimeout(timer)
   }, [savedNotice])
 
+  useEffect(() => {
+    if (!trapNotice) return
+    const timer = setTimeout(() => setTrapNotice(null), 2600)
+    return () => clearTimeout(timer)
+  }, [trapNotice])
+
   function commitOutfit(next: Outfit) {
     const clean = unlockedOutfit(next, best)
     const cosmetic = clean.shopGear && shop.gear.includes(clean.shopGear) ? clean.shopGear : undefined
     const final: Outfit = { ...clean, ...(cosmetic ? { shopGear: cosmetic } : {}) }
     if (!cosmetic) delete final.shopGear
+    hydrated.current = true
     setSavedOutfit(final)
     setPreviewOutfit(null)
     setHopAt(n => n + 1)
     setSavedNotice(true)
-    equipGear(cosmetic ?? null, persistShop)
+    const nextGear = cosmetic ?? null
+    if (nextGear !== (shop.equippedGear ?? null)) {
+      equipGear(nextGear, persistShop)
+    }
     if (persistPlayer) {
       try { localStorage.setItem(SAVED_OUTFIT, JSON.stringify(final)) } catch { /* Storage blocked. */ }
     }
@@ -131,6 +175,29 @@ export function LockerPage({ from, initialTab = 'look' }: { from?: string; initi
     sound.tap(1)
     setTab(next)
     setPreviewOutfit(null)
+    setTrapNotice(null)
+    if (scrollRef.current) scrollRef.current.scrollTop = 0
+  }
+
+  function handleTrapToggle(id: TrapId) {
+    const res = toggleTrapLoadout(id, persistShop)
+    if (!res.ok) {
+      sound.nope()
+      if (res.reason === 'full') {
+        setTrapNotice('All 3 trap slots are full. Tap × on a slot above to swap.')
+      }
+      return
+    }
+    sound.tap(4)
+    setTrapNotice(null)
+    setSavedNotice(true)
+  }
+
+  function handleTrapRemove(id: TrapId) {
+    sound.tap(2)
+    removeTrapFromLoadout(id, persistShop)
+    setTrapNotice(null)
+    setSavedNotice(true)
   }
 
   function changeStyle(delta: number) {
@@ -148,7 +215,7 @@ export function LockerPage({ from, initialTab = 'look' }: { from?: string; initi
           <span>{backLabel}</span>
         </Link>
         <div className="locker-top-right">
-          <Link className="locker-shop-link" href={from === 'party' ? '/shop?from=party&tab=gear' : '/shop?from=locker&tab=gear'}>
+          <Link className="locker-shop-link" href={from === 'party' ? `/shop?from=party&tab=${tab === 'traps' ? 'traps' : 'gear'}` : `/shop?from=locker&tab=${tab === 'traps' ? 'traps' : 'gear'}`}>
             <span>Shop</span>
             <span className="locker-heat">🔥 {points(shop.rage)}</span>
           </Link>
@@ -222,12 +289,15 @@ export function LockerPage({ from, initialTab = 'look' }: { from?: string; initi
           <button type="button" role="tab" aria-selected={tab === 'cosmetics'} onClick={() => switchTab('cosmetics')}>
             Cosmetics <span className="tab-count">{shop.gear.length}/{SHOP_GEAR.length}</span>
           </button>
+          <button type="button" role="tab" aria-selected={tab === 'traps'} onClick={() => switchTab('traps')}>
+            Traps <span className="tab-count">{shop.trapLoadout.length}/{TRAP_LOADOUT_CAP}</span>
+          </button>
           <button type="button" role="tab" aria-selected={tab === 'rewards'} onClick={() => switchTab('rewards')}>
             Rewards <span className="tab-count">{unlockedRewardCount}/{REWARDS.length}</span>
           </button>
         </div>
 
-        <div className="locker-scroll">
+        <div className="locker-scroll" ref={scrollRef}>
           {tab === 'look' && (
             <div className="locker-look">
               <div className="style-stepper">
@@ -368,6 +438,104 @@ export function LockerPage({ from, initialTab = 'look' }: { from?: string; initi
                 )
               })}
             </ul>
+          )}
+
+          {tab === 'traps' && (
+            <div className="locker-traps">
+              <div className="trap-loadout-box">
+                <div className="trap-loadout-head">
+                  <strong>Hot Head loadout ({shop.trapLoadout.length}/{TRAP_LOADOUT_CAP})</strong>
+                  <p>Pick up to 3 traps to bring to the table. You can fire 1 per round.</p>
+                </div>
+                <div className="trap-loadout-grid" aria-label="Equipped trap slots">
+                  {Array.from({ length: TRAP_LOADOUT_CAP }, (_, slotIndex) => {
+                    const id = shop.trapLoadout[slotIndex]
+                    const meta = id ? trapById(id) : null
+                    return (
+                      <div className="trap-slot" key={slotIndex} data-filled={meta ? 'true' : undefined}>
+                        <span className="trap-slot-num">Slot {slotIndex + 1}</span>
+                        {meta ? (
+                          <>
+                            <button
+                              type="button"
+                              className="trap-slot-remove"
+                              aria-label={`Remove ${meta.name} from slot ${slotIndex + 1}`}
+                              title="Remove from loadout"
+                              onClick={() => handleTrapRemove(meta.id)}
+                            >
+                              ×
+                            </button>
+                            <span className="trap-slot-icon">
+                              <ShopIcon kind={meta.id} />
+                            </span>
+                            <strong>{meta.name}</strong>
+                            <span className="trap-mode-dot" data-mode={meta.ranked ? 'ranked' : 'casual'}>
+                              {meta.ranked ? 'Ranked OK' : 'Casual'}
+                            </span>
+                          </>
+                        ) : (
+                          <div className="trap-slot-empty">
+                            <span className="trap-plus" aria-hidden="true">+</span>
+                            <span>Pick below</span>
+                          </div>
+                        )}
+                      </div>
+                    )
+                  })}
+                </div>
+                {trapNotice && (
+                  <p className="trap-full-notice" role="status">{trapNotice}</p>
+                )}
+              </div>
+
+              <ul className="locker-list">
+                {SHOP_TRAPS.map((item) => {
+                  const owned = shop.traps.includes(item.id)
+                  const slotIndex = shop.trapLoadout.indexOf(item.id)
+                  const equipped = slotIndex !== -1
+                  const full = !equipped && shop.trapLoadout.length >= TRAP_LOADOUT_CAP
+                  return (
+                    <li className="locker-card has-thumb" key={item.id} data-selected={equipped || undefined}>
+                      <button
+                        type="button"
+                        className="locker-thumb"
+                        aria-label={owned ? `${equipped ? 'Remove' : 'Equip'} ${item.name}` : item.name}
+                        onClick={() => { if (owned) handleTrapToggle(item.id) }}
+                      >
+                        <ShopIcon kind={item.id} />
+                      </button>
+                      <div
+                        className="locker-card-info"
+                        onClick={() => { if (owned) handleTrapToggle(item.id) }}
+                      >
+                        <strong>
+                          {item.name}
+                          <span className="locker-tag" data-mode={item.ranked ? 'ranked' : 'casual'}>
+                            {item.ranked ? 'Ranked OK' : 'Casual only'}
+                          </span>
+                        </strong>
+                        <p>{item.blurb}</p>
+                      </div>
+                      {owned ? (
+                        <button
+                          type="button"
+                          className="locker-action"
+                          data-equipped={equipped || undefined}
+                          data-full={full || undefined}
+                          onClick={() => handleTrapToggle(item.id)}
+                        >
+                          {equipped ? `Slot ${slotIndex + 1} ✓` : full ? '3/3 full' : 'Equip'}
+                        </button>
+                      ) : (
+                        <Link className="locker-buy-link" href="/shop?from=locker&tab=traps">
+                          🔥 {points(item.cost)}
+                        </Link>
+                      )}
+                    </li>
+                  )
+                })}
+              </ul>
+            </div>
           )}
 
           {tab === 'rewards' && (

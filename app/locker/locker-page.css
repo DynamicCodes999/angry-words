@@ -93,7 +93,7 @@ body:has(.locker-page) {
 
 .locker-preview-banner {
   position: absolute;
-  top: 8px;
+  bottom: 46px;
   left: 50%;
   transform: translateX(-50%);
   z-index: 3;
@@ -212,19 +212,30 @@ body:has(.locker-page) {
 
 .locker-tabs {
   display: grid;
-  grid-template-columns: repeat(3, minmax(0, 1fr));
-  gap: 6px;
-  padding: 10px 12px 8px;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 5px;
+  padding: 10px 10px 8px;
   border-bottom: 2px dashed #dec9a4;
 }
 .locker-tabs button {
-  padding: 7px 4px;
-  font-size: clamp(12.5px, 1.3vw, 14.5px);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex-wrap: wrap;
+  gap: 3px;
+  padding: 7px 3px;
+  font-size: clamp(11.5px, 1.15vw, 13.5px);
   font-weight: 800;
   background: #fff3cf;
   box-shadow: 0 2px var(--ink);
+  line-height: 1.1;
 }
 .locker-tabs button[aria-selected='true'] { background: #ffda56 }
+.locker-tabs .tab-count {
+  font-size: 0.84em;
+  opacity: 0.8;
+  font-variant-numeric: tabular-nums;
+}
 
 .locker-scroll {
   flex: 1 1 auto;
@@ -405,7 +416,9 @@ body:has(.locker-page) {
   background: #efe6d5;
   color: #5d4a3a;
 }
-.locker-tag[data-unlocked='true'] { background: #c5f0cb; color: #194d23 }
+.locker-tag[data-unlocked='true'],
+.locker-tag[data-mode='ranked'] { background: #c5f0cb; color: #194d23 }
+.locker-tag[data-mode='casual'] { background: #ffe0b2; color: #66350c }
 
 .locker-action,
 .locker-buy-link {
@@ -425,7 +438,130 @@ body:has(.locker-page) {
 }
 .locker-action[data-equipped='true'] { background: #c5f0cb }
 .locker-action[data-preview='true'] { background: #fff3cf }
+.locker-action[data-full='true'] { background: #efe6d5; color: #6b5848 }
 .locker-buy-link { background: var(--red); color: #fff }
+
+.locker-traps {
+  display: grid;
+  gap: 12px;
+}
+.trap-loadout-box {
+  display: grid;
+  gap: 9px;
+  padding: 10px 11px;
+  background: #fff4cf;
+  border: 2.5px solid var(--ink);
+  border-radius: var(--wobble-small);
+  box-shadow: 0 2.5px var(--ink);
+}
+.trap-loadout-head strong {
+  display: block;
+  font-size: 15.5px;
+  font-weight: 900;
+}
+.trap-loadout-head p {
+  margin: 2px 0 0;
+  font-size: 12.5px;
+  color: #5b493c;
+  line-height: 1.25;
+}
+.trap-loadout-grid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 8px;
+}
+.trap-slot {
+  position: relative;
+  display: grid;
+  justify-items: center;
+  align-content: center;
+  gap: 3px;
+  min-height: 104px;
+  padding: 18px 6px 8px;
+  background: #fffdf6;
+  border: 2px dashed #b9a487;
+  border-radius: var(--wobble-small);
+  text-align: center;
+}
+.trap-slot[data-filled='true'] {
+  background: #fffdf6;
+  border: 2.5px solid var(--ink);
+  box-shadow: 0 2px var(--ink);
+}
+.trap-slot-num {
+  position: absolute;
+  top: 4px;
+  left: 6px;
+  font-size: 10px;
+  font-weight: 850;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+  color: #7c6754;
+}
+.trap-slot-remove {
+  position: absolute;
+  top: 3px;
+  right: 3px;
+  display: grid;
+  place-items: center;
+  width: 21px;
+  height: 21px;
+  padding: 0;
+  font-size: 15px;
+  font-weight: 900;
+  line-height: 1;
+  background: #ffe0d9;
+  color: #9e1c14;
+  border: 1.5px solid var(--ink);
+  border-radius: 50%;
+  box-shadow: none;
+}
+.trap-slot-remove:hover { background: var(--red); color: #fff }
+.trap-slot-icon {
+  display: grid;
+  place-items: center;
+  width: 34px;
+  height: 34px;
+}
+.trap-slot-icon svg { width: 32px; height: 32px }
+.trap-slot strong {
+  font-size: 12.5px;
+  font-weight: 850;
+  line-height: 1.15;
+}
+.trap-mode-dot {
+  font-size: 10px;
+  font-weight: 850;
+  padding: 1px 5px;
+  border-radius: 5px;
+  border: 1.5px solid var(--ink);
+}
+.trap-mode-dot[data-mode='ranked'] { background: #c5f0cb; color: #194d23 }
+.trap-mode-dot[data-mode='casual'] { background: #ffe0b2; color: #66350c }
+.trap-slot-empty {
+  display: grid;
+  justify-items: center;
+  gap: 2px;
+  color: #8a7560;
+  font-size: 11.5px;
+  font-weight: 750;
+}
+.trap-plus {
+  font-size: 22px;
+  font-weight: 900;
+  line-height: 1;
+}
+.trap-full-notice {
+  margin: 0;
+  padding: 6px 10px;
+  background: #ffe1d6;
+  color: #8f1d14;
+  border: 2px solid var(--ink);
+  border-radius: var(--wobble-small);
+  font-size: 12.5px;
+  font-weight: 800;
+  text-align: center;
+}
 
 @media (max-width: 880px) {
   .locker-page {

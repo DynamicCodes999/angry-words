@@ -368,11 +368,11 @@ function shopGearGeometries(compact: boolean): ShopGeoms {
     boomPost: keepShared(new THREE.BoxGeometry(4, 9, 4)),
     boomDeck: keepShared(new THREE.BoxGeometry(14, 11, 3)),
     boomAccent: keepShared(new THREE.BoxGeometry(10, 3.5, 3)),
-    crownBand: keepShared(new THREE.CylinderGeometry(27, 24, 15, compact ? 10 : 18)),
-    crownPoint: keepShared(new THREE.ConeGeometry(6.8, 17, compact ? 4 : 6)),
-    visorGlass: keepShared(new THREE.CylinderGeometry(45.5, 45.5, 14, compact ? 12 : 20, 1, true, -Math.PI * 0.42, Math.PI * 0.84)),
-    visorFrame: keepShared(new THREE.TorusGeometry(45.8, 2.4, compact ? 5 : 7, compact ? 14 : 22, Math.PI * 0.86)),
-    visorAntenna: keepShared(new THREE.CylinderGeometry(1.5, 2.2, 20, compact ? 6 : 10)),
+    crownBand: keepShared(new THREE.CylinderGeometry(35, 31, 16, compact ? 12 : 20)),
+    crownPoint: keepShared(new THREE.ConeGeometry(8.5, 19, compact ? 5 : 8)),
+    visorGlass: keepShared(new THREE.CylinderGeometry(46.2, 46.2, 18, compact ? 14 : 22, 1, true, -Math.PI * 0.41, Math.PI * 0.82)),
+    visorFrame: keepShared(new THREE.TorusGeometry(46.3, 2.8, compact ? 6 : 8, compact ? 16 : 24, Math.PI * 0.84)),
+    visorAntenna: keepShared(new THREE.CylinderGeometry(1.4, 2.2, 18, compact ? 6 : 10)),
     rocketTank: keepShared(new THREE.CylinderGeometry(11, 11, 44, compact ? 10 : 16)),
     rocketCone: keepShared(new THREE.ConeGeometry(11, 14, compact ? 10 : 16)),
     rocketNozzle: keepShared(new THREE.CylinderGeometry(7, 10, 9, compact ? 8 : 14)),
@@ -527,44 +527,51 @@ export function dressShopGear(
     return
   }
   if (shopGear === 6) {
-    // Royal crown: sculpted gold crown tilted jauntily on top with velvet cap and jewels.
+    // Royal crown: sits snugly on the head (replacing hats) with beveled gold circlet,
+    // crimson velvet dome, 5 pearl-tipped royal spires, and glossy front jewels.
     const gold = paint('#ffd034')
-    const rim = paint('#f09d18')
+    const rim = paint('#eb9b16')
     const velvet = paint('#b5172c')
     const ruby = paint('#ff2a4b', false)
     const sapphire = paint('#36a8ff', false)
-    const crown = group(head, [4, Math.max(46, crownY + 2), crownZ - 2])
-    crown.rotation.set(-0.08, 0, -0.14)
-    part(crown, geoms.crownBand, gold, [0, 7, 0])
-    oval(crown, velvet, [23, 12, 23], [0, 14, 0], undefined, compact)
-    oval(crown, rim, [26, 4.5, 26], [0, 0, 0], undefined, compact)
+    const crown = group(head, [0, Math.max(28, crownY - 12), -3])
+    crown.rotation.set(-0.08, 0, -0.05)
+    part(crown, geoms.crownBand, gold, [0, 8, 0])
+    oval(crown, velvet, [30, 15, 30], [0, 16, 0], undefined, compact)
+    oval(crown, rim, [33, 4.8, 33], [0, 0.5, 0], undefined, compact)
     const spikes = 5
     for (let i = 0; i < spikes; i++) {
       const a = (i / spikes) * Math.PI * 2
-      const sx = Math.sin(a) * 24.5
-      const sz = Math.cos(a) * 24.5
-      part(crown, geoms.crownPoint, gold, [sx, 20, sz])
-      oval(crown, gold, [4, 4, 4], [sx, 28, sz], undefined, compact)
-      oval(crown, i % 2 === 0 ? ruby : sapphire, [4, 4, 3], [Math.sin(a) * 27, 7, Math.cos(a) * 27], undefined, compact)
+      const sx = Math.sin(a) * 32
+      const sz = Math.cos(a) * 32
+      const spire = part(crown, geoms.crownPoint, gold, [sx, 22, sz])
+      spire.rotation.set(Math.cos(a) * 0.14, 0, -Math.sin(a) * 0.14)
+      oval(crown, gold, [4.6, 4.6, 4.6], [Math.sin(a) * 33.4, 31.5, Math.cos(a) * 33.4], undefined, compact)
+      oval(crown, i % 2 === 0 ? ruby : sapphire, [4.8, 4.8, 3.2], [Math.sin(a) * 34.5, 8.5, Math.cos(a) * 34.5], undefined, compact)
     }
-    oval(crown, gold, [5.5, 5.5, 5.5], [0, 26, 0], undefined, compact)
+    oval(crown, gold, [6.2, 6.2, 6.2], [0, 31, 0], undefined, compact)
     batchStatic(crown)
     return
   }
   if (shopGear === 7) {
-    // Cyber visor: glowing neon-cyan wraparound visor with dark titanium rails and twin antennae.
-    const glass = new THREE.MeshBasicMaterial({ color: '#45f6ff', side: THREE.DoubleSide })
+    // Cyber visor: sits directly over the eyes (clear of hats/caps) with sculpted titanium
+    // rails, glowing cyan wraparound lens, white gloss highlights, and swept temple antennae.
+    const glass = new THREE.MeshBasicMaterial({ color: '#3bf2ff', side: THREE.DoubleSide })
+    const sheen = new THREE.MeshBasicMaterial({ color: '#ffffff' })
     const frame = paint('#272b38')
     const glow = new THREE.MeshBasicMaterial({ color: '#ff3b7f' })
-    const visor = group(head, [0, 12, 1])
+    const visor = group(head, [0, 4.5, 0])
     part(visor, geoms.visorGlass, glass, [0, 0, 0])
-    for (const dy of [-7.5, 7.5]) {
-      part(visor, geoms.visorFrame, frame, [0, dy, 0], [Math.PI / 2, 0, -Math.PI * 0.93])
+    // Subtle diagonal glass highlight streaks on the cyan lens.
+    oval(visor, sheen, [6, 1.6, 1], [-15, 3, 46.8], [0, -0.32, 0.42], compact)
+    oval(visor, sheen, [3.5, 1.3, 1], [-8, -1.5, 47.4], [0, -0.18, 0.42], compact)
+    for (const dy of [-9.2, 9.2]) {
+      part(visor, geoms.visorFrame, frame, [0, dy, 0], [Math.PI / 2, 0, -Math.PI * 0.92])
     }
     for (const side of [-1, 1]) {
-      oval(visor, frame, [6, 9, 9], [side * 44, 0, 12], undefined, compact)
-      part(visor, geoms.visorAntenna, frame, [side * 46, 12, 8], [0, 0, -side * 0.24])
-      oval(visor, glow, [4.2, 4.2, 4.2], [side * 48.5, 22, 8], undefined, compact)
+      oval(visor, frame, [6.5, 8.5, 8.5], [side * 44, 0, 8], undefined, compact)
+      part(visor, geoms.visorAntenna, frame, [side * 46.5, 10, 2], [-0.28, 0, -side * 0.28])
+      oval(visor, glow, [4, 4, 4], [side * 49, 19, -1], undefined, compact)
     }
     batchStatic(visor)
     return

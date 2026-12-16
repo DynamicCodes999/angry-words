@@ -534,7 +534,8 @@ export function ShopPage({ from, initialTab = 'gear' }: { from?: string; initial
             <ul className="shop-list">
               {SHOP_TRAPS.map((item) => {
                 const owned = shop.traps.includes(item.id)
-                const equipped = shop.equippedTrap === item.id
+                const slotIndex = shop.trapLoadout.indexOf(item.id)
+                const equipped = slotIndex !== -1
                 const canAfford = shop.rage >= item.cost
                 return (
                   <li className="shop-card has-thumb" key={item.id} data-selected={previewTrap === item.id}>
@@ -579,7 +580,7 @@ export function ShopPage({ from, initialTab = 'gear' }: { from?: string; initial
                           setQuip(`${item.name} loaded. Don't tell them where you got it.`)
                         }}
                       >
-                        {equipped ? 'Equipped ✓' : 'Equip'}
+                        {equipped ? `Slot ${slotIndex + 1} ✓` : 'Equip'}
                       </button>
                     ) : (
                       <button
