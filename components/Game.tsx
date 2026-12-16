@@ -532,10 +532,15 @@ export function Game({ start, initialMenu }: { start: View; initialMenu?: boolea
           <span className="score">{points(scene?.effect === 'tax' || scene?.effect === 'wipe' ? 0 : totalOf(view))} <span>Heat</span></span>
         </header>
         {todayEvent && !over && (
-          <p className="day-event" role="note">
-            <strong>{todayEvent.name}</strong>
+          <div className="day-event" role="note" data-event={todayEvent.weekday}>
+            <strong>
+              <svg aria-hidden="true" viewBox="0 0 20 20" fill="currentColor">
+                <path d="M10 1.5 12.4 7l5.8.6-4.4 3.8 1.3 5.7L10 14l-5.1 3.1 1.3-5.7-4.4-3.8L7.6 7Z" />
+              </svg>
+              {todayEvent.name}
+            </strong>
             <span>{todayEvent.rule}</span>
-          </p>
+          </div>
         )}
 
         <section className="norm" aria-label="Norm">
