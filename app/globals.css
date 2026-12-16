@@ -1250,11 +1250,93 @@ body:has(.game:not(.party)[data-rage~='6'])::after { opacity: 1 }
 .keyboard[data-scrambled] .key:not([data-wide]) {
   background: #fff3c7;
 }
-.game[data-bluff='ban'] .table {
-  filter: saturate(0.25) contrast(1.1);
+.game[data-bluff='ban'] .table .board,
+.game[data-bluff='quit'] .table .board,
+.game[data-bluff='tax'] .table .board,
+.game[data-bluff='spoiler'] .table .board {
+  filter: blur(2px) saturate(0.35);
+  opacity: 0.45;
+  transition: filter 220ms ease, opacity 220ms ease;
 }
-.game[data-bluff='quit'] .norm .face { visibility: hidden }
-.game[data-bluff='tax'] .score { text-decoration: line-through 3px var(--red) }
+.game[data-bluff='quit'] .norm .face {
+  animation: norm-walk-off 420ms ease-in forwards;
+}
+.game[data-bluff='quit'] .keyboard,
+.game[data-bluff='ban'] .keyboard,
+.game[data-bluff='spoiler'] .keyboard {
+  opacity: 0.35;
+  transition: opacity 220ms ease;
+}
+@keyframes norm-walk-off {
+  0% { transform: translateX(0) rotate(0deg); opacity: 1 }
+  35% { transform: translateX(-18px) rotate(-8deg); opacity: 1 }
+  100% { transform: translateX(-160%) rotate(-14deg); opacity: 0 }
+}
+.game[data-bluff='tax'] .score {
+  color: var(--red);
+  text-decoration: none;
+}
+.bluff-modal {
+  position: absolute;
+  inset: 50% auto auto 50%;
+  transform: translate(-50%, -50%);
+  z-index: 4;
+  width: min(94%, 360px);
+  display: grid;
+  justify-items: center;
+  gap: 8px;
+  padding: 18px 20px;
+  background: #fffdf8;
+  color: var(--ink);
+  border: 3px solid var(--ink);
+  border-radius: var(--wobble-small);
+  box-shadow: 4px 6px 0 var(--ink);
+  text-align: center;
+  animation: bluff-pop 200ms cubic-bezier(.22, 1, .36, 1);
+}
+.bluff-modal strong {
+  font-size: 19px;
+  font-weight: 850;
+  line-height: 1.2;
+}
+.bluff-modal p {
+  font-size: 14px;
+  font-weight: 600;
+  color: #544339;
+  line-height: 1.3;
+}
+.bluff-code {
+  display: inline-block;
+  padding: 3px 9px;
+  border-radius: 999px;
+  border: 2px solid var(--ink);
+  background: #ffd9d4;
+  color: #8f1610;
+  font-size: 11px;
+  font-weight: 900;
+  letter-spacing: 0.05em;
+}
+.bluff-tax .bluff-code {
+  background: #ffe7a8;
+  color: #6b3d00;
+}
+.bluff-spinner {
+  width: 28px;
+  height: 28px;
+  border: 3.5px solid #e0d5c3;
+  border-top-color: var(--red);
+  border-radius: 50%;
+  animation: bluff-spin 700ms linear infinite;
+}
+@keyframes bluff-spin {
+  to { transform: rotate(360deg) }
+}
+@keyframes bluff-pop {
+  from { opacity: 0; transform: translate(-50%, -44%) scale(0.94) }
+}
+.bluff-results {
+  animation: appear 220ms ease-out;
+}
 .game[data-bluff='wipe'] .table,
 .game[data-bluff='wipe'] .keyboard {
   animation: fake-reset 260ms ease-out;

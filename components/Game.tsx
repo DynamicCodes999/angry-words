@@ -13,7 +13,7 @@ import type { Mark, Move, Row, View } from '@/lib/types'
 import { Board } from './Board'
 import { HowToPlay } from './HowToPlay'
 import { editDraft, Keyboard, useGameKeys } from './Keyboard'
-import { GameTitle } from './Menu'
+import { AnswerTiles, GameTitle } from './Menu'
 import { eventOn, wordBonus } from '@/lib/events'
 import { Norm } from './Norm'
 import { levelsUpTo, scatterBoard, slam, tossNorm } from './rage'
@@ -342,17 +342,26 @@ export function Game({ start, initialMenu }: { start: View; initialMenu?: boolea
         act(beat.marks, beat.rage, beat.effect)
         setLine(beat)
         setStamp(beat.stamp)
-        if (beat.effect !== 'wipe') slam(screen.current, beat.rage)
-        if (beats.length > 1 && beat.effect !== 'wipe') sound.bluff(i > 0)
+        const deadpan = Boolean(beat.effect)
+        if (!deadpan) slam(screen.current, beat.rage)
+        if (beats.length > 1) {
+          if (i === 0 && beat.effect === 'win') sound.win()
+          else if (i === 0 && beat.effect === 'loss') sound.lose()
+          else if (i === 0 && beat.effect === 'ban') sound.nope()
+          else if (i > 0) sound.bluff(true)
+          else if (!deadpan) sound.bluff(false)
+        }
         if (i === beats.length - 1) {
           if (next.status === 'won') sound.win()
           else if (next.status === 'lost') sound.lose()
         }
-        const hold = beat.effect === 'wipe'
+        const hold = beat.effect === 'wipe' || beat.effect === 'quit' || beat.effect === 'ban'
           ? (reduced ? 1400 : 3200)
-          : beats.length > 1 || next.status !== 'playing'
-            ? 1700
-            : reduced ? 600 : 1050
+          : beat.effect === 'win' || beat.effect === 'loss' || beat.effect === 'tax' || beat.effect === 'spoiler' || beat.effect === 'double'
+            ? (reduced ? 1300 : 2800)
+            : beats.length > 1 || next.status !== 'playing'
+              ? 1700
+              : reduced ? 600 : 1050
         await wait(hold)
       }
     } finally {
@@ -529,7 +538,9 @@ export function Game({ start, initialMenu }: { start: View; initialMenu?: boolea
             <HowToPlay />
           </div>
           <GameTitle disabled={busy || !!scene} onMenu={() => setPlaying(false)} />
-          <span className="score">{points(scene?.effect === 'tax' || scene?.effect === 'wipe' ? 0 : totalOf(view))} <span>Heat</span></span>
+          <span className="score">
+            {scene?.effect === 'tax' ? '-250' : points(scene?.effect === 'wipe' ? 0 : totalOf(view))} <span>Heat</span>
+          </span>
         </header>
         {todayEvent && !over && (
           <div className="day-event" role="note" data-event={todayEvent.weekday}>
@@ -552,7 +563,7 @@ export function Game({ start, initialMenu }: { start: View; initialMenu?: boolea
               </p>
               {line.means && <p className="means">{line.means}</p>}
             </div>
-            {!over && (
+            {!over && scene?.effect !== 'win' && scene?.effect !== 'loss' && scene?.effect !== 'quit' && scene?.effect !== 'ban' && (
               <div className="asks">
                 <Hint
                   clue={scene?.effect === 'wipe' ? null : view.clue}
@@ -626,6 +637,34 @@ export function Game({ start, initialMenu }: { start: View; initialMenu?: boolea
               {stamp}
             </p>
           )}
+          {scene?.effect === 'quit' && (
+            <div className="bluff-modal bluff-quit" role="status">
+              <span className="bluff-spinner" aria-hidden="true" />
+              <strong>Host disconnected</strong>
+              <p>Norm left the session. Searching for a replacement host…</p>
+            </div>
+          )}
+          {scene?.effect === 'ban' && (
+            <div className="bluff-modal bluff-ban" role="alert">
+              <span className="bluff-code">ERROR 403 · ACCOUNT SUSPENDED</span>
+              <strong>You have been banned from Angry Words</strong>
+              <p>Reason: Repeatedly submitting terrible 5-letter guesses. Appeal window: Closed.</p>
+            </div>
+          )}
+          {scene?.effect === 'tax' && (
+            <div className="bluff-modal bluff-tax" role="status">
+              <span className="bluff-code">HEAT GARNISHMENT NOTICE</span>
+              <strong>Balance seized: -100% Heat</strong>
+              <p>Norm collected your Heat for rent and emotional damages.</p>
+            </div>
+          )}
+          {scene?.effect === 'spoiler' && (
+            <div className="bluff-modal bluff-spoiler" role="status">
+              <span className="bluff-code">ROUND VOIDED · ANSWER LEAKED</span>
+              <AnswerTiles word="pizza" />
+              <p>Host spoiled today&apos;s word. Closing puzzle…</p>
+            </div>
+          )}
         </div>
 
         {over ? (
@@ -638,6 +677,20 @@ export function Game({ start, initialMenu }: { start: View; initialMenu?: boolea
             onNoApology={() => { sound.nope(); setLine(copy.NO_APOLOGY) }}
             busy={busy}
           />
+        ) : scene?.effect === 'win' || scene?.effect === 'loss' ? (
+          <section className="results bluff-results" aria-label="Results" data-outcome={scene.effect === 'win' ? 'won' : 'lost'}>
+            <div className="receipt">
+              <span>{view.daily ? 'Daily word' : 'Practice word'}</span>
+              <b>{scene.effect === 'win' ? '+500 Heat' : '0 Heat'}</b>
+            </div>
+            <h2>{scene.effect === 'win' ? `You got it in ${rows.length}!` : 'Norm wins this one'}</h2>
+            <AnswerTiles word={scene.effect === 'win' ? (rows.at(-1)?.word ?? 'wrath') : 'sloth'} />
+            <p>{scene.effect === 'win' ? 'Clean solve. Updating your streak…' : 'Out of guesses. Better luck tomorrow.'}</p>
+            <div className="actions">
+              <button type="button" className="primary" disabled>{view.daily ? 'Play practice' : 'Next word'}</button>
+              <button type="button" disabled>Share</button>
+            </div>
+          </section>
         ) : (
           <Keyboard rows={prank === 'blackout' ? [] : rows} dropped={prank === 'keyboard'}
             cipher={prank === 'wingdings' ? tricks.index : undefined}

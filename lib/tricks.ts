@@ -106,7 +106,7 @@ export type Beat = Line & {
   marks: Mark[]
   stamp: string
   rage: number
-  effect?: 'wipe' | 'tax' | 'double' | 'quit' | 'ban' | 'spoiler'
+  effect?: 'win' | 'loss' | 'wipe' | 'tax' | 'double' | 'quit' | 'ban' | 'spoiler'
 }
 type Opening = Line & { stamp: string; effect?: Beat['effect']; marks?: Mark[]; rage?: number }
 
@@ -129,11 +129,34 @@ export function beatsAfter(view: View, bluff?: Bluff): Beat[] {
 
   switch (bluff) {
     case 'win':
-      return fake({ marks: honest ? marks : Array(5).fill('hit'), says: 'you got it!', stamp: 'YOU WIN', rage: 0, look: 'happy' },
-        'FAKE', honest ? 'i said it. the tiles didn’t.' : 'those greens were on loan.', "You didn't win. He was messing with you.")
+      return fake(
+        {
+          marks: honest ? marks : Array(5).fill('hit'),
+          says: 'wait... you actually got it.',
+          means: `Solved in ${view.rows.length}!`,
+          stamp: '',
+          effect: 'win',
+          rage: 0,
+          look: 'happy',
+        },
+        'SIKE!',
+        honest ? 'i said it. the tiles didn’t, nerd.' : 'SIKE!! those greens were on loan, punk.',
+        "You didn't win. Norm faked the victory screen.",
+      )
     case 'loss':
-      return fake({ says: 'game over you lost. go home', stamp: 'YOU LOSE', rage: 6 },
-        'KIDDING', 'you should see your face.', `You didn't lose. You still have ${guesses(left)} left.`)
+      return fake(
+        {
+          says: 'game over. out of guesses.',
+          means: 'Round ended. Better luck tomorrow.',
+          stamp: '',
+          effect: 'loss',
+          rage: 6,
+          look: 'smug',
+        },
+        'SIKE!',
+        'haha you should’ve seen your face, nerd.',
+        `You didn't lose. You still have ${guesses(left)} left.`,
+      )
     case 'wipe':
       return fake(
         {
@@ -148,38 +171,68 @@ export function beatsAfter(view: View, bluff?: Bluff): Beat[] {
         "Your guesses weren't deleted. Norm just reset the screen to mess with you.",
       )
     case 'tax':
-      return fake({ says: 'i’m keeping your points. rent’s due.', stamp: 'TAXED', effect: 'tax', look: 'smug' },
-        'REFUND', 'fine. keep the change.', 'Your points are safe. Norm only hid the score.')
+      return fake(
+        {
+          says: 'i’m garnishing your heat. rent’s due.',
+          means: 'Balance deducted: -100% Heat.',
+          stamp: '',
+          effect: 'tax',
+          look: 'smug',
+        },
+        'REFUND',
+        'fine. keep the change, punk.',
+        'Your points are safe. Norm only faked the deduction.',
+      )
     case 'double':
-      return fake({ says: 'i heard you press enter twice.', stamp: '×2', effect: 'double' },
-        'JUST ONE', 'must’ve been an echo.', `That counted once. You have ${guesses(left)} left.`)
+      return fake(
+        {
+          says: 'heard you press enter twice. that’s two guesses.',
+          means: 'Duplicate entry recorded (-2 guesses).',
+          stamp: '',
+          effect: 'double',
+          look: 'smug',
+        },
+        'JUST ONE',
+        'must’ve been an echo. stop mashing enter.',
+        `That only counted once. You still have ${guesses(left)} left.`,
+      )
     case 'quit':
-      return fake({ says: 'that’s it. find another guy.', stamp: 'I QUIT', effect: 'quit', rage: 6 },
-        'I’M BACK', 'forgot my tie.', 'Norm quit for a second. Your game kept going.')
+      return fake(
+        {
+          says: 'nah i’m done. find another host.',
+          means: 'Norm left the game.',
+          stamp: '',
+          effect: 'quit',
+          rage: 6,
+        },
+        'I’M BACK',
+        'SIKE! forgot my tie. plus ur still buns.',
+        'Norm pretended to quit. Your game never stopped.',
+      )
     case 'ban':
       return fake(
         {
           says: 'that guess was so buns i banned your account.',
-          means: 'Error 403: Banned for terrible guesses.',
-          stamp: 'BANNED',
+          means: 'Error 403: Account permanently suspended.',
+          stamp: '',
           effect: 'ban',
           rage: 6,
           look: 'smug',
         },
-        'JK',
-        'jk. who else am i gonna roast?',
-        "You're not banned. Norm was just talking trash.",
+        'JK!',
+        'jk. who else am i gonna roast, nerd?',
+        "You're not banned. Norm just popped up a fake ban notice.",
       )
     case 'spoiler':
       return fake(
         {
-          says: 'ugh the word is PIZZA. happy now? leave.',
-          means: 'Norm claims he just spoiled the answer.',
-          stamp: 'SPOILED',
+          says: 'ugh whatever, the word is PIZZA. happy now?',
+          means: 'Answer spoiled. Round voided.',
+          stamp: '',
           effect: 'spoiler',
           rage: 6,
         },
-        'LIED',
+        'LIED!',
         'haha bro that’s not even the word. ur gullible.',
         "It's definitely not PIZZA. Keep guessing.",
       )
