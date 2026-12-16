@@ -1157,8 +1157,61 @@ body:has(.game:not(.party)[data-rage~='6'])::after { opacity: 1 }
   font-family: 'Apple Symbols', 'Segoe UI Symbol', 'Noto Sans Symbols', sans-serif;
   text-transform: none;
 }
+.game[data-prank='blind']:not([data-letters='0'], [data-letters='5']) .row[data-typing] .tile[data-filled] {
+  color: transparent;
+  background: #ede6d6;
+  border-style: dashed;
+}
+.game[data-prank='blind']:not([data-letters='0'], [data-letters='5']) .row[data-typing] .tile[data-filled]::after {
+  content: '?';
+  position: absolute;
+  color: #8b7b6b;
+  font-size: 0.72em;
+}
+.game[data-prank='tiny']:not([data-letters='0'], [data-letters='5']) .row[data-typing] .tile[data-filled] {
+  font-size: 9px;
+}
+.game[data-prank='tiny']:not([data-letters='0'], [data-letters='5']) .keyboard .key:not([data-wide]) span {
+  font-size: 9px;
+  display: inline-block;
+  transform: scale(0.76);
+}
+.game[data-prank='quake']:not([data-letters='0'], [data-letters='5']) .row[data-typing] .tile[data-filled] {
+  animation: quake-jitter 140ms linear infinite alternate;
+}
+.game[data-prank='quake']:not([data-letters='0'], [data-letters='5']) .row[data-typing] .tile[data-filled]:nth-child(even) {
+  animation-direction: alternate-reverse;
+}
+.game[data-prank='quake']:not([data-letters='0'], [data-letters='5']) .keyboard .key:not([data-wide]) {
+  animation: quake-key 190ms ease-in-out infinite alternate;
+}
+.game[data-prank='quake']:not([data-letters='0'], [data-letters='5']) .keyboard .key:nth-child(odd) {
+  animation-delay: -95ms;
+}
+@keyframes quake-jitter {
+  0% { transform: translate(-2px, -2px) rotate(-5deg) }
+  100% { transform: translate(2px, 2px) rotate(5deg) }
+}
+@keyframes quake-key {
+  0% { transform: translateY(-2px) rotate(-4deg) }
+  100% { transform: translateY(2px) rotate(4deg) }
+}
+.keyboard[data-scrambled] .key:not([data-wide]) {
+  background: #fff3c7;
+}
+.game[data-bluff='ban'] .table {
+  filter: saturate(0.25) contrast(1.1);
+}
 .game[data-bluff='quit'] .norm .face { visibility: hidden }
 .game[data-bluff='tax'] .score { text-decoration: line-through 3px var(--red) }
+.game[data-bluff='wipe'] .table,
+.game[data-bluff='wipe'] .keyboard {
+  animation: fake-reset 260ms ease-out;
+}
+@keyframes fake-reset {
+  0% { opacity: 0.08 }
+  100% { opacity: 1 }
+}
 
 .timer {
   position: absolute;

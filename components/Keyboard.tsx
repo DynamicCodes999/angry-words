@@ -7,6 +7,7 @@ type Props = {
   rows: Row[]
   dropped: boolean
   cipher?: number
+  scramble?: number
   onPress: (key: string) => void
   ready: boolean
   disabled?: boolean
@@ -42,11 +43,17 @@ export function useGameKeys(press: (key: string) => void) {
 }
 
 /** Dropping it puts the keys in the wrong order. Real keyboards are not affected. */
-export const Keyboard = memo(function Keyboard({ rows, dropped, cipher, onPress, ready, disabled }: Props) {
+export const Keyboard = memo(function Keyboard({ rows, dropped, cipher, scramble, onPress, ready, disabled }: Props) {
   const marks = useMemo(() => bestMarks(rows), [rows])
-  const layout = dropped ? DROPPED : NORMAL
+  const layout = useMemo(
+    () => (scramble !== undefined ? scrambledLayout(scramble) : dropped ? DROPPED : NORMAL),
+    [scramble, dropped],
+  )
   return (
-    <div className="keyboard" role="group" aria-label="Keyboard" data-dropped={dropped || undefined} data-cipher={cipher !== undefined || undefined}>
+    <div className="keyboard" role="group" aria-label="Keyboard"
+      data-dropped={dropped || undefined}
+      data-cipher={cipher !== undefined || undefined}
+      data-scrambled={scramble !== undefined || undefined}>
       {layout.map((keys) => (
         <div className="keys" key={keys[0]}>
           {keys.map((key) => {
@@ -76,6 +83,24 @@ export const Keyboard = memo(function Keyboard({ rows, dropped, cipher, onPress,
 
 const NORMAL = [[...'qwertyuiop'], [...'asdfghjkl'], ['enter', ...'zxcvbnm', 'delete']]
 const DROPPED = [[...'abcdefghij'], [...'klmnopqrs'], ['delete', ...'tuvwxyz', 'enter']]
+const LETTERS = [...'abcdefghijklmnopqrstuvwxyz']
+
+function scrambledLayout(seedInput: number): string[][] {
+  const letters = [...LETTERS]
+  let seed = (Math.imul(seedInput + 1, 2654435761) ^ 0x9e3779b9) >>> 0
+  for (let i = letters.length - 1; i > 0; i--) {
+    seed = (Math.imul(seed, 1664525) + 1013904223) >>> 0
+    const j = Math.floor((seed / 4294967296) * (i + 1))
+    const tmp = letters[i]
+    letters[i] = letters[j]
+    letters[j] = tmp
+  }
+  return [
+    letters.slice(0, 10),
+    letters.slice(10, 19),
+    ['enter', ...letters.slice(19), 'delete'],
+  ]
+}
 
 function bestMarks(rows: Row[]) {
   const best = new Map<string, Mark>()

@@ -3,13 +3,13 @@ import { wordNumber } from './days.ts'
 import { eventOn } from './events.ts'
 import type { Mark, View } from './types.ts'
 
-const BOARD = ['flip', 'gravity', 'spinner'] as const
-const LAYOUT = ['mirror', 'detour', 'keyboard'] as const
-const TYPING = ['yoink', 'timer', 'ink', 'blackout', 'echo', 'autocorrect'] as const
+const BOARD = ['flip', 'gravity', 'spinner', 'quake'] as const
+const LAYOUT = ['mirror', 'detour', 'keyboard', 'scramble'] as const
+const TYPING = ['yoink', 'timer', 'ink', 'blackout', 'echo', 'autocorrect', 'blind', 'tiny'] as const
 const RARE = ['wingdings'] as const
 export const REGULAR_PRANKS = [...BOARD, ...LAYOUT, ...TYPING] as const
 export const PRANKS = [...REGULAR_PRANKS, ...RARE] as const
-export const BLUFFS = ['win', 'loss', 'wipe', 'tax', 'double', 'quit'] as const
+export const BLUFFS = ['win', 'loss', 'wipe', 'tax', 'double', 'quit', 'ban', 'spoiler'] as const
 export type Prank = (typeof PRANKS)[number]
 export type Bluff = (typeof BLUFFS)[number]
 
@@ -48,19 +48,21 @@ function shuffle<T>(list: readonly T[], key: string) {
   return shuffled
 }
 
-/** Use the whole pool over three days. Reserve the last day first so the
+/** Use the whole pool over four days. Reserve the last day first so the
  * following pack can avoid it without reconstructing every past puzzle. */
-function rotation<T>(pool: readonly T[], day: number, key: string) {
-  const block = Math.floor(day / 3)
-  const slot = day - block * 3
-  const size = Math.floor(pool.length / 3)
+function rotation<T>(pool: readonly T[], day: number, key: string, days = 4) {
+  const block = Math.floor(day / days)
+  const slot = day - block * days
+  const size = Math.floor(pool.length / days)
   const pack = (index: number) => shuffle(pool, key + index)
   const current = pack(block)
-  if (slot === 2) return current.slice(0, size)
+  if (slot === days - 1) return current.slice(0, size)
   const yesterday = new Set(pack(block - 1).slice(0, size))
   const rest = current.slice(size)
   const first = rest.filter((item) => !yesterday.has(item)).slice(0, size)
-  return slot === 0 ? first : rest.filter((item) => !first.includes(item))
+  if (slot === 0) return first
+  const leftover = rest.filter((item) => !first.includes(item))
+  return leftover.slice((slot - 1) * size, slot * size)
 }
 
 type Puzzle = Pick<View, 'day' | 'daily' | 'id'>
@@ -88,7 +90,7 @@ export function dealTricks(puzzle: Puzzle) {
   // On the final guess (guess 6), Norm is fuming and unleashes one last nasty trick
   // (favoring ink spills whenever ink was not already used earlier in this puzzle).
   const used = new Set(Object.values(core))
-  const finalePool: Prank[] = ['ink', 'blackout', 'flip', 'mirror', 'spinner', 'echo']
+  const finalePool: Prank[] = ['ink', 'blackout', 'flip', 'mirror', 'spinner', 'echo', 'quake', 'blind', 'tiny', 'scramble']
   const finale = !used.has('ink')
     ? 'ink'
     : shuffle(finalePool.filter(p => !used.has(p)), key + ':finale:' + index)[0] ?? 'blackout'
@@ -104,7 +106,7 @@ export type Beat = Line & {
   marks: Mark[]
   stamp: string
   rage: number
-  effect?: 'wipe' | 'tax' | 'double' | 'quit'
+  effect?: 'wipe' | 'tax' | 'double' | 'quit' | 'ban' | 'spoiler'
 }
 type Opening = Line & { stamp: string; effect?: Beat['effect']; marks?: Mark[]; rage?: number }
 
@@ -133,8 +135,18 @@ export function beatsAfter(view: View, bluff?: Bluff): Beat[] {
       return fake({ says: 'game over you lost. go home', stamp: 'YOU LOSE', rage: 6 },
         'KIDDING', 'you should see your face.', `You didn't lose. You still have ${guesses(left)} left.`)
     case 'wipe':
-      return fake({ says: 'oh no i deleted your whole game', stamp: 'DELETED', effect: 'wipe', look: 'smug' },
-        'FOUND', 'found them under my tie.', "He hid your guesses for a second. They're all back.")
+      return fake(
+        {
+          says: 'oops. deleted your whole game. start over.',
+          means: 'Session reset. Guess 1 of 6.',
+          stamp: '',
+          effect: 'wipe',
+          rage: 0,
+        },
+        'SIKE!',
+        'SIKE!! haha bro you really thought i wiped your board.',
+        "Your guesses weren't deleted. Norm just reset the screen to mess with you.",
+      )
     case 'tax':
       return fake({ says: 'i’m keeping your points. rent’s due.', stamp: 'TAXED', effect: 'tax', look: 'smug' },
         'REFUND', 'fine. keep the change.', 'Your points are safe. Norm only hid the score.')
@@ -144,6 +156,33 @@ export function beatsAfter(view: View, bluff?: Bluff): Beat[] {
     case 'quit':
       return fake({ says: 'that’s it. find another guy.', stamp: 'I QUIT', effect: 'quit', rage: 6 },
         'I’M BACK', 'forgot my tie.', 'Norm quit for a second. Your game kept going.')
+    case 'ban':
+      return fake(
+        {
+          says: 'that guess was so buns i banned your account.',
+          means: 'Error 403: Banned for terrible guesses.',
+          stamp: 'BANNED',
+          effect: 'ban',
+          rage: 6,
+          look: 'smug',
+        },
+        'JK',
+        'jk. who else am i gonna roast?',
+        "You're not banned. Norm was just talking trash.",
+      )
+    case 'spoiler':
+      return fake(
+        {
+          says: 'ugh the word is PIZZA. happy now? leave.',
+          means: 'Norm claims he just spoiled the answer.',
+          stamp: 'SPOILED',
+          effect: 'spoiler',
+          rage: 6,
+        },
+        'LIED',
+        'haha bro that’s not even the word. ur gullible.',
+        "It's definitely not PIZZA. Keep guessing.",
+      )
   }
   return [{ marks, says: roast(view.rows, view.id), means: "That's not the word.", stamp: stampFor(view.rows), rage }]
 }

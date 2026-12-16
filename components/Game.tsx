@@ -126,13 +126,32 @@ export function Game({ start, initialMenu }: { start: View; initialMenu?: boolea
     }
   }, [verdict, guesses, view.status])
 
-  // Sync if the server refreshes with newer board state (for example after mobile bfcache restore).
+  // Sync only when the server delivers a new `start` prop (such as after midnight UTC
+  // or a mobile bfcache refresh). Never revert local wins, losses, or Practice games
+  // back to the initial `start` prop from when the page first mounted.
+  const lastStart = useRef(start)
   useEffect(() => {
+    if (start === lastStart.current) return
+    lastStart.current = start
     if (scene || actionLock.current) return
-    if (start.id !== view.id || start.status !== view.status || start.rows.length > view.rows.length) {
+    if (start.id !== view.id) {
       setView(start)
       setLine(normSays(start))
       setDraft('')
+      setInvalid(0)
+      setStamp('')
+      setSpotlight('')
+      setDoubts(0)
+      setPulled(null)
+      setCalls({})
+      setComplaints(0)
+      return
+    }
+    if (start.rows.length > view.rows.length || (start.status !== 'playing' && view.status === 'playing')) {
+      setView(start)
+      setLine(normSays(start))
+      setDraft('')
+      setInvalid(0)
       setStamp('')
       setSpotlight('')
     }
@@ -206,6 +225,9 @@ export function Game({ start, initialMenu }: { start: View; initialMenu?: boolea
     }
     sound.tap(word.length)
     if (word.length === 1) pullFirstLetterPrank()
+    if ((prank === 'quake' || (word.length === 1 && upcoming === 'quake')) && word.length < 5) {
+      slam(screen.current?.querySelector('.table') ?? null, 3)
+    }
     if (word.length === 5 && upcoming === 'yoink') return yoink(word)
     setDraft(word)
   }
@@ -320,13 +342,18 @@ export function Game({ start, initialMenu }: { start: View; initialMenu?: boolea
         act(beat.marks, beat.rage, beat.effect)
         setLine(beat)
         setStamp(beat.stamp)
-        slam(screen.current, beat.rage)
-        if (beats.length > 1) sound.bluff(i > 0)
+        if (beat.effect !== 'wipe') slam(screen.current, beat.rage)
+        if (beats.length > 1 && beat.effect !== 'wipe') sound.bluff(i > 0)
         if (i === beats.length - 1) {
           if (next.status === 'won') sound.win()
           else if (next.status === 'lost') sound.lose()
         }
-        await wait(beats.length > 1 || next.status !== 'playing' ? 1700 : reduced ? 600 : 1050)
+        const hold = beat.effect === 'wipe'
+          ? (reduced ? 1400 : 3200)
+          : beats.length > 1 || next.status !== 'playing'
+            ? 1700
+            : reduced ? 600 : 1050
+        await wait(hold)
       }
     } finally {
       setScene(null)
@@ -461,16 +488,28 @@ export function Game({ start, initialMenu }: { start: View; initialMenu?: boolea
   }
 
   async function playAgain() {
-    const next = await play({ type: 'new' })
-    if (!next) return
-    setView(next)
-    setLine(normSays(next))
-    setPulled(null)
-    setCalls({})
-    setRageQuits(0)
-    setTrolled(false)
-    setComplaints(0)
-    window.scrollTo(0, 0)
+    if (actionLock.current || busy) return
+    actionLock.current = true
+    try {
+      const next = await play({ type: 'new' })
+      if (!next) return
+      setScene(null)
+      setDraft('')
+      setInvalid(0)
+      setStamp('')
+      setSpotlight('')
+      setDoubts(0)
+      setView(next)
+      setLine(normSays(next))
+      setPulled(null)
+      setCalls({})
+      setRageQuits(0)
+      setTrolled(false)
+      setComplaints(0)
+      window.scrollTo(0, 0)
+    } finally {
+      actionLock.current = false
+    }
   }
 
   if (!playing) {
@@ -490,7 +529,7 @@ export function Game({ start, initialMenu }: { start: View; initialMenu?: boolea
             <HowToPlay />
           </div>
           <GameTitle disabled={busy || !!scene} onMenu={() => setPlaying(false)} />
-          <span className="score">{points(scene?.effect === 'tax' ? 0 : totalOf(view))} <span>Heat</span></span>
+          <span className="score">{points(scene?.effect === 'tax' || scene?.effect === 'wipe' ? 0 : totalOf(view))} <span>Heat</span></span>
         </header>
         {todayEvent && !over && (
           <p className="day-event" role="note">
@@ -511,10 +550,10 @@ export function Game({ start, initialMenu }: { start: View; initialMenu?: boolea
             {!over && (
               <div className="asks">
                 <Hint
-                  clue={view.clue}
+                  clue={scene?.effect === 'wipe' ? null : view.clue}
                   onAsk={askForHint}
                   cost={wordBonus(view.day)}
-                  trolled={trolled}
+                  trolled={scene?.effect === 'wipe' ? false : trolled}
                   onTroll={() => { sound.missed(); setTrolled(true); setLine(copy.fakeHint(tricks.index)) }}
                   disabled={busy || scene !== null}
                 />
@@ -569,7 +608,7 @@ export function Game({ start, initialMenu }: { start: View; initialMenu?: boolea
 
         <div className="table" data-daily="">
           <span role="status" className="sr-only">{lastGuess?.rarity && `${lastGuess.word}, ${lastGuess.rarity}`}</span>
-          <Board rows={rows} draft={draft} bonus={wordBonus(view.day)} active={!scene && !over} invalid={invalid}
+          <Board rows={rows} draft={draft} bonus={wordBonus(view.day)} active={(!scene || scene.effect === 'wipe') && !over} invalid={invalid}
             echo={prank === 'echo'} cipher={prank === 'wingdings' ? tricks.index : undefined}
             calls={calls} onCall={!busy && !scene && !over ? callBluff : undefined} />
           {prank === 'timer' && seconds > 0 && (
@@ -597,6 +636,7 @@ export function Game({ start, initialMenu }: { start: View; initialMenu?: boolea
         ) : (
           <Keyboard rows={prank === 'blackout' ? [] : rows} dropped={prank === 'keyboard'}
             cipher={prank === 'wingdings' ? tricks.index : undefined}
+            scramble={prank === 'scramble' ? tricks.index * 17 + draft.length : undefined}
             onPress={press} ready={draft.length === 5} disabled={busy || !!scene} />
         )}
       </main>

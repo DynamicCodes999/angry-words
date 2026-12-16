@@ -672,11 +672,11 @@ export function toPartyView(room: Room, now: number): PartyView {
         trick = tier.pool[roll(room.seed, room.round, last, 'trick-pick') % tier.pool.length]
       }
     } else {
-      const chance = lastAngry ? 35 : 22
+      const chance = lastAngry ? 38 : 26
       if ((roll(room.seed, room.round, last, 'trick-hit') % 100) < chance) {
         const pool: readonly PartyTrick[] = burnt >= 4
-          ? ['flip', 'mirror', 'blackout', 'ink', 'echo', 'wingdings']
-          : ['flip', 'mirror', 'blackout', 'ink', 'echo']
+          ? ['flip', 'mirror', 'blackout', 'ink', 'echo', 'quake', 'blind', 'tiny', 'scramble', 'wingdings']
+          : ['flip', 'mirror', 'blackout', 'ink', 'echo', 'quake', 'blind', 'tiny']
         trick = pool[roll(room.seed, room.round, last, 'trick-pick') % pool.length]
       }
     }

@@ -155,6 +155,10 @@ export const FIRST_LETTER = {
   echo: { says: 'stuck key. key. key. key.', means: 'Only the dark letters count. Keep typing.', look: 'laughing' },
   detour: { says: 'here. no, over here.', means: 'Your row jumped down. Letter five brings it home.', look: 'smug' },
   wingdings: { says: 'switched your font. good luck reading that.', means: 'Your guessing font is in symbols for one turn. Keys stay in QWERTY order.', look: 'laughing' },
+  quake: { says: 'QUIT POUNDING MY KEYS NERD!!', means: 'Your typing row and keys shake violently until letter five.', look: 'mad' },
+  scramble: { says: 'good luck finding the next key, punk.', means: 'On-screen keys re-shuffle after every letter you type.', look: 'laughing' },
+  blind: { says: 'lights out punk. memorize your own word.', means: 'Typed letters stay invisible until all 5 boxes are full.', look: 'smug' },
+  tiny: { says: 'squint harder nerd, i shrank your letters.', means: 'Your letters and keys shrink to ant size until letter five.', look: 'laughing' },
 } satisfies Record<string, Line>
 
 export const AUTOCORRECT = 'relax'
@@ -393,6 +397,10 @@ export function partyLine(view: PartyView, me: string): Line {
       ink: { says: 'oops, spilled ink on your row.', means: 'Norm covered your letters until all 5 are typed.' },
       echo: { says: 'echo… echo… echo…', means: 'Every letter echoes across the empty boxes.' },
       wingdings: { says: 'changed your font. figure it out.', means: 'Keys stay in their normal QWERTY spots.' },
+      quake: { says: 'STOP MASHING MY KEYS PUNK!!', means: 'Your row and keyboard shake violently until 5 letters.' },
+      scramble: { says: 'catch your keys, nerd! they’re running!', means: 'On-screen keys re-shuffle after every letter you type.' },
+      blind: { says: 'lights out, nerd. type it from memory.', means: 'Typed letters stay invisible until all 5 are filled.' },
+      tiny: { says: 'hope you brought glasses, punk.', means: 'Your letters and keys are ant-sized until 5 letters.' },
     } as const
     return { ...trickLines[view.trick], look: 'smug' }
   }

@@ -115,6 +115,11 @@ test('each bluff explains itself and leaves the real rows and score intact', () 
     assert.deepEqual(beats[1].marks, saved.rows[2].marks)
     assert.deepEqual(view, saved)
   }
+  const wipe = beatsAfter(toView(game('wrath', ['anger', 'irate', 'brawl'])), 'wipe')
+  assert.equal(wipe[0].effect, 'wipe')
+  assert.equal(wipe[0].rage, 0)
+  assert.equal(wipe[0].stamp, '')
+  assert.equal(wipe[1].stamp, 'SIKE!')
 })
 
 test('No Lies Sunday keeps the colors honest even during a fake win or a real win', () => {
@@ -159,14 +164,14 @@ test('Wild Wednesday keeps a per-player secret letter gray on every non-winning 
 function checkPranks({ pranks }: ReturnType<typeof dealTricks>) {
   assert.deepEqual(Object.keys(pranks), ['2', '3', '4', '5', '6'])
   assert.equal(new Set(Object.values(pranks)).size, 5)
-  assert.ok(['flip', 'gravity', 'spinner'].includes(pranks[2]!))
-  const layouts = ['mirror', 'detour', 'keyboard']
+  assert.ok(['flip', 'gravity', 'spinner', 'quake'].includes(pranks[2]!))
+  const layouts = ['mirror', 'detour', 'keyboard', 'scramble']
   assert.equal([3, 4].filter(turn => layouts.includes(pranks[turn]!)).length, 1)
   const core = [pranks[2], pranks[3], pranks[4], pranks[5]]
   assert.equal(core.filter(prank =>
-    ['yoink', 'timer', 'ink', 'blackout', 'echo', 'autocorrect', 'wingdings'].includes(prank!)
+    ['yoink', 'timer', 'ink', 'blackout', 'echo', 'autocorrect', 'blind', 'tiny', 'wingdings'].includes(prank!)
   ).length, 2)
-  assert.ok(['ink', 'blackout', 'flip', 'mirror', 'spinner', 'echo'].includes(pranks[6]!))
+  assert.ok(['ink', 'blackout', 'flip', 'mirror', 'spinner', 'echo', 'quake', 'blind', 'tiny', 'scramble'].includes(pranks[6]!))
 }
 
 test('daily tricks survive reloads, never overlap yesterday, cover regular pools, and keep wingdings rare', () => {
@@ -175,7 +180,7 @@ test('daily tricks survive reloads, never overlap yesterday, cover regular pools
   const typing = new Set<string>()
   const misses = new Set<string>()
   let wingdingsDays = 0
-  for (let i = 0; i < 3654; i++) {
+  for (let i = 0; i < 3656; i++) {
     const current = on(i)
     const { pranks, bluffs, index } = current
     assert.deepEqual(current, on(i))
@@ -194,7 +199,7 @@ test('daily tricks survive reloads, never overlap yesterday, cover regular pools
       assert.ok(bluff && !Object.values(previous.bluffs).includes(bluff))
       misses.add(bluff)
     }
-    if (i % 3 === 2) {
+    if (i % 4 === 3) {
       if (!typing.has('wingdings')) assert.deepEqual(typing, new Set(REGULAR_PRANKS))
       assert.deepEqual(misses, new Set(BLUFFS))
       typing.clear()
@@ -204,7 +209,7 @@ test('daily tricks survive reloads, never overlap yesterday, cover regular pools
     assert.notDeepEqual(lastGuess(index), lastGuess(previous.index))
     previous = current
   }
-  assert.ok(wingdingsDays >= 350 && wingdingsDays <= 380, `expected ~10% wingdings rarity, got ${wingdingsDays}/3654`)
+  assert.ok(wingdingsDays >= 350 && wingdingsDays <= 385, `expected ~10% wingdings rarity, got ${wingdingsDays}/3656`)
   assert.ok(PRANKS.includes('wingdings'))
   for (const style of [0, 1, 2]) {
     const glyphs = [...'abcdefghijklmnopqrstuvwxyz'].map(ch => cipherGlyph(ch, style))

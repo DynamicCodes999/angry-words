@@ -811,7 +811,10 @@ function Table({ view, me, onStart, onSettings, onCustomize, oops, setOops, busy
       const next = editDraft(draft, key, invalid)
       if (next !== draft) {
         if (key === 'delete') sound.erase()
-        else sound.tap(next.length)
+        else {
+          sound.tap(next.length)
+          if (activeTrick === 'quake' && next.length < 5) slam(screen.current, 2)
+        }
         setDraft(next)
         onType(next)
       }
@@ -1126,7 +1129,9 @@ function Table({ view, me, onStart, onSettings, onCustomize, oops, setOops, busy
                 </div>
               )}
               <Keyboard rows={activeTrick === 'blackout' ? [] : keyboardRows} disabled={busy} ready={draft.length === 5}
-                dropped={view.dropped} cipher={cipherStyle} onPress={onKeyPress} />
+                dropped={view.dropped} cipher={cipherStyle}
+                scramble={activeTrick === 'scramble' ? view.round * 31 + view.rows.length * 7 + draft.length : undefined}
+                onPress={onKeyPress} />
             </div>
           ) : (
             <Heckles view={view} me={me} out={!!out} busy={busy} equippedTrap={shop.equippedTrap} onThrow={onHeckle} />

@@ -222,6 +222,25 @@ export function prank(kind: string) {
     tone(a.ctx, a.out, a.t + 0.08, 0.09, 'sine', 740, 620, 0.2)
     return
   }
+  if (kind === 'quake') {
+    tone(a.ctx, a.out, a.t, 0.16, 'sawtooth', 120, 58, 0.24)
+    burst(a.ctx, a.out, a.t, 0.18, 'lowpass', 320, 120, 0.28, 2)
+    return
+  }
+  if (kind === 'scramble') {
+    const notes = [360, 720, 490, 860]
+    notes.forEach((hz, i) => tone(a.ctx, a.out, a.t + i * 0.04, 0.045, 'triangle', hz, hz * 0.85, 0.2))
+    return
+  }
+  if (kind === 'blind') {
+    burst(a.ctx, a.out, a.t, 0.04, 'highpass', 1800, 900, 0.22, 1.5)
+    tone(a.ctx, a.out, a.t + 0.03, 0.14, 'sine', 420, 140, 0.22)
+    return
+  }
+  if (kind === 'tiny') {
+    tone(a.ctx, a.out, a.t, 0.15, 'sine', 1250, 2100, 0.18)
+    return
+  }
   // Bouncy cartoon spring for flip, spinner, gravity, mirror, detour, ink, keyboard, blackout.
   tone(a.ctx, a.out, a.t, 0.08, 'triangle', 260, 560, 0.26)
   tone(a.ctx, a.out, a.t + 0.075, 0.12, 'triangle', 560, 390, 0.22)

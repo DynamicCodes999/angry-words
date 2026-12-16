@@ -18,7 +18,9 @@ export async function POST(request: Request) {
     const current = await loadGame()
     // An old tab must never spend the first try or hint on a new puzzle.
     const expected = request.headers.get('x-angry-game')
-    if (expected !== null && expected !== current.id) return refuse(409, 'The puzzle changed. Loading your new board.')
+    if (expected !== null && expected !== current.id) {
+      return reply(409, { error: 'The puzzle changed. Loading your new board.', view: toView(current) })
+    }
     const currentView = toView(current)
     // If a phone or stale tab still shows a playable board after the cookie finished, send back the real board so it resyncs cleanly.
     if (move.type !== 'new' && currentView.status !== 'playing') {

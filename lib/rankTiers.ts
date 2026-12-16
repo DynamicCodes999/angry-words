@@ -81,7 +81,7 @@ export function rankedTurnSeconds(rating: number): number {
   return 30
 }
 
-export type PartyTrick = 'flip' | 'mirror' | 'blackout' | 'ink' | 'echo' | 'wingdings'
+export type PartyTrick = 'flip' | 'mirror' | 'blackout' | 'ink' | 'echo' | 'wingdings' | 'quake' | 'scramble' | 'blind' | 'tiny'
 
 export type TrickTier = {
   label: string
@@ -92,11 +92,11 @@ export type TrickTier = {
 /** Higher Ranked Elo unlocks harder Norm tricks and higher trigger odds. */
 export function trickTierFor(rating: number): TrickTier {
   if (rating < 950) return { label: 'None', chance: 0, pool: [] }
-  if (rating < 1100) return { label: 'Light', chance: 18, pool: ['blackout', 'echo'] }
-  if (rating < 1250) return { label: 'Medium', chance: 32, pool: ['blackout', 'echo', 'flip', 'ink'] }
-  if (rating < 1450) return { label: 'Heavy', chance: 48, pool: ['blackout', 'echo', 'flip', 'ink', 'mirror'] }
-  if (rating < 1700) return { label: 'Furious', chance: 65, pool: ['flip', 'ink', 'mirror', 'blackout', 'echo', 'wingdings'] }
-  return { label: 'Meltdown', chance: 80, pool: ['flip', 'ink', 'mirror', 'wingdings', 'blackout'] }
+  if (rating < 1100) return { label: 'Light', chance: 18, pool: ['blackout', 'echo', 'tiny'] }
+  if (rating < 1250) return { label: 'Medium', chance: 32, pool: ['blackout', 'echo', 'flip', 'ink', 'quake', 'tiny'] }
+  if (rating < 1450) return { label: 'Heavy', chance: 48, pool: ['blackout', 'echo', 'flip', 'ink', 'mirror', 'quake', 'blind', 'tiny'] }
+  if (rating < 1700) return { label: 'Furious', chance: 65, pool: ['flip', 'ink', 'mirror', 'blackout', 'echo', 'quake', 'blind', 'scramble', 'tiny', 'wingdings'] }
+  return { label: 'Meltdown', chance: 80, pool: ['flip', 'ink', 'mirror', 'quake', 'blind', 'scramble', 'wingdings', 'blackout', 'tiny'] }
 }
 
 export function matchRating(players: readonly { rating?: number }[]): number {
