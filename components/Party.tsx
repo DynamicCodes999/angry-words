@@ -1153,9 +1153,9 @@ function Table({ view, me, onStart, onSettings, onCustomize, oops, setOops, busy
                     disabled={busy || !canUseTruth}
                     data-ready={canUseTruth ? 'true' : undefined}
                     title={shop.powerups.truth === 0
-                      ? 'None owned. Buy Truth lens in Conrad’s Shop between matches.'
+                      ? 'Out of stock. Buy more in the Shop between games.'
                       : canUseTruth
-                        ? 'Expose Norm’s hidden lie on the newest guess'
+                        ? 'Show Norm’s hidden lie on the newest guess'
                         : 'Usable when the newest guess has a hidden lie'}
                     onClick={usePartyTruth}
                   >
@@ -1167,8 +1167,8 @@ function Table({ view, me, onStart, onSettings, onCustomize, oops, setOops, busy
                     disabled={busy || !canUseSerum}
                     data-ready={canUseSerum ? 'true' : undefined}
                     title={shop.powerups.serum === 0
-                      ? 'None owned. Buy Truth serum in Conrad’s Shop between matches.'
-                      : 'Remove ALL of Norm’s lies for the next 3 turns'}
+                      ? 'Out of stock. Buy more in the Shop between games.'
+                      : 'Turn off Norm’s lies for the next 3 turns'}
                     onClick={usePartySerum}
                   >
                     🧪 Truth serum ({shop.powerups.serum}/3)
@@ -1179,9 +1179,9 @@ function Table({ view, me, onStart, onSettings, onCustomize, oops, setOops, busy
                     disabled={busy || !canUseShield}
                     data-ready={canUseShield ? 'true' : undefined}
                     title={shop.powerups.shield === 0
-                      ? 'None owned. Buy Prank shield in Conrad’s Shop between matches.'
+                      ? 'Out of stock. Buy more in the Shop between games.'
                       : canUseShield
-                        ? 'Cancel Norm’s active typing prank'
+                        ? 'Clear Norm’s active typing prank'
                         : 'Usable when Norm hits your turn with a typing prank'}
                     onClick={usePartyShield}
                   >

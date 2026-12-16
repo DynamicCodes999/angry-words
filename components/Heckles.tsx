@@ -83,8 +83,8 @@ type Props = {
 }
 
 const THROW_HELP: readonly string[] = [
-  'Splat Norm with a tomato to distract whoever has him.',
-  'Smash a cream pie in Norm’s face to rattle the active player.',
+  'Chuck a tomato at Norm to throw off the active player.',
+  'Splat Norm with a cream pie to rattle whoever has him.',
 ]
 
 type Slot =
@@ -132,8 +132,8 @@ export const Heckles = memo(function Heckles({ view, me, busy, equippedTrap, tra
       id: primary,
       label: usedMine ? 'Trap used' : armed ? 'Trap set' : meta.name,
       help: hadBannedTrap
-        ? `Casual-only traps are disabled in Ranked, so ${meta.name} is active: ${meta.blurb}`
-        : `${meta.blurb} (Your own trap, 1 per ${period}.)`,
+        ? `Casual-only traps are off in Ranked, so ${meta.name} is active: ${meta.blurb}`
+        : `${meta.blurb} (1 trap per ${period}.)`,
     })
   }
 

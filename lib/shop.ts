@@ -26,25 +26,25 @@ export type ShopPowerupItem = {
 }
 
 export const SHOP_GEAR: readonly ShopGearItem[] = [
-  { id: 1, name: 'Devil horns', cost: 500, blurb: 'Curved crimson horns right on your forehead.' },
-  { id: 2, name: 'Boxing gloves', cost: 850, blurb: 'Oversized red fighting mitts on both fists.' },
-  { id: 3, name: 'Viking helm', cost: 1400, blurb: 'Riveted steel horned helmet with gold trim.' },
-  { id: 4, name: 'Flame shoulders', cost: 2200, blurb: 'Iron pauldrons blazing with sculpted fire.' },
-  { id: 5, name: 'Gold boombox', cost: 3000, blurb: 'Solid gold retro boombox strapped to your back.' },
-  { id: 6, name: 'Royal crown', cost: 4200, blurb: 'Jeweled gold crown with crimson velvet lining.' },
-  { id: 7, name: 'Cyber visor', cost: 5500, blurb: 'Glowing neon-cyan wraparound visor with twin antennae.' },
-  { id: 8, name: 'Rocket pack', cost: 7500, blurb: 'Twin retro red jetpack thrusters firing hot orange.' },
-  { id: 9, name: 'Demon wings', cost: 10000, blurb: 'Sweeping crimson and obsidian wings. Ultimate flex.' },
+  { id: 1, name: 'Devil horns', cost: 500, blurb: 'Two red horns. Classic.' },
+  { id: 2, name: 'Boxing gloves', cost: 850, blurb: 'Big red gloves on both hands.' },
+  { id: 3, name: 'Viking helm', cost: 1400, blurb: 'Horned steel helmet. Replaces hats.' },
+  { id: 4, name: 'Flame shoulders', cost: 2200, blurb: 'Flaming shoulder guards.' },
+  { id: 5, name: 'Gold boombox', cost: 3000, blurb: 'Gold boombox strapped to your back.' },
+  { id: 6, name: 'Royal crown', cost: 4200, blurb: 'Jeweled gold crown. Replaces hats.' },
+  { id: 7, name: 'Cyber visor', cost: 5500, blurb: 'Glowing cyan eye visor.' },
+  { id: 8, name: 'Rocket pack', cost: 7500, blurb: 'Twin red jetpack on your back.' },
+  { id: 9, name: 'Demon wings', cost: 10000, blurb: 'Giant crimson wings.' },
 ]
 
 export const SHOP_TRAPS: readonly ShopTrapItem[] = [
-  { id: 'duck', name: 'Duck trap', cost: 0, ranked: true, blurb: 'Next ordinary pass bounces Norm right back with upside-down keys.' },
-  { id: 'ink', name: 'Ink bomb', cost: 600, ranked: true, blurb: 'Splashes an ink blot over the active player’s typing row.' },
-  { id: 'quake', name: 'Quake stomp', cost: 900, ranked: true, blurb: 'Shakes the active player’s row and keyboard wildly on every letter.' },
-  { id: 'cipher', name: 'Cipher hex', cost: 950, ranked: false, blurb: 'Turns the active player’s keys into unreadable symbols for one turn.' },
-  { id: 'blind', name: 'Lights out', cost: 1250, ranked: false, blurb: 'Hides every letter the active player types until all 5 are filled.' },
-  { id: 'steal', name: 'Time thief', cost: 1350, ranked: false, blurb: 'Steals 4 seconds off the active player’s clock (5s floor).' },
-  { id: 'scramble', name: 'Key chaos', cost: 1650, ranked: false, blurb: 'Re-shuffles the active player’s on-screen keys after every single tap.' },
+  { id: 'duck', name: 'Duck trap', cost: 0, ranked: true, blurb: 'Bounces Norm right back with upside-down keys unless they play an angry word.' },
+  { id: 'ink', name: 'Ink bomb', cost: 600, ranked: true, blurb: 'Spills ink over their typing row until all 5 letters are in.' },
+  { id: 'quake', name: 'Quake stomp', cost: 900, ranked: true, blurb: 'Shakes their row and keyboard on every letter.' },
+  { id: 'cipher', name: 'Cipher hex', cost: 950, ranked: false, blurb: 'Swaps their keyboard into unreadable symbols for a turn.' },
+  { id: 'blind', name: 'Lights out', cost: 1250, ranked: false, blurb: 'Hides every letter they type until all 5 are filled.' },
+  { id: 'steal', name: 'Time thief', cost: 1350, ranked: false, blurb: 'Cuts 4 seconds off their timer (down to 5s).' },
+  { id: 'scramble', name: 'Key chaos', cost: 1650, ranked: false, blurb: 'Scrambles their on-screen keys after every tap.' },
 ]
 
 export const POWERUP_CAP = 3
@@ -52,9 +52,9 @@ export const TRAP_LOADOUT_CAP = 3
 export const PARTY_CLUE_COST = 75
 
 export const SHOP_POWERUPS: readonly ShopPowerupItem[] = [
-  { id: 'truth', name: 'Truth lens', cost: 150, blurb: 'Exposes Norm’s hidden lie on the newest dashed row in Daily or Casual Hot Head (max 3).' },
-  { id: 'serum', name: 'Truth serum', cost: 175, blurb: 'Removes ALL of Norm’s lies for 2 Daily guesses or 3 Casual Hot Head turns (max 3).' },
-  { id: 'shield', name: 'Prank shield', cost: 100, blurb: 'Cancels Norm’s active typing prank in Daily or Casual Hot Head (max 3).' },
+  { id: 'truth', name: 'Truth lens', cost: 150, blurb: 'Shows Norm’s hidden lie on the newest dashed row. (Max 3)' },
+  { id: 'serum', name: 'Truth serum', cost: 175, blurb: 'Turns off Norm’s lies for 2 Daily guesses or 3 Casual turns. (Max 3)' },
+  { id: 'shield', name: 'Prank shield', cost: 100, blurb: 'Clears Norm’s active typing prank right away. (Max 3)' },
 ]
 
 export const RANKED_TRAPS = new Set<TrapId>(SHOP_TRAPS.filter(t => t.ranked).map(t => t.id))

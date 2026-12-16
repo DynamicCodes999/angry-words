@@ -353,36 +353,36 @@ export function partyLine(view: PartyView, me: string): Line {
     const kind = view.duck.kind ?? 'duck'
     if (kind === 'ink') {
       return {
-        says: `${culprit} threw an ink bomb!`,
-        means: mine ? 'Your letters are inked until all 5 are filled!' : `${holder}’s typing row is covered in ink!`,
+        says: `${culprit} threw an ink bomb.`,
+        means: mine ? 'Your letters are inked until all 5 are filled.' : `${holder}’s typing row is covered in ink.`,
         look: 'smug',
       }
     }
     if (kind === 'cipher') {
       return {
-        says: `${culprit} cast a cipher hex!`,
-        means: mine ? 'Symbols on your keys! QWERTY spots still work.' : `${holder} is typing through unreadable symbols!`,
+        says: `${culprit} cast a cipher hex.`,
+        means: mine ? 'Symbols on your keys. QWERTY spots still work.' : `${holder} is typing through symbols.`,
         look: 'laughing',
       }
     }
     if (kind === 'quake') {
       return {
-        says: `${culprit} dropped a quake stomp!`,
-        means: mine ? 'Your row and keys shake wildly until 5 letters!' : `${holder}’s whole keyboard is rattling!`,
+        says: `${culprit} dropped a quake stomp.`,
+        means: mine ? 'Your row and keys shake until all 5 letters are in.' : `${holder}’s keyboard is shaking.`,
         look: 'laughing',
       }
     }
     if (kind === 'blind') {
       return {
-        says: `${culprit} killed the lights!`,
-        means: mine ? 'Your typed letters stay hidden until all 5 are filled!' : `${holder} is typing completely blind!`,
+        says: `${culprit} killed the lights.`,
+        means: mine ? 'Your typed letters stay hidden until all 5 are filled.' : `${holder} is typing blind.`,
         look: 'smug',
       }
     }
     if (kind === 'scramble') {
       return {
-        says: `${culprit} scrambled the keys!`,
-        means: mine ? 'On-screen keys jump around after every letter!' : `${holder}’s keys are scattering on every tap!`,
+        says: `${culprit} scrambled the keys.`,
+        means: mine ? 'On-screen keys jump around after every letter.' : `${holder}’s keys are scrambling on every tap.`,
         look: 'laughing',
       }
     }

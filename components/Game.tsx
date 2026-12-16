@@ -613,14 +613,14 @@ export function Game({ start, initialMenu }: { start: View; initialMenu?: boolea
             <div className="bluff-modal bluff-ban" role="alert">
               <span className="bluff-code">ERROR 403 · ACCOUNT SUSPENDED</span>
               <strong>You&apos;ve been banned from Angry Words</strong>
-              <p>Reason: That guess was so bad our servers flagged it. Appeal denied.</p>
+              <p>Reason: That guess broke terms of service. Appeal denied.</p>
             </div>
           )}
           {scene?.effect === 'tax' && (
             <div className="bluff-modal bluff-tax" role="status">
               <span className="bluff-code">HEAT GARNISHMENT</span>
               <strong>Balance wiped: -100% Heat</strong>
-              <p>Norm took your Heat for rent and emotional damages.</p>
+              <p>Norm took your Heat for rent.</p>
             </div>
           )}
           {scene?.effect === 'spoiler' && (

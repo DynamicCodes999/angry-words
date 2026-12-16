@@ -607,24 +607,17 @@ function buildInterior(scene: THREE.Scene, compact: boolean) {
   shadow(counter, 132, 48)
   part(counter, new THREE.BoxGeometry(210, 62, 58), wood, [0, 31, 0])
   part(counter, new THREE.BoxGeometry(228, 12, 72), woodTop, [0, 66, 2])
-  // Left recessed wood panel + crooked yellow bargain sticker.
-  patch(counter, woodDark, [-56, 31, 29.5], [-40, -19], [40, -19], [40, 19], [-40, 19])
-  patch(counter, wood, [-56, 31, 30.2], [-34, -14], [34, -14], [34, 14], [-34, 14])
-  const tag = group(counter, [-56, 34, 31.8])
-  tag.rotation.z = -0.14
+  // Matching recessed mahogany counter panels on both left and right sides.
+  for (const px of [-54, 54]) {
+    patch(counter, woodDark, [px, 31, 29.5], [-42, -19], [42, -19], [42, 19], [-42, 19])
+    patch(counter, wood, [px, 31, 30.2], [-36, -14], [36, -14], [36, 14], [-36, 14])
+  }
+  // Crooked yellow bargain note tacked onto the left panel.
+  const tag = group(counter, [-54, 33, 31.4])
+  tag.rotation.z = -0.11
   patch(tag, paint('#ffdf4f'), [0, 0, 0], [-18, -11], [18, -11], [18, 11], [-18, 11])
   oval(tag, red, [2.6, 2.6, 1.6], [0, 8, 1.2], undefined, compact)
   batchStatic(tag)
-
-  // Right brass-framed velvet glass showcase pane built right into the counter front!
-  patch(counter, brass, [52, 31, 29.6], [-44, -21], [44, -21], [44, 21], [-44, 21])
-  patch(counter, paint('#3b1822', false), [52, 31, 30.4], [-38, -16], [38, -16], [38, 16], [-38, 16])
-  // Tiny velvet cushion & gold gem displayed inside the counter showcase!
-  oval(counter, red, [18, 6, 4], [52, 22, 31.2], undefined, compact)
-  oval(counter, brass, [9, 10, 4], [52, 33, 31.5], undefined, compact)
-  // Diagonal glass reflection shine across the showcase pane.
-  stroke(counter, paint('#fff7df88', false), 2.2, [26, 42, 32], [44, 20, 32])
-  stroke(counter, paint('#fff7df66', false), 1.4, [42, 42, 32], [58, 22, 32])
 
   // Vintage brass cash register sitting on the left end of Conrad's counter.
   const reg = group(counter, [-78, 72, 2])

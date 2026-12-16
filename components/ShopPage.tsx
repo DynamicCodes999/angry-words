@@ -28,21 +28,21 @@ import { SoundButton } from './SoundButton'
 import { InstagramButton } from './InstagramButton'
 
 const TAB_QUIPS: Record<ShopTab, string> = {
-  gear: "Try it on the podium. Looking legit costs extra, pal.",
-  traps: "Click a trap to check it out. Ranked bans the dirtiest ones.",
-  powerups: "Want an edge on Norm? Bring me more Heat.",
+  gear: "Try it on. Looks good on you.",
+  traps: "Pick a trap. Ranked bans the cheap ones.",
+  powerups: "Norm hates when people buy these.",
 }
 
 const SALE_QUIPS = [
-  "Sold! No refunds, no receipts, no eye contact.",
-  "Cha-ching! Pleasure taking your Heat.",
-  "100% legit. Fresh off the back of a totally normal truck.",
-  "A real steal. Mostly for me.",
+  "Sold. No refunds, no receipts.",
+  "Pleasure doing business.",
+  "All yours. Tell nobody.",
+  "Good pick. Cash only next time too.",
 ]
 
 const STINGY_QUIPS = [
-  "Short on Heat? Go win a round and come back.",
-  "No credit, pal. Come back when you've got the Heat.",
+  "Not enough Heat. Go win a round.",
+  "No credit. Come back with more Heat.",
 ]
 
 /** Hand-inked cartoon preview thumbnail icons for every item in Conrad's Legit Shop. */
@@ -279,7 +279,7 @@ export function ShopPage({ from, initialTab = 'gear' }: { from?: string; initial
   const [mood, setMood] = useState<ConMood>('idle')
   const [reactAt, setReactAt] = useState(0)
   const [saleAt, setSaleAt] = useState(0)
-  const [quip, setQuip] = useState("Welcome to Conrad's Legit Shop! Don't check the serial numbers.")
+  const [quip, setQuip] = useState("Need something? Don't ask where it came from.")
   const counter = useRef(0)
   const drag = useRef({ x: 0, angle: 0 })
 
@@ -423,7 +423,7 @@ export function ShopPage({ from, initialTab = 'gear' }: { from?: string; initial
                 sound.tap(2)
                 setPreviewGear(0)
                 equipShopGear(undefined)
-                setQuip("Going plain? Suit yourself, pal.")
+                setQuip("Going plain? Suit yourself.")
               }}
             >
               Take off
@@ -440,7 +440,7 @@ export function ShopPage({ from, initialTab = 'gear' }: { from?: string; initial
       <aside className="shop-ledger" aria-label="Conrad's Legit Shop catalog">
         <div className="ledger-awning">
           <h1>Conrad&apos;s Legit Shop</h1>
-          <p className="ledger-sub">100% legit cosmetics, traps &amp; shady favors.</p>
+          <p className="ledger-sub">Cosmetics, traps, and power-ups. No refunds.</p>
         </div>
 
         <div className="shop-tabs" role="tablist" aria-label="Shop categories">
@@ -471,7 +471,7 @@ export function ShopPage({ from, initialTab = 'gear' }: { from?: string; initial
                       onClick={() => {
                         sound.tap(2)
                         setPreviewGear(item.id)
-                        setQuip(`${item.name}? A steal at ${points(item.cost)} Heat.`)
+                        setQuip(`${item.name}. ${points(item.cost)} Heat.`)
                       }}
                     >
                       <ShopIcon kind={`gear:${item.id}`} />
@@ -481,7 +481,7 @@ export function ShopPage({ from, initialTab = 'gear' }: { from?: string; initial
                       onClick={() => {
                         sound.tap(2)
                         setPreviewGear(item.id)
-                        setQuip(`${item.name}? A steal at ${points(item.cost)} Heat.`)
+                        setQuip(`${item.name}. ${points(item.cost)} Heat.`)
                       }}
                     >
                       <span className="shop-card-title">{item.name}</span>
@@ -497,7 +497,7 @@ export function ShopPage({ from, initialTab = 'gear' }: { from?: string; initial
                           setPreviewGear(nextId ?? 0)
                           sound.tap(4)
                           equipShopGear(nextId)
-                          setQuip(equipped ? "Taking it off? Your loss, pal." : `${item.name} looks totally legit on you.`)
+                          setQuip(equipped ? "Took it off." : `${item.name} equipped.`)
                         }}
                       >
                         {equipped ? 'Equipped ✓' : 'Equip'}
@@ -546,7 +546,7 @@ export function ShopPage({ from, initialTab = 'gear' }: { from?: string; initial
                       onClick={() => {
                         sound.tap(2)
                         setPreviewTrap(item.id)
-                        setQuip(`${item.name}! Take a look on the podium.`)
+                        setQuip(`${item.name}. Take a look.`)
                       }}
                     >
                       <ShopIcon kind={item.id} />
@@ -556,7 +556,7 @@ export function ShopPage({ from, initialTab = 'gear' }: { from?: string; initial
                       onClick={() => {
                         sound.tap(2)
                         setPreviewTrap(item.id)
-                        setQuip(`${item.name}! Take a look on the podium.`)
+                        setQuip(`${item.name}. Take a look.`)
                       }}
                     >
                       <span className="shop-card-title">
@@ -577,7 +577,7 @@ export function ShopPage({ from, initialTab = 'gear' }: { from?: string; initial
                           setPreviewTrap(item.id)
                           sound.tap(4)
                           equipTrap(item.id, persistShop)
-                          setQuip(`${item.name} loaded. Don't tell them where you got it.`)
+                          setQuip(`${item.name} is in your loadout.`)
                         }}
                       >
                         {equipped ? `Slot ${slotIndex + 1} ✓` : 'Equip'}
@@ -621,7 +621,7 @@ export function ShopPage({ from, initialTab = 'gear' }: { from?: string; initial
                       onClick={() => {
                         sound.tap(2)
                         setPreviewPowerup(item.id)
-                        setQuip(`${item.name}! Norm hates when players buy these.`)
+                        setQuip(`${item.name}. Good against Norm.`)
                       }}
                     >
                       <ShopIcon kind={item.id} />
@@ -631,7 +631,7 @@ export function ShopPage({ from, initialTab = 'gear' }: { from?: string; initial
                       onClick={() => {
                         sound.tap(2)
                         setPreviewPowerup(item.id)
-                        setQuip(`${item.name}! Norm hates when players buy these.`)
+                        setQuip(`${item.name}. Good against Norm.`)
                       }}
                     >
                       <span className="shop-card-title">
@@ -648,7 +648,7 @@ export function ShopPage({ from, initialTab = 'gear' }: { from?: string; initial
                         onClick={() => {
                           sound.tap(1)
                           setPreviewPowerup(item.id)
-                          setQuip(`Easy pal, max ${POWERUP_CAP} at a time! Go use 'em first.`)
+                          setQuip(`You can only hold ${POWERUP_CAP} at a time.`)
                         }}
                       >
                         Max {POWERUP_CAP} ✓
@@ -679,7 +679,7 @@ export function ShopPage({ from, initialTab = 'gear' }: { from?: string; initial
         </div>
 
         <p className="shop-note">
-          Earn Heat from Daily, Practice, and Hot Head matches. Turn on saved stats or player settings to keep your items across visits.
+          Earn Heat in Daily, Practice, and Hot Head. Turn on saved stats or player settings to keep your stuff.
         </p>
       </aside>
     </main>

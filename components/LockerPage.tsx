@@ -184,7 +184,7 @@ export function LockerPage({ from, initialTab = 'look' }: { from?: string; initi
     if (!res.ok) {
       sound.nope()
       if (res.reason === 'full') {
-        setTrapNotice('All 3 trap slots are full. Tap × on a slot above to swap.')
+        setTrapNotice('All 3 slots are full. Hit × on one above to swap.')
       }
       return
     }
@@ -279,7 +279,7 @@ export function LockerPage({ from, initialTab = 'look' }: { from?: string; initi
       <aside className="locker-panel" aria-label="Player customization options">
         <div className="locker-head">
           <h1>Your Locker</h1>
-          <p>Changes save automatically for Hot Head.</p>
+          <p>Saves automatically.</p>
         </div>
 
         <div className="locker-tabs" role="tablist" aria-label="Locker sections">
@@ -365,8 +365,8 @@ export function LockerPage({ from, initialTab = 'look' }: { from?: string; initi
                   delete next.shopGear
                   commitOutfit(next)
                 }}>
-                  <strong>No cosmetic</strong>
-                  <p>Keep your look clean with no shop gear.</p>
+                  <strong>None</strong>
+                  <p>Take off your shop cosmetic.</p>
                 </div>
                 <button
                   type="button"
@@ -445,7 +445,7 @@ export function LockerPage({ from, initialTab = 'look' }: { from?: string; initi
               <div className="trap-loadout-box">
                 <div className="trap-loadout-head">
                   <strong>Hot Head loadout ({shop.trapLoadout.length}/{TRAP_LOADOUT_CAP})</strong>
-                  <p>Pick up to 3 traps to bring to the table. You can fire 1 per round.</p>
+                  <p>Pick up to 3 traps for Hot Head. You get 1 throw per round.</p>
                 </div>
                 <div className="trap-loadout-grid" aria-label="Equipped trap slots">
                   {Array.from({ length: TRAP_LOADOUT_CAP }, (_, slotIndex) => {
@@ -547,7 +547,7 @@ export function LockerPage({ from, initialTab = 'look' }: { from?: string; initi
                   delete next.reward
                   commitOutfit(next)
                 }}>
-                  <strong>No streak reward</strong>
+                  <strong>None</strong>
                   <p>Best Daily streak: {choices.stats ? `${best} ${best === 1 ? 'day' : 'days'}` : 'Stats off in Settings'}.</p>
                 </div>
                 <button
