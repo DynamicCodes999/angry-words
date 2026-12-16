@@ -146,7 +146,7 @@ export default async function Layout({ children }: { children: React.ReactNode }
           dangerouslySetInnerHTML={{ __html: JSON.stringify(structuredData) }}
         />
         <PrivacyProvider analyticsEnabled={Boolean(gaMeasurementId)}
-          availability={eligibility === 'signal' || ads.enabled ? eligibility : 'off'}>
+          availability={eligibility === 'signal' || ads.enabled || ads.autoAds ? eligibility : 'off'}>
           <GoogleAnalytics measurementId={gaMeasurementId} nonce={nonce} />
           {children}
         </PrivacyProvider>

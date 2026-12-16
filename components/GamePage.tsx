@@ -7,10 +7,10 @@ import { BillingGate } from './RemoveAds'
 import { PlayAnalytics } from './PlayAnalytics'
 
 export async function GamePage({ children }: { children: React.ReactNode }) {
-  const { enabled, client, units } = adSettings(process.env)
+  const { enabled, autoAds, client, units } = adSettings(process.env)
   const request = await headers()
   const nonce = request.get('x-nonce') ?? undefined
-  const eligible = enabled && adRegion(request, process.env.VERCEL === '1') === 'available'
+  const eligible = (enabled || autoAds) && adRegion(request, process.env.VERCEL === '1') === 'available'
   return (
     <div className="page">
       <PlayAnalytics />

@@ -3,7 +3,8 @@ import { adRegion } from '@/lib/adRegion'
 import { NextResponse, type NextRequest } from 'next/server'
 
 const DEV = process.env.NODE_ENV === 'development'
-const ADS = adSettings(process.env).enabled
+const ADS_CONFIG = adSettings(process.env)
+const ADS = ADS_CONFIG.enabled || ADS_CONFIG.autoAds
 
 /** Gives every page view its own Content Security Policy, so injected scripts cannot run. */
 export function proxy(request: NextRequest) {

@@ -39,11 +39,20 @@ function ApprovedSlots({ client, units, nonce }: Props) {
   }, [])
   const rail = draw === undefined ? undefined : chooseRail(units, draw)
   if (failed || !safeTab) return null
+  const hasManualUnits = Boolean(units.top || rail || units.bottom)
   const common = { client, nonce, onFailure: () => setFailed(true) }
   return <>
-    {units.top && <AdSlot {...common} place="top" unit={units.top} />}
-    {rail && <AdSlot {...common} place={rail} unit={units[rail]!} />}
-    {units.bottom && <AdSlot {...common} place="bottom" unit={units.bottom} />}
+    <Script
+      src={`https://pagead2.googlesyndication.com/pagead/js/adsbygoogle.js?client=${client}`}
+      crossOrigin="anonymous"
+      strategy="afterInteractive"
+      data-privacy-treatments="disablePersonalization"
+      nonce={nonce}
+      onError={() => setFailed(true)}
+    />
+    {hasManualUnits && units.top && <AdSlot {...common} place="top" unit={units.top} />}
+    {hasManualUnits && rail && <AdSlot {...common} place={rail} unit={units[rail]!} />}
+    {hasManualUnits && units.bottom && <AdSlot {...common} place="bottom" unit={units.bottom} />}
   </>
 }
 

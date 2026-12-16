@@ -48,6 +48,28 @@ const trapIcons: Record<TrapId, React.ReactNode> = {
       <path stroke="#d42a1e" strokeWidth="4" d="M46 16l8-6" />
     </g>
   ),
+  quake: (
+    <g>
+      <path fill="#ff8f24" d="M12 44 20 14h24l8 30H12Z" />
+      <path stroke="#26211f" strokeWidth="4" d="M8 52h48M16 58l8-6 8 6 8-6 8 6" />
+      <path fill="#ffe066" d="m32 19-6 12h7l-3 9 11-14h-7l4-7Z" />
+    </g>
+  ),
+  blind: (
+    <g>
+      <path fill="#31243d" d="M10 32q22-20 44 0-22 20-44 0Z" />
+      <circle cx="32" cy="32" r="9" fill="#ffd954" />
+      <path stroke="#d42a1e" strokeWidth="5" d="M12 52 52 12" />
+    </g>
+  ),
+  scramble: (
+    <g>
+      <rect x="8" y="14" width="20" height="20" rx="4" fill="#ffcf43" transform="rotate(-10 18 24)" />
+      <rect x="36" y="14" width="20" height="20" rx="4" fill="#ff8f3a" transform="rotate(11 46 24)" />
+      <rect x="22" y="34" width="20" height="20" rx="4" fill="#fffaf0" transform="rotate(-5 32 44)" />
+      <path stroke="#26211f" strokeWidth="3.2" d="M28 24h8M32 24v10" />
+    </g>
+  ),
 }
 
 type Props = {

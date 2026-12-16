@@ -62,8 +62,8 @@ export function PrivacyProvider({ children, availability, analyticsEnabled }: { 
       } catch { /* Cookie storage may already be blocked. */ }
     }
     // Removing a script node alone leaves third-party code running. Only reload
-    // documents where the tag actually loaded, never an active Hot Head room.
-    if (!allowed(next.decisions, next.availability).ads && document.querySelector('script[src*="pagead2.googlesyndication.com/"]')) {
+    // when Global Privacy Control becomes active on a page that already loaded AdSense.
+    if (next.availability === 'signal' && document.querySelector('script[src*="pagead2.googlesyndication.com/"]')) {
       location.reload()
     }
   }

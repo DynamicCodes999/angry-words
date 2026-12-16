@@ -46,7 +46,7 @@ const STINGY_QUIPS = [
 ]
 
 /** Hand-inked cartoon preview thumbnail icons for every item in Conrad's Legit Shop. */
-function ShopIcon({ kind }: { kind: string }) {
+export function ShopIcon({ kind }: { kind: string }) {
   switch (kind) {
     case 'gear:1': // Devil horns
       return (
@@ -90,6 +90,44 @@ function ShopIcon({ kind }: { kind: string }) {
           <rect x="14.5" y="14" width="3" height="7" rx="1" fill="#fff4cf" stroke="#231917" strokeWidth="1.4" />
         </svg>
       )
+    case 'gear:6': // Royal crown
+      return (
+        <svg viewBox="0 0 32 32" aria-hidden="true">
+          <path d="M5 23 3 10l7 5 6-8 6 8 7-5-2 13Z" fill="#ffd034" stroke="#231917" strokeWidth="2.3" strokeLinejoin="round" />
+          <rect x="6" y="23" width="20" height="4" rx="1.5" fill="#f09d18" stroke="#231917" strokeWidth="2" />
+          <circle cx="16" cy="18" r="2.2" fill="#e62b46" />
+          <circle cx="10.5" cy="19" r="1.6" fill="#32a4ff" />
+          <circle cx="21.5" cy="19" r="1.6" fill="#32a4ff" />
+        </svg>
+      )
+    case 'gear:7': // Cyber visor
+      return (
+        <svg viewBox="0 0 32 32" aria-hidden="true">
+          <path d="M8 12V7M24 12V7" stroke="#231917" strokeWidth="2.3" strokeLinecap="round" />
+          <circle cx="8" cy="6.5" r="2" fill="#ff3b7f" stroke="#231917" strokeWidth="1.4" />
+          <circle cx="24" cy="6.5" r="2" fill="#ff3b7f" stroke="#231917" strokeWidth="1.4" />
+          <rect x="4" y="12" width="24" height="10" rx="5" fill="#45f6ff" stroke="#231917" strokeWidth="2.4" />
+          <path d="M9 15.5h8" stroke="#fff" strokeWidth="2.2" strokeLinecap="round" />
+        </svg>
+      )
+    case 'gear:8': // Rocket pack
+      return (
+        <svg viewBox="0 0 32 32" aria-hidden="true">
+          <rect x="7" y="10" width="7" height="12" rx="3" fill="#df2920" stroke="#231917" strokeWidth="2.2" />
+          <rect x="18" y="10" width="7" height="12" rx="3" fill="#df2920" stroke="#231917" strokeWidth="2.2" />
+          <path d="M10.5 6 7.5 11h6ZM21.5 6 18.5 11h6Z" fill="#d5dce6" stroke="#231917" strokeWidth="1.8" strokeLinejoin="round" />
+          <path d="M8.5 22l2 6 2-6M19.5 22l2 6 2-6" fill="#ff9224" stroke="#231917" strokeWidth="1.6" strokeLinejoin="round" />
+          <path d="M14 14h4M14 18h4" stroke="#231917" strokeWidth="2.2" />
+        </svg>
+      )
+    case 'gear:9': // Demon wings
+      return (
+        <svg viewBox="0 0 32 32" aria-hidden="true">
+          <path d="M16 17 5 7c-1 5 1 9 4 11-2 1-3 3-2 6 3-1 6-2 9-4Z" fill="#c91e2a" stroke="#231917" strokeWidth="2.2" strokeLinejoin="round" />
+          <path d="M16 17 27 7c1 5-1 9-4 11 2 1 3 3 2 6-3-1-6-2-9-4Z" fill="#c91e2a" stroke="#231917" strokeWidth="2.2" strokeLinejoin="round" />
+          <circle cx="16" cy="18" r="2.5" fill="#2a1526" />
+        </svg>
+      )
     case 'duck':
       return (
         <svg viewBox="0 0 32 32" aria-hidden="true">
@@ -123,6 +161,30 @@ function ShopIcon({ kind }: { kind: string }) {
           <circle cx="16" cy="17.5" r="9.5" fill="#d93424" stroke="#231917" strokeWidth="2.3" />
           <circle cx="16" cy="17.5" r="6.8" fill="#fff9e8" stroke="#231917" strokeWidth="1.8" />
           <path d="M16 13v4.5l3 2" fill="none" stroke="#231917" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" />
+        </svg>
+      )
+    case 'quake':
+      return (
+        <svg viewBox="0 0 32 32" aria-hidden="true">
+          <path d="M6 21 9 8h14l3 13Z" fill="#ff8f24" stroke="#231917" strokeWidth="2.3" strokeLinejoin="round" />
+          <path d="m16 10-3 6h3.5l-1.5 4.5 5.5-7H17l2-3.5Z" fill="#ffe663" stroke="#231917" strokeWidth="1.4" strokeLinejoin="round" />
+          <path d="M5 26l4-2.5 4 2.5 3-2.5 3 2.5 4-2.5 4 2.5" fill="none" stroke="#231917" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" />
+        </svg>
+      )
+    case 'blind':
+      return (
+        <svg viewBox="0 0 32 32" aria-hidden="true">
+          <path d="M5 16q11-10 22 0-11 10-22 0Z" fill="#31243d" stroke="#231917" strokeWidth="2.3" strokeLinejoin="round" />
+          <circle cx="16" cy="16" r="4.5" fill="#ffd954" stroke="#231917" strokeWidth="1.8" />
+          <path d="M7 25 25 7" stroke="#d92b24" strokeWidth="3.2" strokeLinecap="round" />
+        </svg>
+      )
+    case 'scramble':
+      return (
+        <svg viewBox="0 0 32 32" aria-hidden="true">
+          <rect x="4" y="7" width="10" height="10" rx="2" fill="#ffcf43" stroke="#231917" strokeWidth="2" transform="rotate(-10 9 12)" />
+          <rect x="18" y="7" width="10" height="10" rx="2" fill="#ff8f3a" stroke="#231917" strokeWidth="2" transform="rotate(10 23 12)" />
+          <rect x="11" y="17" width="10" height="10" rx="2" fill="#fffaf0" stroke="#231917" strokeWidth="2" transform="rotate(-5 16 22)" />
         </svg>
       )
     case 'truth':
@@ -284,12 +346,12 @@ export function ShopPage({ from, initialTab = 'gear' }: { from?: string; initial
   const activeProp: PreviewItem = tab === 'powerups' ? previewPowerup : previewTrap
   const back = Math.abs(angle) > 90
   const activeLabel = tab === 'gear'
-    ? (SHOP_GEAR.find(g => g.id === previewGear)?.name ?? 'No shop gear')
+    ? (SHOP_GEAR.find(g => g.id === previewGear)?.name ?? 'No cosmetic')
     : tab === 'traps'
       ? (SHOP_TRAPS.find(t => t.id === previewTrap)?.name ?? 'Duck trap')
       : (SHOP_POWERUPS.find(p => p.id === previewPowerup)?.name ?? 'Truth lens')
-  const backHref = from === 'party' ? '/party' : '/?menu=1'
-  const backLabel = from === 'party' ? 'Back to Hot Head' : 'Back to Daily'
+  const backHref = from === 'party' ? '/party' : from === 'locker' ? '/locker' : '/?menu=1'
+  const backLabel = from === 'party' ? 'Back to Hot Head' : from === 'locker' ? 'Back to Locker' : 'Back to Daily'
 
   return (
     <main className="shop-page">
@@ -309,6 +371,9 @@ export function ShopPage({ from, initialTab = 'gear' }: { from?: string; initial
           <span>{backLabel}</span>
         </Link>
         <div className="shop-top-right">
+          <Link className="shop-back" href={from === 'party' ? '/locker?from=party' : '/locker'}>
+            <span>Locker</span>
+          </Link>
           <span className="shop-wallet" aria-live="polite">
             🔥 {points(shop.rage)} Heat
           </span>
@@ -375,12 +440,12 @@ export function ShopPage({ from, initialTab = 'gear' }: { from?: string; initial
       <aside className="shop-ledger" aria-label="Conrad's Legit Shop catalog">
         <div className="ledger-awning">
           <h1>Conrad&apos;s Legit Shop</h1>
-          <p className="ledger-sub">100% legit gear, traps &amp; shady favors.</p>
+          <p className="ledger-sub">100% legit cosmetics, traps &amp; shady favors.</p>
         </div>
 
         <div className="shop-tabs" role="tablist" aria-label="Shop categories">
           <button type="button" role="tab" aria-selected={tab === 'gear'} onClick={() => switchTab('gear')}>
-            3D Gear <span className="tab-count">{shop.gear.length}/{SHOP_GEAR.length}</span>
+            Cosmetics <span className="tab-count">{shop.gear.length}/{SHOP_GEAR.length}</span>
           </button>
           <button type="button" role="tab" aria-selected={tab === 'traps'} onClick={() => switchTab('traps')}>
             Traps <span className="tab-count">{shop.traps.length}/{SHOP_TRAPS.length}</span>

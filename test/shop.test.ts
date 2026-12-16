@@ -26,17 +26,17 @@ import {
 
 test("Conrad's Legit Shop wallet credits once per ID, buys 3D gear, traps, and power-ups, and enforces Ranked trap bans", () => {
   writeShop(EMPTY_SHOP, false)
-  creditRage('daily:2026-06-01', 600, false)
+  creditRage('daily:2026-06-01', 1100, false)
   // Duplicate ID must not double-credit.
-  assert.equal(creditRage('daily:2026-06-01', 600, false).rage, 600)
+  assert.equal(creditRage('daily:2026-06-01', 1100, false).rage, 1100)
 
   // Can't buy item costing more than balance.
-  assert.equal(buyGear(5, false).ok, false)
+  assert.equal(buyGear(9, false).ok, false)
 
-  // Buy Devil horns (250) -> 350 Rage left, auto-equipped.
+  // Buy Devil horns (500) -> 600 Heat left, auto-equipped.
   const g = buyGear(1, false)
   assert.equal(g.ok, true)
-  assert.equal(g.state.rage, 350)
+  assert.equal(g.state.rage, 600)
   assert.deepEqual(g.state.gear, [1])
   assert.equal(g.state.equippedGear, 1)
   // Cannot equip unowned gear (2 = Boxing gloves).
@@ -46,15 +46,19 @@ test("Conrad's Legit Shop wallet credits once per ID, buys 3D gear, traps, and p
   // Re-equipping owned gear restores it.
   assert.equal(equipGear(1, false).equippedGear, 1)
 
-  // Buy Ink bomb (350) -> 0 Rage left, auto-equipped.
+  // Buy Ink bomb (600) -> 0 Heat left, auto-equipped.
   const t = buyTrap('ink', false)
   assert.equal(t.ok, true)
   assert.equal(t.state.rage, 0)
   assert.equal(t.state.equippedTrap, 'ink')
   assert.equal(effectiveTrap('ink', true), 'ink')
+  assert.equal(effectiveTrap('quake', true), 'quake')
   assert.equal(effectiveTrap('cipher', true), 'duck')
+  assert.equal(effectiveTrap('blind', true), 'duck')
   assert.equal(effectiveTrap('steal', true), 'duck')
+  assert.equal(effectiveTrap('scramble', true), 'duck')
   assert.equal(effectiveTrap('cipher', false), 'cipher')
+  assert.equal(effectiveTrap('scramble', false), 'scramble')
   assert.equal(equipTrap('duck', false).equippedTrap, 'duck')
 
   // Buy and consume Daily power-ups.

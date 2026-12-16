@@ -333,6 +333,17 @@ type ShopGeoms = {
   boomPost: THREE.BufferGeometry
   boomDeck: THREE.BufferGeometry
   boomAccent: THREE.BufferGeometry
+  crownBand: THREE.BufferGeometry
+  crownPoint: THREE.BufferGeometry
+  visorGlass: THREE.BufferGeometry
+  visorFrame: THREE.BufferGeometry
+  visorAntenna: THREE.BufferGeometry
+  rocketTank: THREE.BufferGeometry
+  rocketCone: THREE.BufferGeometry
+  rocketNozzle: THREE.BufferGeometry
+  rocketFlame: THREE.BufferGeometry
+  rocketStrap: THREE.BufferGeometry
+  demonWing: THREE.BufferGeometry
 }
 
 const shopGeoms: { full?: ShopGeoms; compact?: ShopGeoms } = {}
@@ -357,6 +368,28 @@ function shopGearGeometries(compact: boolean): ShopGeoms {
     boomPost: keepShared(new THREE.BoxGeometry(4, 9, 4)),
     boomDeck: keepShared(new THREE.BoxGeometry(14, 11, 3)),
     boomAccent: keepShared(new THREE.BoxGeometry(10, 3.5, 3)),
+    crownBand: keepShared(new THREE.CylinderGeometry(27, 24, 15, compact ? 10 : 18)),
+    crownPoint: keepShared(new THREE.ConeGeometry(6.8, 17, compact ? 4 : 6)),
+    visorGlass: keepShared(new THREE.CylinderGeometry(45.5, 45.5, 14, compact ? 12 : 20, 1, true, -Math.PI * 0.42, Math.PI * 0.84)),
+    visorFrame: keepShared(new THREE.TorusGeometry(45.8, 2.4, compact ? 5 : 7, compact ? 14 : 22, Math.PI * 0.86)),
+    visorAntenna: keepShared(new THREE.CylinderGeometry(1.5, 2.2, 20, compact ? 6 : 10)),
+    rocketTank: keepShared(new THREE.CylinderGeometry(11, 11, 44, compact ? 10 : 16)),
+    rocketCone: keepShared(new THREE.ConeGeometry(11, 14, compact ? 10 : 16)),
+    rocketNozzle: keepShared(new THREE.CylinderGeometry(7, 10, 9, compact ? 8 : 14)),
+    rocketFlame: keepShared(new THREE.ConeGeometry(8.5, 22, compact ? 8 : 12)),
+    rocketStrap: keepShared(new THREE.BoxGeometry(44, 10, 8)),
+    demonWing: keepShared(relief(new THREE.Shape([
+      new THREE.Vector2(0, 6),
+      new THREE.Vector2(18, 28),
+      new THREE.Vector2(54, 42),
+      new THREE.Vector2(66, 20),
+      new THREE.Vector2(50, 10),
+      new THREE.Vector2(58, -8),
+      new THREE.Vector2(38, -10),
+      new THREE.Vector2(42, -26),
+      new THREE.Vector2(18, -16),
+      new THREE.Vector2(0, -14),
+    ]), 4.5, 1.4, 0, compact)),
   })
 }
 
@@ -491,5 +524,88 @@ export function dressShopGear(
     part(box, geoms.boomDeck, dark, [0, 2, -7.5])
     part(box, geoms.boomAccent, accent, [0, -9, -7.5])
     batchStatic(box)
+    return
+  }
+  if (shopGear === 6) {
+    // Royal crown: sculpted gold crown tilted jauntily on top with velvet cap and jewels.
+    const gold = paint('#ffd034')
+    const rim = paint('#f09d18')
+    const velvet = paint('#b5172c')
+    const ruby = paint('#ff2a4b', false)
+    const sapphire = paint('#36a8ff', false)
+    const crown = group(head, [4, Math.max(46, crownY + 2), crownZ - 2])
+    crown.rotation.set(-0.08, 0, -0.14)
+    part(crown, geoms.crownBand, gold, [0, 7, 0])
+    oval(crown, velvet, [23, 12, 23], [0, 14, 0], undefined, compact)
+    oval(crown, rim, [26, 4.5, 26], [0, 0, 0], undefined, compact)
+    const spikes = 5
+    for (let i = 0; i < spikes; i++) {
+      const a = (i / spikes) * Math.PI * 2
+      const sx = Math.sin(a) * 24.5
+      const sz = Math.cos(a) * 24.5
+      part(crown, geoms.crownPoint, gold, [sx, 20, sz])
+      oval(crown, gold, [4, 4, 4], [sx, 28, sz], undefined, compact)
+      oval(crown, i % 2 === 0 ? ruby : sapphire, [4, 4, 3], [Math.sin(a) * 27, 7, Math.cos(a) * 27], undefined, compact)
+    }
+    oval(crown, gold, [5.5, 5.5, 5.5], [0, 26, 0], undefined, compact)
+    batchStatic(crown)
+    return
+  }
+  if (shopGear === 7) {
+    // Cyber visor: glowing neon-cyan wraparound visor with dark titanium rails and twin antennae.
+    const glass = new THREE.MeshBasicMaterial({ color: '#45f6ff', side: THREE.DoubleSide })
+    const frame = paint('#272b38')
+    const glow = new THREE.MeshBasicMaterial({ color: '#ff3b7f' })
+    const visor = group(head, [0, 12, 1])
+    part(visor, geoms.visorGlass, glass, [0, 0, 0])
+    for (const dy of [-7.5, 7.5]) {
+      part(visor, geoms.visorFrame, frame, [0, dy, 0], [Math.PI / 2, 0, -Math.PI * 0.93])
+    }
+    for (const side of [-1, 1]) {
+      oval(visor, frame, [6, 9, 9], [side * 44, 0, 12], undefined, compact)
+      part(visor, geoms.visorAntenna, frame, [side * 46, 12, 8], [0, 0, -side * 0.24])
+      oval(visor, glow, [4.2, 4.2, 4.2], [side * 48.5, 22, 8], undefined, compact)
+    }
+    batchStatic(visor)
+    return
+  }
+  if (shopGear === 8) {
+    // Rocket pack: twin glossy crimson jetpack cylinders with chrome cones and glowing orange thrusters.
+    const red = paint('#df2920')
+    const chrome = paint('#d5dce6')
+    const dark = paint('#2e262e')
+    const flameOuter = new THREE.MeshBasicMaterial({ color: '#ff6d1c' })
+    const flameCore = new THREE.MeshBasicMaterial({ color: '#ffea63' })
+    const pack = group(person, [0, 44, -27])
+    part(pack, geoms.rocketStrap, dark, [0, 4, 4])
+    part(pack, geoms.rocketStrap, chrome, [0, -10, 4])
+    for (const side of [-1, 1]) {
+      const tx = side * 15
+      part(pack, geoms.rocketTank, red, [tx, 2, -2])
+      part(pack, geoms.rocketCone, chrome, [tx, 31, -2])
+      part(pack, geoms.rocketNozzle, dark, [tx, -24, -2])
+      part(pack, geoms.rocketFlame, flameOuter, [tx, -38, -2], [Math.PI, 0, 0])
+      const core = part(pack, geoms.rocketFlame, flameCore, [tx, -34, -2], [Math.PI, 0, 0])
+      core.scale.set(0.58, 0.72, 0.58)
+    }
+    batchStatic(pack)
+    return
+  }
+  if (shopGear === 9) {
+    // Demon wings: dramatic sweeping obsidian and crimson bat wings on the player's back.
+    const obsidian = paint('#2a1526')
+    const crimson = paint('#c91e2a')
+    const claws = paint('#ffbf34')
+    const wings = group(person, [0, 50, -24])
+    for (const side of [-1, 1]) {
+      const wing = group(wings, [side * 8, 0, 0])
+      wing.rotation.set(0.08, -side * 0.42, side * 0.08)
+      if (side < 0) wing.scale.x = -1
+      part(wing, geoms.demonWing, obsidian, [0, 0, 0])
+      const inner = part(wing, geoms.demonWing, crimson, [4, -3, 2.2])
+      inner.scale.set(0.76, 0.72, 0.7)
+      oval(wing, claws, [5, 5, 5], [53, 41, 2], undefined, compact)
+      batchStatic(wing)
+    }
   }
 }

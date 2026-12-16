@@ -44,7 +44,7 @@ export type Outfit = {
   hair?: number
   accent?: number
   reward?: number
-  /** Shop-purchased 3D cosmetic ID (1..5). */
+  /** Shop-purchased 3D cosmetic ID (1..9). */
   shopGear?: number
 }
 
@@ -59,7 +59,7 @@ export function preset(index: number): Outfit {
   return { style, shirt: style % SHIRTS.length, tone: tones[style] }
 }
 
-export const SHOP_GEAR_COUNT = 5
+export const SHOP_GEAR_COUNT = 9
 
 export function readOutfit(input: unknown): Outfit | null {
   if (!input || typeof input !== 'object') return null

@@ -741,7 +741,7 @@
   .heckles p { font-size: 14px }
 }
 
-button.link.customize, .lobby-links button.link {
+:is(button, a, span).link.customize, .lobby-links button.link {
   display: inline-flex;
   align-items: center;
   justify-content: center;
@@ -858,7 +858,7 @@ dialog.closet {
 }
 .room-form form:first-child > :is(.command, .oops) { grid-column: 1 / -1 }
 .room-form .field { min-width: 0 }
-.room-form button.link.customize, .room-form button.link.customize:hover:not(:disabled) {
+.room-form :is(button, a, span).link.customize, .room-form :is(button, a).link.customize:hover:not(:disabled) {
   display: grid;
   position: relative;
   gap: 0;
@@ -874,7 +874,7 @@ dialog.closet {
   font-weight: 750;
   line-height: 1.1;
 }
-.room-form button.link.customize:hover:not(:disabled) { background: #ffe37a }
+.room-form :is(button, a).link.customize:hover:not(:disabled) { background: #ffe37a }
 .profile-figure { position: relative; display: block }
 .profile-figure .stage[data-preview] { width: 100%; height: clamp(70px, 11svh, 100px) }
 .profile-figure b {

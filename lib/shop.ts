@@ -1,6 +1,6 @@
 /** Client-safe catalog and wallet store for Conrad's Legit Shop. */
 
-export type TrapId = 'duck' | 'ink' | 'cipher' | 'steal'
+export type TrapId = 'duck' | 'ink' | 'quake' | 'cipher' | 'blind' | 'steal' | 'scramble'
 export type PowerupId = 'truth' | 'shield' | 'serum'
 
 export type ShopGearItem = {
@@ -26,18 +26,25 @@ export type ShopPowerupItem = {
 }
 
 export const SHOP_GEAR: readonly ShopGearItem[] = [
-  { id: 1, name: 'Devil horns', cost: 250, blurb: 'Curved red horns right on your head.' },
-  { id: 2, name: 'Boxing gloves', cost: 400, blurb: 'Oversized red gloves on both fists.' },
-  { id: 3, name: 'Viking helm', cost: 650, blurb: 'Steel horned helmet over your hair.' },
-  { id: 4, name: 'Flame shoulders', cost: 900, blurb: 'Spiky flame pauldrons on both shoulders.' },
-  { id: 5, name: 'Gold boombox', cost: 1200, blurb: 'Retro golden boombox strapped on your back.' },
+  { id: 1, name: 'Devil horns', cost: 500, blurb: 'Curved crimson horns right on your forehead.' },
+  { id: 2, name: 'Boxing gloves', cost: 850, blurb: 'Oversized red fighting mitts on both fists.' },
+  { id: 3, name: 'Viking helm', cost: 1400, blurb: 'Riveted steel horned helmet with gold trim.' },
+  { id: 4, name: 'Flame shoulders', cost: 2200, blurb: 'Iron pauldrons blazing with sculpted fire.' },
+  { id: 5, name: 'Gold boombox', cost: 3000, blurb: 'Solid gold retro boombox strapped to your back.' },
+  { id: 6, name: 'Royal crown', cost: 4200, blurb: 'Jeweled gold crown with crimson velvet lining.' },
+  { id: 7, name: 'Cyber visor', cost: 5500, blurb: 'Glowing neon-cyan wraparound visor with twin antennae.' },
+  { id: 8, name: 'Rocket pack', cost: 7500, blurb: 'Twin retro red jetpack thrusters firing hot orange.' },
+  { id: 9, name: 'Demon wings', cost: 10000, blurb: 'Sweeping crimson and obsidian wings. Ultimate flex.' },
 ]
 
 export const SHOP_TRAPS: readonly ShopTrapItem[] = [
   { id: 'duck', name: 'Duck trap', cost: 0, ranked: true, blurb: 'Next ordinary pass bounces Norm right back with upside-down keys.' },
-  { id: 'ink', name: 'Ink bomb', cost: 350, ranked: true, blurb: 'Splashes an ink blot over the active player’s typing row.' },
-  { id: 'cipher', name: 'Cipher hex', cost: 550, ranked: false, blurb: 'Scrambles the active player’s keys into unreadable symbols for one turn.' },
-  { id: 'steal', name: 'Time thief', cost: 750, ranked: false, blurb: 'Steals 4 seconds off the active player’s clock (5s floor).' },
+  { id: 'ink', name: 'Ink bomb', cost: 600, ranked: true, blurb: 'Splashes an ink blot over the active player’s typing row.' },
+  { id: 'quake', name: 'Quake stomp', cost: 900, ranked: true, blurb: 'Shakes the active player’s row and keyboard wildly on every letter.' },
+  { id: 'cipher', name: 'Cipher hex', cost: 950, ranked: false, blurb: 'Turns the active player’s keys into unreadable symbols for one turn.' },
+  { id: 'blind', name: 'Lights out', cost: 1250, ranked: false, blurb: 'Hides every letter the active player types until all 5 are filled.' },
+  { id: 'steal', name: 'Time thief', cost: 1350, ranked: false, blurb: 'Steals 4 seconds off the active player’s clock (5s floor).' },
+  { id: 'scramble', name: 'Key chaos', cost: 1650, ranked: false, blurb: 'Re-shuffles the active player’s on-screen keys after every single tap.' },
 ]
 
 export const POWERUP_CAP = 3
@@ -52,7 +59,7 @@ export const SHOP_POWERUPS: readonly ShopPowerupItem[] = [
 export const RANKED_TRAPS = new Set<TrapId>(SHOP_TRAPS.filter(t => t.ranked).map(t => t.id))
 
 export function isTrapId(value: unknown): value is TrapId {
-  return value === 'duck' || value === 'ink' || value === 'cipher' || value === 'steal'
+  return value === 'duck' || value === 'ink' || value === 'quake' || value === 'cipher' || value === 'blind' || value === 'steal' || value === 'scramble'
 }
 
 export function trapById(id: TrapId): ShopTrapItem {

@@ -365,6 +365,27 @@ export function partyLine(view: PartyView, me: string): Line {
         look: 'laughing',
       }
     }
+    if (kind === 'quake') {
+      return {
+        says: `${culprit} dropped a quake stomp!`,
+        means: mine ? 'Your row and keys shake wildly until 5 letters!' : `${holder}’s whole keyboard is rattling!`,
+        look: 'laughing',
+      }
+    }
+    if (kind === 'blind') {
+      return {
+        says: `${culprit} killed the lights!`,
+        means: mine ? 'Your typed letters stay hidden until all 5 are filled!' : `${holder} is typing completely blind!`,
+        look: 'smug',
+      }
+    }
+    if (kind === 'scramble') {
+      return {
+        says: `${culprit} scrambled the keys!`,
+        means: mine ? 'On-screen keys jump around after every letter!' : `${holder}’s keys are scattering on every tap!`,
+        look: 'laughing',
+      }
+    }
     return {
       says: `${culprit} set a duck trap!`,
       means: mine ? 'Play an angry word or solve it, or you go twice!' : `${holder} goes twice unless they play an angry word or solve it.`,

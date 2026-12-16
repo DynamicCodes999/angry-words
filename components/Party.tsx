@@ -221,22 +221,33 @@ export function Party({ code }: { code: string | null }) {
 
   const sendRef = useRef(send)
   sendRef.current = send
-  const syncedShopGear = useRef<string>('')
+  const syncedOutfitKey = useRef<string>('')
   useEffect(() => {
     if (!seat || !view || view.status !== 'lobby') return
-    if (shop.equippedGear === undefined) return
     const mePlayer = view.players.find(p => p.id === seat.id)
     if (!mePlayer) return
-    const desired = shop.equippedGear && shop.gear.includes(shop.equippedGear) ? shop.equippedGear : undefined
-    if ((mePlayer.outfit.shopGear ?? 0) === (desired ?? 0)) return
-    const key = `${seat.code}:${desired ?? 0}`
-    if (syncedShopGear.current === key) return
-    syncedShopGear.current = key
-    const nextOutfit: Outfit = { ...mePlayer.outfit, ...(desired ? { shopGear: desired } : {}) }
-    if (!desired) delete nextOutfit.shopGear
-    void sendRef.current({ type: 'outfit', code: seat.code, token: seat.token, outfit: nextOutfit })
-      .then((ok) => { if (ok) player.setOutfit(nextOutfit) })
-  }, [seat, view, shop.equippedGear, shop.gear, player.setOutfit])
+    const target: Outfit = player.auto
+      ? {
+        ...mePlayer.outfit,
+        ...(shop.equippedGear === null
+          ? {}
+          : (shop.equippedGear && shop.gear.includes(shop.equippedGear)
+            ? { shopGear: shop.equippedGear }
+            : (mePlayer.outfit.shopGear ? { shopGear: mePlayer.outfit.shopGear } : {}))),
+      }
+      : player.outfit
+    if (player.auto && shop.equippedGear === null) delete target.shopGear
+    const cur = mePlayer.outfit
+    const differs = cur.style !== target.style || cur.shirt !== target.shirt || cur.tone !== target.tone ||
+      (cur.hair ?? -1) !== (target.hair ?? -1) || (cur.accent ?? 0) !== (target.accent ?? 0) ||
+      (cur.reward ?? 0) !== (target.reward ?? 0) || (cur.shopGear ?? 0) !== (target.shopGear ?? 0)
+    if (!differs) return
+    const key = `${seat.code}:${JSON.stringify(target)}`
+    if (syncedOutfitKey.current === key) return
+    syncedOutfitKey.current = key
+    void sendRef.current({ type: 'outfit', code: seat.code, token: seat.token, outfit: target })
+      .then((ok) => { if (ok) player.setOutfit(target) })
+  }, [seat, view, player.auto, player.outfit, player.setOutfit, shop.equippedGear, shop.gear])
   const onHeckle = useCallback((line: number, trap?: TrapId) => {
     const current = shown.current
     if (!seat || !current?.holder) return

@@ -685,6 +685,9 @@ export function toPartyView(room: Room, now: number): PartyView {
   if (playing && room.duck?.phase === 'armed' && room.duck.target === room.holder) {
     if (room.duck.kind === 'ink') trick = 'ink'
     else if (room.duck.kind === 'cipher') trick = 'wingdings'
+    else if (room.duck.kind === 'quake') trick = 'quake'
+    else if (room.duck.kind === 'blind') trick = 'blind'
+    else if (room.duck.kind === 'scramble') trick = 'scramble'
   }
   const effectiveSettings = settings.rated
     ? { ...settings, turnSeconds: rankedTurnSeconds(matchRating(room.players)) }

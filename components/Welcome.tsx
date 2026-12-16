@@ -55,6 +55,12 @@ export function Welcome({ day, tally, onPlay, resume }: Props) {
               Account
             </a>
             <a href="/friends"><Mark name="people" /> Friends</a>
+            <a href="/locker">
+              <svg className="mark" viewBox="0 0 36 32" fill="none" stroke="currentColor" strokeWidth="2.4" strokeLinejoin="round" aria-hidden="true">
+                <path d="M12 2q6 8 12 0l10 6-4 9-5-2 1 14-18 1 1-15-5 2-3-9Z" />
+              </svg>
+              Locker
+            </a>
             <ShopButton />
             <HowToPlay menu />
           </nav>

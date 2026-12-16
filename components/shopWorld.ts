@@ -36,6 +36,13 @@ function turn(current: number, target: number, dt: number) {
   return current + Math.atan2(Math.sin(delta), Math.cos(delta)) * (1 - Math.exp(-12 * dt))
 }
 
+function shopFont(size: number, weight = 800) {
+  const family = typeof document !== 'undefined'
+    ? getComputedStyle(document.body).fontFamily || '"Shantell Sans", cursive, sans-serif'
+    : '"Shantell Sans", cursive, sans-serif'
+  return `${weight} ${size}px ${family}`
+}
+
 function canvasMap(width: number, height: number, scale: number, draw: (c: CanvasRenderingContext2D) => void) {
   const canvas = document.createElement('canvas')
   canvas.width = Math.round(width * scale)
@@ -96,8 +103,12 @@ function floorTexture(scale: number) {
 
 function backWallTexture(scale: number) {
   return canvasMap(1200, 680, scale, (c) => {
-    // Warm back-alley brick upper wall.
-    c.fillStyle = '#7c392d'
+    // Warm back-alley brick upper wall with rich terracotta depth and vertical framing pilasters.
+    const wallGrad = c.createLinearGradient(0, 0, 0, 460)
+    wallGrad.addColorStop(0, '#5a231c')
+    wallGrad.addColorStop(0.55, '#7e382b')
+    wallGrad.addColorStop(1, '#682b22')
+    c.fillStyle = wallGrad
     c.fillRect(0, 0, 1200, 460)
     const brickH = 38, brickW = 92
     for (let row = 0; row < 12; row++) {
@@ -105,21 +116,34 @@ function backWallTexture(scale: number) {
       const shift = (row % 2) * (brickW / 2)
       for (let x = -brickW; x < 1200 + brickW; x += brickW) {
         const shade = ((row * 7 + Math.round(x / brickW) * 13) % 5)
-        c.fillStyle = ['#853e31', '#77352a', '#8e4435', '#6e3026', '#803a2e'][Math.abs(shade)]
+        c.fillStyle = ['#873d2f', '#773328', '#944736', '#6b2d24', '#81392d'][Math.abs(shade)]
         c.fillRect(x + shift + 2, y + 2, brickW - 4, brickH - 4)
+        c.fillStyle = 'rgba(255, 224, 168, 0.06)'
+        c.fillRect(x + shift + 4, y + 3, brickW - 8, 4)
       }
     }
+    // Framed dark mahogany corner columns for architectural depth.
+    for (const px of [0, 1142]) {
+      c.fillStyle = '#472114'
+      c.fillRect(px, 95, 58, 365)
+      c.strokeStyle = INK
+      c.lineWidth = 4
+      c.strokeRect(px, 95, 58, 365)
+      c.fillStyle = '#d89b3c'
+      c.fillRect(px + 8, 120, 42, 8)
+    }
     // Warm golden spotlight cones over Conrad & the velvet display podium.
-    const glowA = c.createRadialGradient(450, 210, 20, 450, 280, 320)
-    glowA.addColorStop(0, '#ffe39a40')
+    const glowA = c.createRadialGradient(430, 210, 20, 430, 280, 340)
+    glowA.addColorStop(0, '#ffe6a352')
+    glowA.addColorStop(0.55, '#ffb74a1a')
     glowA.addColorStop(1, '#200c0800')
     c.fillStyle = glowA
     c.fillRect(0, 0, 1200, 460)
 
-    const glowB = c.createRadialGradient(780, 180, 25, 780, 260, 360)
-    glowB.addColorStop(0, '#ffe89c52')
-    glowB.addColorStop(0.6, '#ffb8521f')
-    glowB.addColorStop(1, '#200c0840')
+    const glowB = c.createRadialGradient(800, 175, 25, 800, 270, 390)
+    glowB.addColorStop(0, '#ffec9e66')
+    glowB.addColorStop(0.55, '#ffba4c26')
+    glowB.addColorStop(1, '#1a090644')
     c.fillStyle = glowB
     c.fillRect(0, 0, 1200, 460)
 
@@ -136,22 +160,25 @@ function backWallTexture(scale: number) {
       c.stroke()
     }
 
-    // Dark mahogany wainscoting lower paneling + brass chair rail.
-    c.fillStyle = '#572d1b'
+    // Dark mahogany wainscoting lower paneling + double brass chair rail.
+    c.fillStyle = '#532917'
     c.fillRect(0, 456, 1200, 224)
-    c.fillStyle = '#6c3a23'
+    c.fillStyle = '#6a3821'
     for (let x = 24; x < 1180; x += 120) {
       c.fillRect(x, 480, 96, 174)
-      c.strokeStyle = '#3c1d10'
+      c.strokeStyle = '#38190d'
       c.lineWidth = 4
       c.strokeRect(x, 480, 96, 174)
+      c.strokeStyle = '#a4643144'
+      c.lineWidth = 2
+      c.strokeRect(x + 8, 488, 80, 158)
     }
-    c.fillStyle = '#d89b3c'
-    c.fillRect(0, 448, 1200, 14)
+    c.fillStyle = '#e3a53f'
+    c.fillRect(0, 446, 1200, 16)
     c.strokeStyle = INK
     c.lineWidth = 4
     c.beginPath()
-    c.moveTo(0, 448); c.lineTo(1200, 448)
+    c.moveTo(0, 446); c.lineTo(1200, 446)
     c.moveTo(0, 462); c.lineTo(1200, 462)
     c.stroke()
   })
@@ -159,9 +186,12 @@ function backWallTexture(scale: number) {
 
 function marqueeTexture(scale: number) {
   return canvasMap(720, 176, scale, (c) => {
-    c.fillStyle = '#291f30'
+    c.fillStyle = '#251a2c'
     c.fillRect(0, 0, 720, 176)
-    c.fillStyle = '#b92a22'
+    const bgGrad = c.createLinearGradient(0, 14, 0, 162)
+    bgGrad.addColorStop(0, '#c83024')
+    bgGrad.addColorStop(1, '#991e1a')
+    c.fillStyle = bgGrad
     c.fillRect(14, 14, 692, 148)
     c.strokeStyle = '#ffcb47'
     c.lineWidth = 6
@@ -169,32 +199,33 @@ function marqueeTexture(scale: number) {
     for (let x = 34; x <= 686; x += 40) {
       for (const y of [16, 160]) {
         c.beginPath()
-        c.arc(x, y, 6.5, 0, Math.PI * 2)
+        c.arc(x, y, 7, 0, Math.PI * 2)
         c.fillStyle = '#fff5a6'
         c.fill()
         c.strokeStyle = INK
-        c.lineWidth = 2
+        c.lineWidth = 2.2
         c.stroke()
       }
     }
     c.textAlign = 'center'
     c.textBaseline = 'middle'
-    c.font = '900 44px "Fredoka", "Trebuchet MS", sans-serif'
-    c.lineWidth = 8
+    c.font = shopFont(42, 800)
+    c.lineJoin = 'round'
+    c.lineWidth = 9
     c.strokeStyle = INK
     c.strokeText("CONRAD'S LEGIT SHOP", 360, 74)
-    c.fillStyle = '#ffdf5c'
+    c.fillStyle = '#ffe25e'
     c.fillText("CONRAD'S LEGIT SHOP", 360, 74)
 
     c.save()
     c.translate(360, 128)
     c.rotate(-0.022)
     c.fillStyle = '#fff3c4'
-    c.fillRect(-146, -16, 292, 32)
+    c.fillRect(-162, -17, 324, 34)
     c.strokeStyle = INK
     c.lineWidth = 3.5
-    c.strokeRect(-146, -16, 292, 32)
-    c.font = '800 18px "Fredoka", "Trebuchet MS", sans-serif'
+    c.strokeRect(-162, -17, 324, 34)
+    c.font = shopFont(17, 800)
     c.fillStyle = '#241815'
     c.fillText('100% DEFINITELY NOT STOLEN', 0, 1)
     c.restore()
@@ -215,7 +246,7 @@ function posterTexture(title: string, sub: string, bg: string, accent: string, s
     c.strokeRect(16, 18, 188, 56)
     c.textAlign = 'center'
     c.textBaseline = 'middle'
-    c.font = '900 26px "Fredoka", "Trebuchet MS", sans-serif'
+    c.font = shopFont(23, 800)
     c.fillStyle = '#fffaf0'
     c.fillText(title, 110, 48)
     c.beginPath()
@@ -223,30 +254,34 @@ function posterTexture(title: string, sub: string, bg: string, accent: string, s
     c.fillStyle = '#fff5d1'
     c.fill()
     c.stroke()
-    c.font = '900 40px "Fredoka", "Trebuchet MS", sans-serif'
+    c.font = shopFont(38, 800)
     c.fillStyle = accent
     c.fillText(symbol, 110, 150)
-    c.font = '800 19px "Fredoka", "Trebuchet MS", sans-serif'
+    c.font = shopFont(17, 800)
     c.fillStyle = INK
     c.fillText(sub, 110, 228)
   })
 }
 
 function neonSignTexture(scale: number) {
-  return canvasMap(240, 100, scale, (c) => {
-    c.fillStyle = '#221728'
-    c.fillRect(0, 0, 240, 100)
+  return canvasMap(260, 104, scale, (c) => {
+    c.fillStyle = '#201528'
+    c.fillRect(0, 0, 260, 104)
     c.strokeStyle = '#ff6b35'
     c.lineWidth = 7
-    c.strokeRect(8, 8, 224, 84)
+    c.strokeRect(8, 8, 244, 88)
     c.strokeStyle = '#ffdf66'
     c.lineWidth = 3
-    c.strokeRect(15, 15, 210, 70)
+    c.strokeRect(16, 16, 228, 72)
     c.textAlign = 'center'
     c.textBaseline = 'middle'
-    c.font = '900 36px "Fredoka", "Trebuchet MS", sans-serif'
+    c.font = shopFont(32, 800)
+    c.lineJoin = 'round'
+    c.lineWidth = 5
+    c.strokeStyle = '#6e2112'
+    c.strokeText('100% LEGIT', 130, 54)
     c.fillStyle = '#ffec7a'
-    c.fillText('100% LEGIT', 120, 52)
+    c.fillText('100% LEGIT', 130, 54)
   })
 }
 
@@ -358,6 +393,46 @@ function buildShowcaseProp(item: PreviewItem, compact: boolean) {
     }
     part(root, new THREE.CylinderGeometry(3, 3, 18, 8), brass, [0, 96, 0])
     oval(root, brass, [7, 7, 7], [0, 105, 0], undefined, compact)
+  } else if (item === 'quake') {
+    // Heavy iron Quake Stomp anvil cracked with molten orange fissures!
+    const iron = paint('#363240')
+    const magma = new THREE.MeshBasicMaterial({ color: '#ff7d1c' })
+    const core = new THREE.MeshBasicMaterial({ color: '#ffe663' })
+    part(root, new THREE.BoxGeometry(72, 18, 46), iron, [0, 22, 0])
+    part(root, new THREE.BoxGeometry(50, 24, 34), iron, [0, 42, 0])
+    part(root, new THREE.BoxGeometry(82, 24, 42), iron, [0, 64, 0])
+    part(root, new THREE.BoxGeometry(54, 6, 44), magma, [0, 64, 0])
+    part(root, new THREE.BoxGeometry(10, 26, 44), core, [0, 64, 0])
+    part(root, new THREE.TorusGeometry(46, 3.2, 6, seg), magma, [0, 12, 0], [Math.PI / 2, 0, 0])
+  } else if (item === 'blind') {
+    // Blackout Lights-Out lantern with dimmed purple glass and crimson X slash!
+    const obsidian = paint('#241c30')
+    const dimBulb = paint('#ffd54f')
+    part(root, new THREE.CylinderGeometry(28, 34, 12, seg), brass, [0, 18, 0])
+    part(root, new THREE.CylinderGeometry(24, 24, 48, seg), obsidian, [0, 48, 0])
+    oval(root, dimBulb, [16, 18, 16], [0, 48, 14], undefined, compact)
+    part(root, new THREE.ConeGeometry(34, 20, seg), brass, [0, 82, 0])
+    part(root, new THREE.TorusGeometry(10, 3, 6, seg), brass, [0, 96, 0])
+    part(root, new THREE.BoxGeometry(46, 6, 6), red, [0, 48, 28], [0, 0, 0.72])
+    part(root, new THREE.BoxGeometry(46, 6, 6), red, [0, 48, 28], [0, 0, -0.72])
+  } else if (item === 'scramble') {
+    // Whirlwind of tumbling 3D keyboard keycaps around a golden chaos core!
+    const keyCream = paint('#fff7e2')
+    const keyGold = paint('#ffcf43')
+    const keyOrange = paint('#ff7c2b')
+    oval(root, brass, [16, 16, 16], [0, 56, 0], undefined, compact)
+    const keys: [THREE.MeshLambertMaterial, [number, number, number], [number, number, number]][] = [
+      [keyGold, [-24, 72, 16], [0.4, 0.5, -0.35]],
+      [keyCream, [26, 66, 12], [-0.35, -0.5, 0.4]],
+      [keyOrange, [0, 34, 22], [0.5, 0.2, 0.28]],
+      [keyCream, [-18, 42, -16], [-0.4, 0.6, 0.3]],
+      [keyGold, [20, 82, -12], [0.3, -0.4, -0.45]],
+    ]
+    const capGeom = new THREE.BoxGeometry(24, 16, 24)
+    for (const [mat, pos, rot] of keys) {
+      part(root, capGeom, mat, pos, rot)
+    }
+    part(root, new THREE.TorusGeometry(42, 2.8, 6, seg), brass, [0, 56, 0], [1.1, 0.4, 0])
   } else if (item === 'truth') {
     const wood = paint('#7a4321')
     const glass = paint('#8cefff')
@@ -481,16 +556,20 @@ function buildInterior(scene: THREE.Scene, compact: boolean) {
   part(leftShelf, new THREE.BoxGeometry(34, 28, 30), red, [54, 20, 0])
   batchStatic(leftShelf)
 
-  // Right shelf behind podium: Truth lens + Prank shield.
+  // Right shelf behind podium: Truth lens + Truth serum + Prank shield.
   const rightShelf = group(room, [286, 156, -214])
-  part(rightShelf, new THREE.BoxGeometry(162, 12, 46), woodTop)
-  for (const x of [-62, 62]) part(rightShelf, new THREE.BoxGeometry(10, 26, 36), wood, [x, -18, -4])
-  const lens = group(rightShelf, [-36, 26, 4])
+  part(rightShelf, new THREE.BoxGeometry(178, 12, 46), woodTop)
+  for (const x of [-68, 68]) part(rightShelf, new THREE.BoxGeometry(10, 26, 36), wood, [x, -18, -4])
+  const lens = group(rightShelf, [-52, 26, 4])
   lens.rotation.z = -0.25
   part(lens, new THREE.TorusGeometry(15, 3.5, 6, compact ? 14 : 22), brass, [0, 8, 0])
   oval(lens, paint('#a6eeff'), [13, 13, 2], [0, 8, 0], undefined, compact)
   part(lens, new THREE.CylinderGeometry(3.2, 3.6, 20, 8), wood, [0, -14, 0])
-  const shield = group(rightShelf, [26, 26, 4])
+  const serumProp = group(rightShelf, [2, 20, 4])
+  oval(serumProp, paint('#22d97e'), [13, 12, 13], [0, 0, 0], undefined, compact)
+  part(serumProp, new THREE.CylinderGeometry(5, 6, 10, compact ? 8 : 12), paint('#d8f8ff'), [0, 13, 0])
+  part(serumProp, new THREE.CylinderGeometry(4.5, 4, 6, compact ? 8 : 12), paint('#b97e42'), [0, 20, 0])
+  const shield = group(rightShelf, [54, 26, 4])
   part(shield, new THREE.CylinderGeometry(20, 20, 5, compact ? 10 : 18), shieldBlue, [0, 0, 0], [Math.PI / 2, 0, 0])
   part(shield, new THREE.TorusGeometry(19, 2.8, 6, compact ? 12 : 20), brass, [0, 0, 2.4])
   oval(shield, brass, [5.5, 5.5, 3.5], [0, 0, 3.5], undefined, compact)
@@ -564,9 +643,15 @@ function buildInterior(scene: THREE.Scene, compact: boolean) {
   part(podium, new THREE.CylinderGeometry(70, 72, 12, seg), paint('#b82424'), [0, 20, 0])
   part(podium, new THREE.TorusGeometry(71, 4, 5, seg), brass, [0, 25, 0], [Math.PI / 2, 0, 0])
   part(podium, new THREE.TorusGeometry(77, 3.4, 5, seg), brass, [0, 13, 0], [Math.PI / 2, 0, 0])
-  // Warm golden spotlight glow ring on the floor around the podium.
-  const spotMat = new THREE.MeshBasicMaterial({ color: '#ffdf6b', transparent: true, opacity: 0.22, depthWrite: false })
-  part(podium, new THREE.RingGeometry(74, 106, seg), spotMat, [0, 1.2, 0], [-Math.PI / 2, 0, 0])
+  // Warm golden spotlight glow ring on the floor around the podium + VIP brass stanchions!
+  const spotMat = new THREE.MeshBasicMaterial({ color: '#ffdf6b', transparent: true, opacity: 0.24, depthWrite: false })
+  part(podium, new THREE.RingGeometry(74, 110, seg), spotMat, [0, 1.2, 0], [-Math.PI / 2, 0, 0])
+  for (const sx of [-98, 98]) {
+    part(podium, new THREE.CylinderGeometry(11, 13, 6, 10), brass, [sx, 3, -24])
+    part(podium, new THREE.CylinderGeometry(3.2, 3.2, 58, 8), brass, [sx, 33, -24])
+    oval(podium, brass, [6.5, 6.5, 6.5], [sx, 65, -24], undefined, compact)
+  }
+  stroke(podium, red, 3.8, [-96, 56, -24], [-48, 38, -28], [0, 32, -30], [48, 38, -28], [96, 56, -24])
   batchStatic(podium)
 
   // Mark static shop interior meshes so software Canvas3d caches them into one offscreen backdrop!
@@ -581,6 +666,16 @@ function buildInterior(scene: THREE.Scene, compact: boolean) {
   part(lamp, new THREE.CylinderGeometry(2.5, 2.5, 132, 6), paint('#282022'), [0, -66, 0])
   part(lamp, new THREE.ConeGeometry(34, 24, compact ? 10 : 18), brass, [0, -138, 0])
   oval(lamp, paint('#fff7bd', false), [14, 10, 14], [0, -148, 0], undefined, compact)
+  if (!compact) {
+    const beamMat = new THREE.MeshBasicMaterial({
+      color: '#ffe588',
+      transparent: true,
+      opacity: 0.08,
+      depthWrite: false,
+      side: THREE.DoubleSide,
+    })
+    part(lamp, new THREE.ConeGeometry(126, 260, 18, 1, true), beamMat, [0, -278, 0])
+  }
   batchStatic(lamp)
 
   // Floating warm golden dust motes drifting in the shop spotlight.

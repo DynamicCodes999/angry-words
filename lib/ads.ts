@@ -13,8 +13,9 @@ export function adSettings(env: Record<string, string | undefined>) {
     bottom: unit(env.NEXT_PUBLIC_ADSENSE_BOTTOM),
   }
   const production = env.NODE_ENV === 'production' && (!env.VERCEL || env.VERCEL_ENV === 'production')
-  const enabled = production && env.ADSENSE_ENABLED === 'true' && !!client && Object.values(units).some(Boolean)
-  return { enabled, client, units }
+  const autoAds = production && env.ADSENSE_ENABLED === 'true' && !!client
+  const enabled = autoAds && Object.values(units).some(Boolean)
+  return { enabled, autoAds, client, units }
 }
 
 /** One assignment per page, independent of any player or game state. */
