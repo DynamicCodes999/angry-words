@@ -7,5 +7,6 @@ export function adRegion(headers: Pick<Headers, 'get'>, vercel: boolean): 'avail
   // Headers.get joins duplicate fields. Any explicit GPC opt-out takes precedence.
   if (headers.get('sec-gpc')?.split(',').some(value => value.trim() === '1')) return 'signal'
   if (!vercel) return 'region'
-  return countries.has(headers.get('x-vercel-ip-country') ?? '') ? 'available' : 'region'
+  const country = headers.get('x-vercel-ip-country') || headers.get('cf-ipcountry') || ''
+  return countries.has(country) ? 'available' : 'region'
 }

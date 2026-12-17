@@ -137,8 +137,19 @@ export default async function Layout({ children }: { children: React.ReactNode }
   const requestHeaders = await headers()
   const nonce = requestHeaders.get('x-nonce') ?? undefined
   const eligibility = adRegion(requestHeaders, process.env.VERCEL === '1')
+  const loadAutoAds = requestHeaders.get('x-ads-eligible') === '1' && Boolean(ads.client)
   return (
     <html lang="en" className={handwritten.variable}>
+      <head>
+        {loadAutoAds && ads.client && (
+          <script
+            async
+            src={`https://pagead2.googlesyndication.com/pagead/js/adsbygoogle.js?client=${ads.client}`}
+            crossOrigin="anonymous"
+            nonce={nonce}
+          />
+        )}
+      </head>
       <body>
         <script
           type="application/ld+json"

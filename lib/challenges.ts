@@ -3,7 +3,7 @@ import { eventOn } from './events.ts'
 import type { Row, View } from './types.ts'
 
 export type DailyChallenge = {
-  id: 'catch-lie' | 'fast-solve' | 'angry-3' | 'no-hint' | 'cool-head' | 'rare-word'
+  id: 'catch-lie' | 'sniper' | 'angry-4' | 'one-vowel' | 'double-letter' | 'rare-word' | 'hot-opener' | 'clean-sweep'
   title: string
   goal: string
   reward: number
@@ -11,10 +11,46 @@ export type DailyChallenge = {
 
 export type EvaluatedChallenge = DailyChallenge & { done: boolean }
 
+const VOWELS = new Set(['a', 'e', 'i', 'o', 'u'])
+
 function dayHash(day: string) {
   let n = 2166136261
   for (const ch of day) n = Math.imul(n ^ ch.charCodeAt(0), 16777619)
   return n >>> 0
+}
+
+function vowelCount(word: string) {
+  let count = 0
+  for (const ch of word.toLowerCase()) if (VOWELS.has(ch)) count++
+  return count
+}
+
+function hasDoubleLetter(word: string) {
+  const seen = new Set<string>()
+  for (const ch of word.toLowerCase()) {
+    if (seen.has(ch)) return true
+    seen.add(ch)
+  }
+  return false
+}
+
+function reusedConfirmedGray(rows: readonly Row[]) {
+  const confirmed = new Set<string>()
+  for (let i = 0; i < rows.length; i++) {
+    const row = rows[i]
+    for (const ch of row.word) {
+      if (confirmed.has(ch)) return true
+    }
+    // Only trust rows whose lies have already been exposed (or had 0 lies).
+    if (row.hiddenLies === 0) {
+      for (let j = 0; j < row.word.length; j++) {
+        const ch = row.word[j]
+        const anyHit = row.marks.some((m, idx) => row.word[idx] === ch && m !== 'miss')
+        if (row.marks[j] === 'miss' && !anyHit) confirmed.add(ch)
+      }
+    }
+  }
+  return false
 }
 
 export function countCalls(rows: readonly Row[], calls: Calls) {
@@ -30,7 +66,7 @@ export function countCalls(rows: readonly Row[], calls: Calls) {
   return { caught, missed, totalLies }
 }
 
-/** Two deterministic daily goals that pay bonus Heat on completion. */
+/** Two deterministic daily stunts that change how you play today's puzzle. */
 export function dailyChallenges(day: string): DailyChallenge[] {
   const event = eventOn(day)
   const noLies = event?.lies?.every((n) => n === 0) ?? false
@@ -43,11 +79,13 @@ export function dailyChallenges(day: string): DailyChallenge[] {
       goal: petty ? 'Catch 2 of Norm’s lies' : 'Catch one of Norm’s lies',
       reward: 150,
     }] : []),
-    { id: 'fast-solve', title: 'Quick temper', goal: 'Solve in 4 guesses or fewer', reward: 150 },
-    { id: 'angry-3', title: 'Trash talker', goal: 'Play 3 angry words in one game', reward: 100 },
-    { id: 'no-hint', title: 'No help needed', goal: 'Win without taking a real hint', reward: 100 },
-    { id: 'cool-head', title: 'Cool head', goal: 'Win without hitting Rage quit', reward: 125 },
-    { id: 'rare-word', title: 'Deep cuts', goal: 'Play a Rare, Epic, or Legendary word', reward: 125 },
+    { id: 'sniper', title: 'Sniper', goal: 'Solve in 3 tries or fewer', reward: 175 },
+    { id: 'angry-4', title: 'Full rage', goal: 'Play 4 angry words in one game', reward: 150 },
+    { id: 'one-vowel', title: 'Vowel diet', goal: 'Play a guess with only 1 vowel', reward: 125 },
+    { id: 'double-letter', title: 'Seeing double', goal: 'Play a guess with a repeated letter', reward: 125 },
+    { id: 'rare-word', title: 'Deep cuts', goal: 'Play a Rare, Epic, or Legendary word', reward: 150 },
+    { id: 'hot-opener', title: 'Hot opener', goal: 'Open with an angry word hitting 2+ colors', reward: 125 },
+    { id: 'clean-sweep', title: 'Sharp memory', goal: 'Win reusing 0 confirmed gray letters', reward: 150 },
   ]
 
   const h = dayHash(day)
@@ -60,15 +98,16 @@ export function dailyChallenges(day: string): DailyChallenge[] {
 export function evaluateChallenges(
   view: View,
   calls: Calls,
-  rageQuits: number,
+  _rageQuits: number,
 ): EvaluatedChallenge[] {
   const won = view.status === 'won'
   const event = eventOn(view.day)
   const petty = event?.weekday === 5
   const { caught } = countCalls(view.rows, calls)
   const angryCount = view.rows.filter((r) => r.angry).length
-  const usedHint = view.score.some((s) => s.points < 0)
   const hasRare = view.rows.some((r) => r.rarity === 'Rare' || r.rarity === 'Epic' || r.rarity === 'Legendary')
+  const firstRow = view.rows[0]
+  const firstColored = firstRow ? firstRow.marks.filter((m) => m !== 'miss').length : 0
 
   return dailyChallenges(view.day).map((item) => {
     let done = false
@@ -76,20 +115,26 @@ export function evaluateChallenges(
       case 'catch-lie':
         done = caught >= (petty ? 2 : 1)
         break
-      case 'fast-solve':
-        done = won && view.rows.length <= 4
+      case 'sniper':
+        done = won && view.rows.length <= 3
         break
-      case 'angry-3':
-        done = angryCount >= 3
+      case 'angry-4':
+        done = angryCount >= 4
         break
-      case 'no-hint':
-        done = won && !usedHint
+      case 'one-vowel':
+        done = view.rows.some((r) => vowelCount(r.word) === 1)
         break
-      case 'cool-head':
-        done = won && rageQuits === 0
+      case 'double-letter':
+        done = view.rows.some((r) => hasDoubleLetter(r.word))
         break
       case 'rare-word':
         done = hasRare
+        break
+      case 'hot-opener':
+        done = Boolean(firstRow?.angry && firstColored >= 2)
+        break
+      case 'clean-sweep':
+        done = won && !reusedConfirmedGray(view.rows)
         break
     }
     return { ...item, done }

@@ -9,11 +9,12 @@ const ADS = ADS_CONFIG.enabled || ADS_CONFIG.autoAds
 /** Gives every page view its own Content Security Policy, so injected scripts cannot run. */
 export function proxy(request: NextRequest) {
   const nonce = btoa(crypto.randomUUID())
-  const eligible = ADS && request.nextUrl.pathname === '/' && adRegion(request.headers, process.env.VERCEL === '1') === 'available'
+  const eligible = ADS && (request.nextUrl.pathname === '/' || request.nextUrl.pathname === '/faq') && adRegion(request.headers, process.env.VERCEL === '1') === 'available'
   const policy = contentSecurityPolicy(nonce, eligible, request.nextUrl.pathname)
 
   const headers = new Headers(request.headers)
   headers.set('x-nonce', nonce)
+  headers.set('x-ads-eligible', eligible ? '1' : '0')
   headers.set('Content-Security-Policy', policy)
 
   const response = NextResponse.next({ request: { headers } })
@@ -49,13 +50,16 @@ function contentSecurityPolicy(nonce: string, ads: boolean, path: string) {
     elsewhere.trim(),
     !ads && analytics ? 'https://*.google-analytics.com https://*.googletagmanager.com' : '',
   ].filter(Boolean).join(' ')
+  const adScripts = ads ? ' https://pagead2.googlesyndication.com https://googleads.g.doubleclick.net https://ep1.adtrafficquality.google https://ep2.adtrafficquality.google' : ''
   return [
     `default-src 'self'`,
-    `script-src 'self' 'nonce-${nonce}' 'strict-dynamic'${party ? ' https://challenges.cloudflare.com' : ''}${analytics ? ' https://www.googletagmanager.com' : ''}${DEV || ads ? ` 'unsafe-eval'` : ''}`,
+    `script-src 'self' 'nonce-${nonce}' 'strict-dynamic'${party ? ' https://challenges.cloudflare.com' : ''}${analytics ? ' https://www.googletagmanager.com' : ''}${adScripts}${DEV || ads ? ` 'unsafe-eval'` : ''}`,
     `style-src 'self' ${DEV || ads ? `'unsafe-inline'` : `'nonce-${nonce}'`}`,
+    `font-src 'self' data:${ads ? ' https:' : ''}`,
     `img-src 'self' data:${imgExtra ? ' ' + imgExtra : ''}`,
     `connect-src 'self' ${ads ? 'https:' : connect}`,
     `frame-src ${frameSrc}`,
+    `child-src ${ads ? 'https:' : "'self'"}`,
     `worker-src 'self'`,
     `object-src 'none'`,
     `base-uri 'none'`,
