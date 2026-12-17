@@ -25,6 +25,17 @@ const HEAT_MAX = 60_000
 const BREAK = 6_000
 const FAKE_OUT = 2_500
 const HECKLE_SHOWS = 3_000
+const BOT_FILL_DELAY = 10_000
+
+const BOT_NAMES = ['SaltBot', 'FumeBot', 'SpicyBot', 'RantBot', 'GrumpBot', 'CrankBot', 'BoilBot'] as const
+const BOT_WORDS = [
+  'apple', 'bread', 'chair', 'crane', 'flame', 'ghost', 'grape', 'house', 'juice', 'knife',
+  'lemon', 'light', 'mango', 'music', 'night', 'ocean', 'paint', 'party', 'peach', 'piano',
+  'pizza', 'plant', 'plate', 'power', 'pride', 'queen', 'radio', 'river', 'robot', 'salad',
+  'shark', 'shirt', 'skate', 'smile', 'smoke', 'snake', 'spark', 'spoon', 'stage', 'stone',
+  'storm', 'sugar', 'sweet', 'table', 'tiger', 'toast', 'train', 'truck', 'water', 'world',
+].filter((w) => DICTIONARY.has(w))
+const ANGRY_LIST = [...ANGRY_WORDS].filter((w) => DICTIONARY.has(w))
 export { ROOM_LASTS } from './directory.ts'
 // No vowels, so a code can't spell anything.
 const CODE_LETTERS = 'BCDFGHJKLMNPQRSTVWXZ'
@@ -50,6 +61,8 @@ export type Player = {
   rankFlex?: RankFlex
   /** Increasing elimination order (1 = first out). Used for 2-8 player Elo placements. */
   outOrder?: number
+  /** True for AI bot opponents in Casual Hot Head. */
+  bot?: boolean
 }
 
 export type RatingContext = {
@@ -92,6 +105,10 @@ export type Room = {
   winner: string | null
   outCount?: number
   ratedResult?: RatedSummary
+  /** When an empty Casual Quickplay lobby auto-fills with bots and starts. */
+  botFillAt?: number
+  /** When the active bot player submits its next guess. */
+  botActAt?: number
 }
 
 const pendingReads = new Map<string, Promise<string | null>>()
@@ -110,7 +127,16 @@ function loadShared(code: string) {
 export async function lookAt(code: string, now = Date.now(), watcher?: { id: string; proofs: Set<string> }) {
   const saved = await loadShared(code)
   if (!saved) return null
+  const before = JSON.parse(saved) as Room
   let room = catchUp(JSON.parse(saved), now)
+  if ((before.botFillAt !== undefined || before.botActAt !== undefined || room.players.some(p => p.bot)) && JSON.stringify(room) !== saved) {
+    if (await save(room.code, saved, room, now)) {
+      if (!hasRedis) dev.news.emit(room.code, CHANGED)
+    } else {
+      const latest = await load(room.code)
+      if (latest) room = catchUp(JSON.parse(latest), now)
+    }
+  }
   if (room.status === 'over' && room.settings?.rated && !room.ratedResult) {
     room = await settleRated(room, saved, now)
   }
@@ -182,6 +208,7 @@ export async function act(move: PartyMove, now = Date.now(), rating?: RatingCont
     throw new Error('No free room code after 8 tries')
   }
   if (move.type === 'draft') return showDraft(move, now)
+  if (move.type === 'playBots') return startBotRoom(move, now, getRatingId)
   if (move.type === 'quickplay' || move.type === 'publicJoin') return joinPublic(move, now, getRatingId)
   if (move.type === 'ratedQuickplay') return joinRatedQuickplay(move, now, getRatingId)
 
@@ -308,6 +335,27 @@ async function joinRatedQuickplay(
   throw new Error('No free room code after 8 tries')
 }
 
+/** Instant 1-click Casual match against 2 clearly labeled bots. */
+async function startBotRoom(
+  move: Extract<PartyMove, { type: 'playBots' }>,
+  now: number,
+  getRatingId: (issue: boolean) => Promise<string | null>,
+) {
+  const ratingId = await getRatingId(false)
+  const snap = ratingId ? await getRankSnapshot(ratingId) : undefined
+  for (let tries = 0; tries < 8; tries++) {
+    const player = newPlayer(move.name, [], move.outfit, move.auto, ratingId, snap)
+    const room = newRoom(newCode(), player, { ...DEFAULT_SETTINGS, public: false })
+    addBotsToRoom(room, 2)
+    room.outCount = 0
+    for (const p of room.players) Object.assign(p, { lives: DEFAULT_SETTINGS.lives, points: 0, outOrder: undefined })
+    room.status = 'playing'
+    startRound(room, now, player.id)
+    if (await save(room.code, null, room, now)) return { view: toPartyView(room, now), seat: seatOf(room, player) }
+  }
+  throw new Error('No free room code after 8 tries')
+}
+
 /** Listings are hints, never authorization. Recheck the exact listing and
  * room rules on every retry, including when two players want the last seat. */
 async function joinPublic(
@@ -316,7 +364,9 @@ async function joinPublic(
   getRatingId: (issue: boolean) => Promise<string | null>,
 ) {
   const name = checkedName(move.name)
-  const open = move.type === 'publicJoin' ? await findListing(move.listing, now) : await candidates(now)
+  const open = move.type === 'publicJoin'
+    ? await findListing(move.listing, now)
+    : (await candidates(now)).filter(c => !c.settings.rated)
   let duplicate = false
   for (const { code, listing } of open) {
     for (let tries = 0; tries < 8; tries++) {
@@ -333,15 +383,25 @@ async function joinPublic(
       const snap = ratingId ? await getRankSnapshot(ratingId) : undefined
       const player = newPlayer(move.name, room.players, move.outfit, move.auto, ratingId, snap)
       room.players.push(player)
+      delete room.botFillAt
       if (!await save(code, before, room, now, true)) continue
       if (!hasRedis) dev.news.emit(code, CHANGED)
       return { view: toPartyView(room, now), seat: seatOf(room, player) }
     }
   }
   if (duplicate) throw new NicknameError('That name is taken. Try a different nickname.')
-  throw new Nope(move.type === 'quickplay'
-    ? 'No open rooms. Create one, then switch it to Public in Room settings.'
-    : 'That room is no longer open. Try another one.')
+  if (move.type === 'quickplay') {
+    const ratingId = await getRatingId(false)
+    const snap = ratingId ? await getRankSnapshot(ratingId) : undefined
+    for (let tries = 0; tries < 8; tries++) {
+      const player = newPlayer(move.name, [], move.outfit, move.auto, ratingId, snap)
+      const room = newRoom(newCode(), player, { ...DEFAULT_SETTINGS, public: true })
+      room.botFillAt = now + BOT_FILL_DELAY
+      if (await save(room.code, null, room, now)) return { view: toPartyView(room, now), seat: seatOf(room, player) }
+    }
+    throw new Error('No free room code after 8 tries')
+  }
+  throw new Nope('That room is no longer open. Try another one.')
 }
 
 function checkTurn(room: Room, { round, row }: { round?: number; row?: number }) {
@@ -364,7 +424,7 @@ async function showDraft(move: Extract<PartyMove, { type: 'draft' }>, now: numbe
   return {}
 }
 
-export function applyMove(room: Room, player: Player, move: Exclude<PartyMove, { type: 'draft' | 'quickplay' | 'ratedQuickplay' | 'publicJoin' }>, now: number) {
+export function applyMove(room: Room, player: Player, move: Exclude<PartyMove, { type: 'draft' | 'quickplay' | 'playBots' | 'ratedQuickplay' | 'publicJoin' }>, now: number) {
   const isHost = room.host === player.id
   const settings = room.settings ?? DEFAULT_SETTINGS
   switch (move.type) {
@@ -373,6 +433,7 @@ export function applyMove(room: Room, player: Player, move: Exclude<PartyMove, {
       if (room.status !== 'lobby') throw new Nope('wait for the host to open the next game')
       if (room.players.length >= settings.seats) throw new Nope(`room's full. ${settings.seats} max`)
       room.players.push(player)
+      delete room.botFillAt
       return
     case 'settings':
       if (!isHost || player.left) throw new Nope('Only the host can change room settings.')
@@ -380,14 +441,34 @@ export function applyMove(room: Room, player: Player, move: Exclude<PartyMove, {
       if (room.status !== 'lobby') throw new Nope('Change room settings between games.')
       if (move.settings.seats < room.players.length) throw new Nope('Keep a seat for everyone already here.')
       room.settings = move.settings
+      if (!move.settings.public) delete room.botFillAt
       return
     case 'outfit':
       if (room.status !== 'lobby') throw new Nope('Change your player between games.')
       player.outfit = move.outfit
       return
+    case 'addBot':
+      if (!isHost || room.status !== 'lobby') return
+      if (room.settings?.rated) throw new Nope('Bots are disabled in Ranked.')
+      if (room.players.length >= settings.seats) throw new Nope(`room's full. ${settings.seats} max`)
+      addBotsToRoom(room, 1)
+      delete room.botFillAt
+      return
+    case 'fillBots':
+      if (!isHost || room.status !== 'lobby') return
+      if (room.settings?.rated) throw new Nope('Bots are disabled in Ranked.')
+      delete room.botFillAt
+      if (room.players.length < 3) addBotsToRoom(room, Math.min(2, settings.seats - room.players.length))
+      delete room.ratedResult
+      room.outCount = 0
+      for (const p of room.players) Object.assign(p, { lives: settings.lives, points: 0, outOrder: undefined })
+      room.status = 'playing'
+      startRound(room, now, player.id)
+      return
     case 'start':
       if (!isHost || room.status !== 'lobby') return
       if (room.players.length < 2) throw new Nope('you need at least 2 people')
+      delete room.botFillAt
       delete room.ratedResult
       room.outCount = 0
       for (const p of room.players) Object.assign(p, { lives: settings.lives, points: 0, outOrder: undefined })
@@ -506,6 +587,7 @@ function guess(room: Room, player: Player, word: string, now: number) {
     room.duck.phase = 'bounced'
     room.reversed = false
     room.turnEndsAt = now + turnLength(room)
+    scheduleBot(room, now)
     return
   }
   // A hot pass (angry word) reverses direction, but never twice in a row so Norm does not ping-pong two players.
@@ -528,8 +610,12 @@ function earnHeart(room: Room, player: Player, earned: number) {
 function passToNext(room: Room, from: string, now: number) {
   if (room.duck) room.duck.phase = 'spent'
   room.holder = nextAfter(room, from)
-  if (!room.holder) return
+  if (!room.holder) {
+    delete room.botActAt
+    return
+  }
   room.turnEndsAt = now + turnLength(room)
+  scheduleBot(room, now)
 }
 
 function leave(room: Room, player: Player, now: number) {
@@ -543,14 +629,95 @@ function leave(room: Room, player: Player, now: number) {
   }
 
   const stillHere = room.players.filter((p) => !p.left)
-  if (room.host === player.id && stillHere.length) room.host = stillHere[0].id
+  const humansLeft = stillHere.filter((p) => !p.bot)
+  if (!humansLeft.length && room.players.some(p => p.bot)) {
+    if (room.status === 'lobby') room.players = []
+    else finish(room)
+    return
+  }
+  if (room.host === player.id && stillHere.length) room.host = (humansLeft[0] ?? stillHere[0]).id
   if (room.holder === player.id) passToNext(room, player.id, now)
   if (room.status === 'playing' && alive(room).length < 2) finish(room)
 }
 
-/** Works out everything that happened since the room was saved: fuses that ran out and rounds that started. */
+function addBotsToRoom(room: Room, count: number) {
+  const settings = room.settings ?? DEFAULT_SETTINGS
+  for (let i = 0; i < count; i++) {
+    if (room.players.length >= settings.seats) break
+    const taken = new Set(room.players.map(p => p.name.toLowerCase()))
+    const name = BOT_NAMES.find(n => !taken.has(n.toLowerCase())) ?? `Bot${room.players.length + 1}`
+    const used = new Set(room.players.map((p, idx) => p.outfit?.style ?? preset(idx).style))
+    let styleIdx = 0
+    while (used.has(styleIdx)) styleIdx++
+    room.players.push({
+      id: randomBytes(4).toString('hex'),
+      token: randomBytes(16).toString('hex'),
+      name,
+      outfit: { ...preset(styleIdx), accent: (styleIdx % 3) + 1 },
+      out: false,
+      left: false,
+      solves: 0,
+      lives: settings.lives,
+      points: 0,
+      bot: true,
+    })
+  }
+}
+
+function scheduleBot(room: Room, now: number) {
+  delete room.botActAt
+  if (room.status !== 'playing' || room.ended || !room.holder) return
+  const holder = room.players.find(p => p.id === room.holder)
+  if (!holder?.bot) return
+  const boom = boomAt(room)
+  const fuse = heatSpan(room)
+  const burnt = Math.min(5, Math.floor((6 * (now - room.fuseLit)) / fuse))
+  // Late in a hot round, bots can panic and time out so humans get real wins.
+  const panicChance = burnt >= 5 ? 36 : burnt >= 4 && room.guesses.length >= 3 ? 22 : 0
+  if (panicChance > 0 && (roll(room.seed, room.round, room.guesses.length, 'bot-panic') % 100) < panicChance) {
+    return
+  }
+  const think = 1_900 + (roll(room.seed, room.round, room.guesses.length, 'bot-ms') % 1_600)
+  const actAt = Math.min(boom - 600, now + think)
+  if (actAt > now) room.botActAt = actAt
+}
+
+function pickBotWord(room: Room): string | null {
+  const used = new Set(room.guesses.map(g => g.word))
+  // Occasionally solve the word if enough clues are on the board.
+  if (room.guesses.length >= 4 && !used.has(room.answer) &&
+    (roll(room.seed, room.round, room.guesses.length, 'bot-solve') % 100) < 12) {
+    return room.answer
+  }
+  const wantAngry = (roll(room.seed, room.round, room.guesses.length, 'bot-angry') % 100) < 28
+  const primary = wantAngry ? ANGRY_LIST : BOT_WORDS
+  const fallback = wantAngry ? BOT_WORDS : ANGRY_LIST
+  for (const pool of [primary, fallback]) {
+    const start = roll(room.seed, room.round, room.guesses.length, 'bot-word') % pool.length
+    for (let offset = 0; offset < pool.length; offset++) {
+      const candidate = pool[(start + offset) % pool.length]
+      if (!used.has(candidate) && candidate !== room.answer) return candidate
+    }
+  }
+  return !used.has(room.answer) ? room.answer : null
+}
+
+/** Works out everything that happened since the room was saved: bot auto-fill, bot turns, fuses that ran out and rounds that started. */
 export function catchUp(room: Room, now: number): Room {
-  while (room.status === 'playing') {
+  if (room.status === 'lobby' && room.botFillAt && now >= room.botFillAt) {
+    const startAt = room.botFillAt
+    delete room.botFillAt
+    if (!room.settings?.rated && room.players.length === 1) {
+      const settings = room.settings ?? DEFAULT_SETTINGS
+      addBotsToRoom(room, Math.min(2, settings.seats - room.players.length))
+      room.outCount = 0
+      for (const p of room.players) Object.assign(p, { lives: settings.lives, points: 0, outOrder: undefined })
+      room.status = 'playing'
+      startRound(room, startAt, room.players[0].id)
+    }
+  }
+  let guard = 0
+  while (room.status === 'playing' && guard++ < 40) {
     if (room.ended) {
       const nextRound = room.ended.at + BREAK
       if (now < nextRound) break
@@ -558,8 +725,18 @@ export function catchUp(room: Room, now: number): Room {
       continue
     }
     const boom = boomAt(room)
+    const holder = room.players.find((p) => p.id === room.holder)
+    if (holder?.bot && room.botActAt && room.botActAt < boom && now >= room.botActAt) {
+      const actAt = room.botActAt
+      delete room.botActAt
+      const word = pickBotWord(room)
+      if (word) {
+        guess(room, holder, word, actAt)
+        continue
+      }
+    }
     if (now < boom) break
-    const holder = room.players.find((p) => p.id === room.holder)!
+    if (!holder) break
     holder.lives = (holder.lives ?? (room.settings ?? DEFAULT_SETTINGS).lives) - 1
     holder.out = holder.lives === 0
     if (holder.out) {
@@ -568,6 +745,7 @@ export function catchUp(room: Room, now: number): Room {
       holder.outOrder = room.outCount
     }
     delete room.duck
+    delete room.botActAt
     room.ended = { how: 'boom', who: holder.id, answer: room.answer, at: boom }
     room.holder = null
     if (alive(room).length < 2) finish(room)
@@ -596,6 +774,7 @@ function startRound(room: Room, at: number, holder: string | null) {
     turnEndsAt: at + turnLength(room),
     ended: null,
   })
+  scheduleBot(room, at)
 }
 
 function finish(room: Room) {
@@ -605,6 +784,8 @@ function finish(room: Room) {
   delete room.honestRows
   delete room.honestTurns
   delete room.clueUnlocked
+  delete room.botActAt
+  delete room.botFillAt
   room.status = 'over'
   room.holder = null
   room.winner = alive(room)[0]?.id ?? room.ended?.who ?? null
@@ -626,12 +807,14 @@ function nextAfter(room: Room, id: string) {
 /** When the room next changes by itself: Norm getting madder, faking, blowing up, the next round, a heckle fading. */
 export function wakeAt(room: Room, now: number): number | null {
   const times = room.heckle ? [room.heckle.at + HECKLE_SHOWS] : []
+  if (room.status === 'lobby' && room.botFillAt) times.push(room.botFillAt)
   if (room.status === 'playing' && room.ended) times.push(room.ended.at + BREAK)
   if (room.status === 'playing' && !room.ended) {
     const fuse = heatSpan(room)
     // Heat stays at five during a late handoff, right up to the actual boom.
     for (let step = 1; step <= 5; step++) times.push(room.fuseLit + (fuse * step) / 6)
     times.push(boomAt(room))
+    if (room.botActAt) times.push(room.botActAt)
     const fake = fakeOutAt(room)
     if (fake !== null) times.push(fake, fake + FAKE_OUT)
   }
@@ -698,12 +881,13 @@ export function toPartyView(room: Room, now: number): PartyView {
     settings: effectiveSettings,
     status: room.status,
     host: room.host,
-    players: room.players.map(({ id, name, out, left, solves, passes = 0, outfit, lives, points = 0, rating, winStreak, rankFlex }, i) => ({
+    players: room.players.map(({ id, name, out, left, solves, passes = 0, outfit, lives, points = 0, rating, winStreak, rankFlex, bot }, i) => ({
       id, name, out, left, solves, passes, outfit: outfit ?? preset(i), points,
       lives: out ? 0 : room.status === 'lobby' ? effectiveSettings.lives : lives ?? effectiveSettings.lives,
       ...(settings.rated && rating !== undefined ? { rating } : {}),
       ...(winStreak && winStreak >= 3 ? { winStreak } : {}),
       ...(rankFlex ? { rankFlex } : {}),
+      ...(bot ? { bot: true } : {}),
     })),
     round: room.round,
     // Keep the angry flag for the hot-pass animation. Lies stop after 5 guesses or while Truth Serum is active so rounds wrap up cleanly.
@@ -732,6 +916,7 @@ export function toPartyView(room: Room, now: number): PartyView {
     ...(playing && (room.honestTurns ?? 0) > 0 ? { honestTurns: room.honestTurns } : {}),
     winner: room.winner,
     ...(room.ratedResult ? { ratedResult: room.ratedResult } : {}),
+    ...(room.status === 'lobby' && room.botFillAt ? { botFillInMs: Math.max(0, room.botFillAt - now) } : {}),
   }
 }
 

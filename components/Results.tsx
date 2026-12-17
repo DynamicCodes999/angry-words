@@ -1,14 +1,17 @@
-import { useEffect, useRef, useState } from 'react'
+import { useEffect, useMemo, useRef, useState } from 'react'
 import { RememberChoice } from '@/components/Privacy'
+import type { Calls } from '@/lib/calls'
+import { evaluateChallenges, shareDramaLine } from '@/lib/challenges'
 import { points, totalOf } from '@/lib/copy'
 import { today, untilNextWord, wordNumber } from '@/lib/days'
 import { eventOn } from '@/lib/events'
+import { creditRage } from '@/lib/shop'
 import { streakOn, type Tally } from '@/lib/tally'
 import type { View } from '@/lib/types'
 import { Leaderboard } from './Leaderboard'
 import { AnswerTiles, Mark } from './Menu'
 import { DailyReward } from './Rewards'
-import { ShopButton } from './Shop'
+import { ShopButton, useShopPersistence } from './Shop'
 import * as sound from './sound'
 
 const SQUARES = { hit: '🟩', near: '🟨', miss: '⬜', lie: '🟥' }
@@ -17,17 +20,32 @@ type Props = {
   view: View
   tally: Tally | null
   rageQuits: number
+  calls: Calls
   record: string
   onAgain: () => void
   onNoApology: () => void
   busy: boolean
 }
 
-export function Results({ view, tally, rageQuits, record, onAgain, onNoApology, busy }: Props) {
+export function Results({ view, tally, rageQuits, calls, record, onAgain, onNoApology, busy }: Props) {
   const [copied, setCopied] = useState(false)
   const [manual, setManual] = useState('')
   const [owesApology, setOwesApology] = useState(false)
   const actions = useRef<HTMLDivElement>(null)
+  const persistShop = useShopPersistence()
+
+  const challenges = useMemo(
+    () => (view.daily ? evaluateChallenges(view, calls, rageQuits) : []),
+    [view, calls, rageQuits],
+  )
+  const challengeBonus = challenges.reduce((sum, c) => sum + (c.done ? c.reward : 0), 0)
+
+  useEffect(() => {
+    if (!view.daily) return
+    for (const item of challenges) {
+      if (item.done) creditRage(`challenge:${view.day}:${item.id}`, item.reward, persistShop)
+    }
+  }, [view.daily, view.day, challenges, persistShop])
 
   // On a phone the card starts below the bottom of the screen.
   useEffect(() => {
@@ -44,7 +62,7 @@ export function Results({ view, tally, rageQuits, record, onAgain, onNoApology, 
   /** Phones get the share sheet, so the result goes straight into a group chat. Computers copy it. */
   async function share() {
     setManual('')
-    const text = resultText(view, rageQuits, record)
+    const text = resultText(view, calls, rageQuits, record, challengeBonus)
     try {
       if (navigator.share && matchMedia('(pointer: coarse)').matches) return await navigator.share({ text })
       await navigator.clipboard.writeText(text)
@@ -66,13 +84,23 @@ export function Results({ view, tally, rageQuits, record, onAgain, onNoApology, 
     <section className="results" aria-label="Results" data-outcome={view.status}>
       <div className="receipt">
         <span>{view.daily ? `Daily word #${wordNumber(view.day)}` : 'Practice word'}</span>
-        <b><Mark name="bolt" /> {points(totalOf(view))} Heat</b>
+        <b><Mark name="bolt" /> {points(totalOf(view) + challengeBonus)} Heat</b>
       </div>
       <h2>{view.status === 'won' ? `You got it in ${view.rows.length}!` : 'Norm wins this one'}</h2>
       {view.answer && <AnswerTiles word={view.answer} />}
       <p>{view.clue}</p>
       {view.wild && <p className="wild-reveal">Your wild letter was <strong>{view.wild.toUpperCase()}</strong>.</p>}
       {record && <strong className="bluff-record">{record}</strong>}
+      {challenges.length > 0 && (
+        <ul className="results-challenges" aria-label="Daily challenges">
+          {challenges.map((item) => (
+            <li key={item.id} data-done={item.done || undefined}>
+              <span>{item.done ? '✓' : '○'} {item.goal}</span>
+              <b>{item.done ? `+🔥 ${item.reward}` : `🔥 ${item.reward}`}</b>
+            </li>
+          ))}
+        </ul>
+      )}
       <div className="actions" ref={actions}>
         <button type="button" className="primary" onClick={again} disabled={busy}>
           {owesApology ? 'Sorry, Norm' : view.daily ? 'Play practice' : 'Next word'}
@@ -172,14 +200,21 @@ const clock = (ms: number) => {
 }
 
 /** The grid people paste to friends. Red squares are where the game lied. */
-function resultText(view: View, rageQuits: number, record: string) {
+function resultText(view: View, calls: Calls, rageQuits: number, record: string, challengeBonus: number) {
   const tries = view.status === 'won' ? view.rows.length : 'X'
   const name = view.daily ? `Angry Words #${wordNumber(view.day)}` : 'Angry Words practice'
   const event = eventOn(view.day)
+  const heat = totalOf(view) + challengeBonus
+  const drama = shareDramaLine(view, calls, rageQuits)
   const grid = view.rows.map(({ marks, lies }) => marks.map((m, i) => SQUARES[lies.some(({ at }) => at === i) ? 'lie' : m]).join(''))
-  const shame = []
-  if (record) shame.push(record)
-  if (view.status === 'lost') shame.push('I had to say sorry to Norm.')
-  if (rageQuits) shame.push(`I hit Rage Quit ${rageQuits} ${rageQuits === 1 ? 'time' : 'times'}.`)
-  return [`${name} ${tries}/6${event ? ` (${event.name})` : ''}`, ...grid, ...shame, location.origin].join('\n')
+  const tail: string[] = []
+  if (!drama && record) tail.push(record)
+  if (view.status === 'lost') tail.push('I had to say sorry to Norm.')
+  return [
+    `${name} ${tries}/6 · ${points(heat)} Heat${event ? ` (${event.name})` : ''}`,
+    ...(drama ? [drama] : []),
+    ...grid,
+    ...tail,
+    location.origin,
+  ].join('\n')
 }

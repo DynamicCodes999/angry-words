@@ -1,6 +1,7 @@
 import '../scripts/in-memory.ts'
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
+import { dailyChallenges, evaluateChallenges, shareDramaLine } from '../lib/challenges.ts'
 import { applyMove as applySolo, dealDaily, Nope, toView, type Game } from '../lib/game.ts'
 import { parseMove, parsePartyMove } from '../lib/guard.ts'
 import { preset, readOutfit, unlockedOutfit } from '../lib/outfit.ts'
@@ -314,4 +315,27 @@ test('Locker outfit store preserves custom look in memory across routes even bef
   clearPlayerOutfitMemory()
   assert.equal(readPlayerOutfit(false), null)
   assert.equal((BLUFFS as readonly string[]).includes('tax'), false)
+})
+
+test('Daily Mini-Challenges pick 2 deterministic goals per day, evaluate wins/lies, and format Share drama lines', () => {
+  const monday = dailyChallenges('2026-06-01')
+  assert.equal(monday.length, 2)
+  assert.notEqual(monday[0].id, monday[1].id)
+  assert.deepEqual(monday, dailyChallenges('2026-06-01'))
+  // No Lies Sunday never asks to catch a lie.
+  assert.equal(dailyChallenges('2026-06-07').some(c => c.id === 'catch-lie'), false)
+
+  let game = { ...dealDaily('2026-06-01'), answer: 'wrath' }
+  game = applySolo(game, { type: 'guess', word: 'anger' })
+  game = applySolo(game, { type: 'guess', word: 'brawl' })
+  game = applySolo(game, { type: 'guess', word: 'wrath' })
+  const view = toView(game)
+  const lieAt = view.rows[1].lies[0]?.at
+  const calls = lieAt !== undefined ? { 1: lieAt } : {}
+  const evaluated = evaluateChallenges(view, calls, 0)
+  assert.equal(evaluated.length, 2)
+  const drama = shareDramaLine(view, calls, 2)
+  assert.match(drama, /Norm fumed/)
+  assert.match(drama, /1\/1 lie caught/)
+  assert.match(drama, /2 rage quits/)
 })

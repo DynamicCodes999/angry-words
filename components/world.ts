@@ -52,11 +52,13 @@ function dress(model: Figure, player: PartyPlayer, view: PartyView, me: string, 
   const lives = view.status === 'playing' && view.settings.heartCap > 1 && !player.out ? player.lives : 0
   const mad = holder && (view.duck?.phase === 'bounced' || view.dropped)
   const pose = won ? 'won' : player.out ? 'out' : mad ? 'mad' : holder ? 'panic' : 'calm'
-  const key = `${player.name}|${mine ? 1 : 0}|${holder ? 1 : 0}|${won ? 1 : 0}|${player.out ? 1 : 0}|${player.left ? 1 : 0}|${lives}|${player.winStreak ?? 0}|${view.settings.rated ? 1 : 0}|${player.rating ?? ''}|${pose}`
+  const key = `${player.name}|${player.bot ? 1 : 0}|${mine ? 1 : 0}|${holder ? 1 : 0}|${won ? 1 : 0}|${player.out ? 1 : 0}|${player.left ? 1 : 0}|${lives}|${player.winStreak ?? 0}|${view.settings.rated ? 1 : 0}|${player.rating ?? ''}|${pose}`
   if (model.dressKey === key) return
   model.dressKey = key
   const tag = model.tag.element
-  tag.textContent = mine ? 'You' : player.name
+  tag.textContent = mine ? 'You' : player.bot ? `${player.name} · BOT` : player.name
+  if (player.bot) tag.dataset.bot = '1'
+  else delete tag.dataset.bot
   const prefix = [
     player.winStreak && player.winStreak >= 3 ? `🔥${player.winStreak}` : '',
     lives && !mine ? `♥${lives}` : '',

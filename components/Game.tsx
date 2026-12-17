@@ -26,8 +26,8 @@ import { SoundButton } from './SoundButton'
 import { Welcome } from './Welcome'
 import { reportGuess } from './PlayAnalytics'
 
-const TURN_OVER = 840
-const SPOTLIGHT = 1800
+const TURN_OVER = 560
+const SPOTLIGHT = 1350
 
 /** What is on screen while a guess plays out. It is not always the truth. */
 type Scene = { rows: Row[]; rage: number; effect?: Beat['effect'] }
@@ -361,8 +361,8 @@ export function Game({ start, initialMenu }: { start: View; initialMenu?: boolea
           : beat.effect === 'win' || beat.effect === 'loss' || beat.effect === 'spoiler' || beat.effect === 'double'
             ? (reduced ? 1300 : 2800)
             : beats.length > 1 || next.status !== 'playing'
-              ? 1700
-              : reduced ? 600 : 1050
+              ? 1350
+              : reduced ? 420 : 720
         await wait(hold)
       }
     } finally {
@@ -377,10 +377,18 @@ export function Game({ start, initialMenu }: { start: View; initialMenu?: boolea
     // Point at the tiles that just got caught lying.
     const revealed = next.rows.at(-2)
     if (!revealed?.lies.length) return
-    if (!(sameRow && judgeCall(revealed, calls[guesses - 1]))) sound.lie()
+    const verdict = sameRow ? judgeCall(revealed, calls[guesses - 1]) : null
+    if (verdict === 'caught') {
+      sound.caught()
+      setStamp('CAUGHT!')
+      slam(screen.current, 3)
+    } else if (!verdict) {
+      sound.lie()
+    }
     setSpotlight('lie')
     await wait(SPOTLIGHT)
     setSpotlight('')
+    if (verdict === 'caught') setStamp('')
   }
 
   // Pranks. There is at most one per guess, and Norm always says what he did.
@@ -630,6 +638,7 @@ export function Game({ start, initialMenu }: { start: View; initialMenu?: boolea
             view={view}
             tally={tally}
             rageQuits={rageQuits}
+            calls={calls}
             record={callRecord(view.rows, calls)}
             onAgain={playAgain}
             onNoApology={() => { sound.nope(); setLine(copy.NO_APOLOGY) }}

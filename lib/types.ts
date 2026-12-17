@@ -70,6 +70,8 @@ export type PartyPlayer = {
   winStreak?: number
   /** Ranked-exclusive 3D cosmetic tier unlocked by peak rating. */
   rankFlex?: RankFlex
+  /** True for AI bot opponents in Casual Hot Head. */
+  bot?: boolean
 }
 
 /** Everything a player in a Hot Head room is allowed to know. The word stays hidden until the round is over. */
@@ -114,6 +116,8 @@ export type PartyView = {
   winner: string | null
   /** Settled Elo deltas after a Rated match finishes. */
   ratedResult?: RatedSummary
+  /** Milliseconds until bots auto-fill an empty Casual Quickplay lobby. */
+  botFillInMs?: number | null
 }
 
 /** The HTTP layer substitutes a per-tab cookie handle for the private room token. */
@@ -126,11 +130,12 @@ export type PartyMove =
   | { type: 'create'; name: string; outfit?: Outfit }
   | { type: 'settings'; code: string; token: string; settings: RoomSettings }
   | { type: 'quickplay'; name: string; outfit?: Outfit; auto?: boolean }
+  | { type: 'playBots'; name: string; outfit?: Outfit; auto?: boolean }
   | { type: 'ratedQuickplay'; name: string; outfit?: Outfit; auto?: boolean }
   | { type: 'publicJoin'; listing: string; name: string; outfit?: Outfit; auto?: boolean }
   | { type: 'join'; code: string; name: string; outfit?: Outfit; auto?: boolean }
   | { type: 'outfit'; code: string; token: string; outfit: Outfit }
-  | { type: 'start' | 'again' | 'leave' | 'truth' | 'serum' | 'clue'; code: string; token: string }
+  | { type: 'start' | 'again' | 'leave' | 'truth' | 'serum' | 'clue' | 'addBot' | 'fillBots'; code: string; token: string }
   | { type: 'guess'; code: string; token: string; word: string; round?: number; row?: number }
   | { type: 'heckle'; code: string; token: string; line: number; trap?: TrapId; target?: string; round?: number; row?: number }
   | { type: 'draft'; code: string; token: string; letters: string; round?: number; row?: number }

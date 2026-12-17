@@ -20,14 +20,20 @@ function watch(seat: Seat, time: number) {
   return lookAt(seat.code, time, { id: seat.id, proofs: new Set([seat.token]) })
 }
 
-test('private by default, never silently creates a Quickplay room and revokes stale public handles', async () => {
+test('private by default, Quickplay opens a public auto-bot room when empty, and revokes stale public handles', async () => {
   const now = 100_000
   const { seat, view } = await act({ type: 'create', name: 'Nora' }, now)
   assert.ok(seat)
   const { code, token } = seat
   assert.deepEqual(view.settings, DEFAULT_SETTINGS)
   assert.deepEqual(await candidates(now), [])
-  await assert.rejects(act({ type: 'quickplay', name: 'Sam' }, now), /No open rooms/)
+  // Quickplay with no open rooms creates a public room with a 10s bot fill countdown; leaving closes it.
+  const qp = await act({ type: 'quickplay', name: 'Sam' }, now)
+  assert.ok(qp.seat)
+  assert.equal(qp.view.settings.public, true)
+  assert.equal(qp.view.botFillInMs, 10_000)
+  await act({ type: 'leave', ...qp.seat }, now)
+  assert.deepEqual(await candidates(now), [])
   await act({ type: 'settings', code, token, settings: open }, now)
   const [{ listing }] = await candidates(now)
   assert.match(listing, /^[0-9a-f]{32}$/)
@@ -91,9 +97,18 @@ test('64 simultaneous joins cannot overbook a final seat, which reopens on leave
   const [{ listing }] = await candidates(now)
   const attempts = await Promise.allSettled(Array.from({ length: 64 }, (_, i) =>
     act(i % 2 ? { type: 'quickplay', name: 'P' + i } : { type: 'publicJoin', listing, name: 'P' + i }, now)))
-  const successful = attempts.filter(a => a.status === 'fulfilled')
-  assert.equal(successful.length, 1)
-  const guest = successful[0].value.seat!
+  const fulfilled = attempts.filter(
+    (a): a is Extract<(typeof attempts)[number], { status: 'fulfilled' }> => a.status === 'fulfilled',
+  )
+  const joinedTarget = fulfilled.filter(a => a.value.view.code === code)
+  assert.equal(joinedTarget.length, 1)
+  // Overflow Quickplay calls opened new lobbies; close them so only our target room remains in the directory.
+  for (const a of fulfilled) {
+    if (a.value.view.code !== code && a.value.seat) {
+      await act({ type: 'leave', ...a.value.seat }, now)
+    }
+  }
+  const guest = joinedTarget[0].value.seat!
   assert.equal((await lookAt(code, now))?.view.players.length, 2)
   assert.deepEqual(await candidates(now), [])
   await act({ type: 'leave', code, token: guest.token }, now + 1)
@@ -124,4 +139,35 @@ test('a direct click still joins the selected lobby after 40 newer rooms appear'
   assert.ok(!page.some(c => c.listing === listing))
   const joined = await act({ type: 'publicJoin', listing, name: 'Lee' }, now + 42)
   assert.equal(joined.view.code, first.code)
+})
+
+test('Hot Head Play vs. Bots starts immediately, bots take turns automatically, and empty Quickplay auto-fills after 10s', async () => {
+  const now = 2_000_000
+  const solo = await act({ type: 'playBots', name: 'Hero' }, now)
+  assert.ok(solo.seat)
+  assert.equal(solo.view.status, 'playing')
+  assert.equal(solo.view.players.length, 3)
+  assert.equal(solo.view.players.filter(p => p.bot).length, 2)
+  assert.equal(solo.view.holder, solo.seat.id)
+
+  // Pass Norm to a bot; after 5 seconds the bot automatically submits a valid guess.
+  const passed = await act({ type: 'guess', ...solo.seat, word: 'apple' }, now + 500)
+  const botHolder = passed.view.players.find(p => p.id === passed.view.holder)
+  assert.ok(botHolder?.bot)
+  const afterBot = await lookAt(solo.seat.code, now + 6_000, { id: solo.seat.id, proofs: new Set([solo.seat.token]) })
+  assert.ok(afterBot)
+  assert.ok(afterBot.view.rows.length >= 2)
+  assert.equal(afterBot.view.rows[1].by, botHolder.id)
+  await act({ type: 'leave', ...solo.seat }, now + 6_100)
+
+  // Empty Quickplay creates a public room with a 10s bot fill timer, then auto-fills & starts at +10s.
+  const qp = await act({ type: 'quickplay', name: 'SoloQ' }, now + 10_000)
+  assert.ok(qp.seat)
+  assert.equal(qp.view.status, 'lobby')
+  assert.equal(qp.view.botFillInMs, 10_000)
+  const filled = await lookAt(qp.seat.code, now + 20_001, { id: qp.seat.id, proofs: new Set([qp.seat.token]) })
+  assert.ok(filled)
+  assert.equal(filled.view.status, 'playing')
+  assert.equal(filled.view.players.length, 3)
+  assert.equal(filled.view.players.filter(p => p.bot).length, 2)
 })

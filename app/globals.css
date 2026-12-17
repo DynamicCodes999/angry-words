@@ -284,8 +284,8 @@ body:has(.fire) { background-color: #fffcf5 }
 
 .game[data-rage] {
   justify-content: safe center;
-  gap: clamp(11px, 2svh, 22px);
-  padding: 5px 0 max(13px, env(safe-area-inset-bottom));
+  gap: clamp(6px, 1.15svh, 12px);
+  padding: 4px 0 max(10px, env(safe-area-inset-bottom));
 }
 
 header .game-title { font-size: clamp(22px, 6.45vw, 32px) }
@@ -318,9 +318,9 @@ header > span {
 
 .norm {
   display: grid;
-  grid-template-columns: 116px 1fr;
+  grid-template-columns: clamp(82px, 19vw, 102px) 1fr;
   align-items: center;
-  gap: 14px;
+  gap: 11px;
 }
 
 .speech {
@@ -328,15 +328,15 @@ header > span {
   display: grid;
   align-items: center;
   align-content: center;
-  gap: 3px;
-  min-height: 104px;
-  padding: 8px 16px;
+  gap: 2px;
+  min-height: clamp(68px, 8.6svh, 86px);
+  padding: 6px 13px;
   border: 2px solid var(--ink);
   border-radius: var(--wobble);
   background: var(--paper);
-  font-size: 17px;
+  font-size: clamp(15px, 3.8vw, 16.5px);
   font-weight: 500;
-  line-height: 1.25;
+  line-height: 1.22;
 }
 
 .speech::before {
@@ -372,8 +372,8 @@ header > span {
   display: flex;
   justify-content: space-between;
   align-items: center;
-  gap: 12px;
-  margin-block: 9px 4px;
+  gap: 10px;
+  margin-block: 5px 0;
 }
 
 .hint {
@@ -457,17 +457,17 @@ header > span {
 
 .row .tile[data-mark] {
   box-shadow: 0 2px color-mix(in srgb, var(--face) 60%, var(--ink));
-  animation: flip 380ms backwards;
+  animation: flip 290ms backwards;
 }
 
-.row .tile[data-mark]:nth-child(2) { animation-delay: 105ms }
-.row .tile[data-mark]:nth-child(3) { animation-delay: 210ms }
-.row .tile[data-mark]:nth-child(4) { animation-delay: 315ms }
-.row .tile[data-mark]:nth-child(5) { animation-delay: 420ms }
+.row .tile[data-mark]:nth-child(2) { animation-delay: 75ms }
+.row .tile[data-mark]:nth-child(3) { animation-delay: 150ms }
+.row .tile[data-mark]:nth-child(4) { animation-delay: 225ms }
+.row .tile[data-mark]:nth-child(5) { animation-delay: 300ms }
 
 .row .tile[data-mark][data-lied] {
-  animation: flip 440ms backwards, shake 420ms 500ms;
-  animation-delay: 0s, 500ms;
+  animation: flip 340ms backwards, shake 380ms 380ms;
+  animation-delay: 0s, 380ms;
 }
 
 /* A red pen circle around the tile that just got caught lying. */
@@ -560,6 +560,40 @@ header > span {
   background: linear-gradient(transparent 48%, var(--near) 48% 95%, transparent 95%);
   rotate: -1deg;
 }
+.results-challenges {
+  width: 100%;
+  margin: 4px 0 2px;
+  padding: 0;
+  list-style: none;
+  display: grid;
+  gap: 6px;
+}
+.results-challenges li {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 6px 10px;
+  background: #faf3e4;
+  border: 2px dashed #c4b296;
+  border-radius: var(--wobble-small);
+  font-size: 13.5px;
+  font-weight: 700;
+  color: #5d4d40;
+  text-align: left;
+}
+.results-challenges li[data-done='true'] {
+  background: #d8f5dc;
+  border: 2px solid var(--ink);
+  box-shadow: 0 2px var(--ink);
+  color: #164b21;
+}
+.results-challenges li b {
+  flex: none;
+  font-size: 12.5px;
+  font-weight: 850;
+  font-variant-numeric: tabular-nums;
+}
 
 .note {
   justify-self: start;
@@ -591,7 +625,7 @@ header > span {
 
 .keyboard {
   display: grid;
-  gap: 8px;
+  gap: clamp(5px, 0.75svh, 7px);
   user-select: none;
   -webkit-user-select: none;
 }
@@ -606,7 +640,7 @@ header > span {
 .key:hover:not(:disabled) {
   flex: 1;
   max-width: 43px;
-  height: clamp(44px, 6.4svh, 56px);
+  height: clamp(40px, 5.5svh, 52px);
   padding: 0;
   min-width: 0;
   border: 1.5px solid var(--edge, #91877c);
@@ -689,35 +723,35 @@ header > span {
   align-self: center;
   display: flex;
   align-items: center;
-  gap: 10px;
+  gap: 8px;
   width: min(100%, 486px);
-  padding: 6px 13px 6px 7px;
+  padding: 4px 11px 4px 6px;
   background: #fffdf4;
   border: 2.5px solid var(--ink);
   border-radius: var(--wobble-small);
   box-shadow: 2px 3px 0 var(--ink);
   text-align: left;
-  line-height: 1.3;
+  line-height: 1.2;
 }
 .day-event strong {
   flex: none;
   display: inline-flex;
   align-items: center;
-  gap: 5px;
-  padding: 4px 10px;
+  gap: 4px;
+  padding: 3px 9px;
   background: #ffcf43;
   color: var(--ink);
   border: 2px solid var(--ink);
   border-radius: 999px;
   box-shadow: 0 1.5px 0 var(--ink);
-  font-size: 12.5px;
+  font-size: 11.5px;
   font-weight: 850;
   letter-spacing: 0.01em;
   white-space: nowrap;
 }
 .day-event strong svg {
-  width: 13px;
-  height: 13px;
+  width: 12px;
+  height: 12px;
   flex: none;
 }
 .day-event[data-event='3'] strong {
@@ -737,17 +771,15 @@ header > span {
   color: #fffdf6;
 }
 .day-event span {
-  font-size: clamp(12.5px, 2.9vw, 13.5px);
+  font-size: clamp(11.5px, 2.7vw, 12.5px);
   font-weight: 600;
   color: #36271f;
   text-wrap: pretty;
 }
 @media (max-width: 460px) {
   .day-event {
-    flex-direction: column;
-    align-items: flex-start;
-    gap: 5px;
-    padding: 7px 11px;
+    gap: 6px;
+    padding: 4px 9px 4px 6px;
   }
 }
 .row[data-lying] .tile:has(.call-tile) { cursor: pointer; transition: transform 120ms ease-out }
@@ -1593,22 +1625,23 @@ dialog .about p {
 }
 
 @media (max-height: 740px) {
-  .game[data-rage] { gap: 10px; padding-top: 0 }
+  .game[data-rage] { gap: 6px; padding-top: 2px }
+  .speech { min-height: 64px }
 }
 
 @media (max-height: 675px) {
-  .game[data-rage] { gap: 8px }
-  .speech { min-height: 86px }
-  .keys .key { height: 42px }
-  .norm { grid-template-columns: 72px 1fr }
-  .asks { margin-block: 6px 3px }
+  .game[data-rage] { gap: 5px }
+  .speech { min-height: 58px; padding: 5px 11px }
+  .keys .key { height: 39px }
+  .norm { grid-template-columns: 70px 1fr }
+  .asks { margin-block: 4px 0 }
   dialog { padding: 18px }
 }
 
 @media (max-height: 605px) {
-  .game[data-rage] { gap: 6px; padding-block: 0 5px; --gap: 4px; --tile: 32px }
-  .keys .key { height: 39px }
-  .speech { min-height: 70px; font-size: 15px }
+  .game[data-rage] { gap: 4px; padding-block: 0 4px; --gap: 4px; --tile: 32px }
+  .keys .key { height: 36px }
+  .speech { min-height: 52px; font-size: 14px }
   .means { font-size: 12px }
 }
 
@@ -1709,8 +1742,11 @@ dialog .about p {
 .stand-in .player-portrait { height: 96%; width: 100% }
 
 /* Rarity stays opposite the points and fake-tile notes. Leave room for the
-   full label on small phones, including before the first guess lands. */
-.table[data-daily] .board { --tile: clamp(30px, min(20vw - 35px, 6.05svh), 58px) }
+   full label on small phones while keeping all 6 rows + power-ups + keyboard onscreen. */
+.table[data-daily] .board {
+  --tile: clamp(30px, min(19vw - 32px, 5.4svh), 52px);
+  --gap: clamp(5px, 0.68svh, 7px);
+}
 [data-rarity='Common'] { --gem: #c5cbd0 }
 [data-rarity='Uncommon'] { --gem: #77d898 }
 [data-rarity='Rare'] { --gem: #65caff }

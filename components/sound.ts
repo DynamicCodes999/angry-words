@@ -159,22 +159,23 @@ export function nope() {
   tone(a.ctx, a.out, a.t + 0.085, 0.11, 'sawtooth', 160, 125, 0.18)
 }
 
-/** Staggered 5-tile reveal pops matching the CSS flip cadence. */
+/** Staggered 5-tile reveal chimes matching the 75ms CSS flip cadence with ascending green pitch. */
 export function flip(marks: readonly Mark[]) {
   const a = audio()
   if (!a) return
+  const scale = [523.25, 587.33, 659.25, 783.99, 1046.5]
   let greens = 0
   marks.forEach((mark, i) => {
-    const at = a.t + i * 0.105
+    const at = a.t + i * 0.075
     if (mark === 'hit') {
-      const pitch = 620 + greens * 75
+      const pitch = scale[Math.min(greens, scale.length - 1)]
       greens++
-      tone(a.ctx, a.out, at, 0.11, 'triangle', pitch, pitch * 1.28, 0.28)
-      tone(a.ctx, a.out, at + 0.015, 0.09, 'sine', pitch * 1.5, pitch * 1.55, 0.14)
+      tone(a.ctx, a.out, at, 0.12, 'triangle', pitch, pitch * 1.03, 0.28)
+      tone(a.ctx, a.out, at + 0.01, 0.11, 'sine', pitch * 2, pitch * 2.02, greens >= 3 ? 0.16 : 0.1)
     } else if (mark === 'near') {
-      tone(a.ctx, a.out, at, 0.095, 'triangle', 490 + i * 18, 560 + i * 18, 0.24)
+      tone(a.ctx, a.out, at, 0.085, 'triangle', 440 + i * 16, 495 + i * 16, 0.22)
     } else {
-      tone(a.ctx, a.out, at, 0.065, 'sine', 240, 185, 0.18)
+      tone(a.ctx, a.out, at, 0.055, 'sine', 230, 175, 0.16)
     }
   })
 }
@@ -187,13 +188,14 @@ export function lie() {
   tone(a.ctx, a.out, a.t + 0.085, 0.16, 'triangle', 690, 250, 0.24)
 }
 
-/** Snappy upward chime when the player catches Norm's bluff. */
+/** Unmistakable punch + rising triad chime when the player catches Norm's lie. */
 export function caught() {
   const a = audio()
   if (!a) return
-  tone(a.ctx, a.out, a.t, 0.09, 'triangle', 523, 659, 0.28)
-  tone(a.ctx, a.out, a.t + 0.08, 0.09, 'triangle', 659, 880, 0.28)
-  tone(a.ctx, a.out, a.t + 0.16, 0.18, 'sine', 1046, 1175, 0.26)
+  tone(a.ctx, a.out, a.t, 0.08, 'sine', 165, 90, 0.26)
+  tone(a.ctx, a.out, a.t, 0.08, 'triangle', 523.25, 659.25, 0.28)
+  tone(a.ctx, a.out, a.t + 0.065, 0.09, 'triangle', 659.25, 783.99, 0.28)
+  tone(a.ctx, a.out, a.t + 0.13, 0.2, 'sine', 1046.5, 1174.66, 0.28)
 }
 
 /** Playful downward slide when a bluff call misses. */
@@ -307,14 +309,16 @@ export function yourTurn() {
   tone(a.ctx, a.out, a.t + 0.08, 0.11, 'triangle', 784, 880, 0.26)
 }
 
-/** Norm hops to the next player; angry words add a spicy whip-sizzle. */
+/** Norm hops to the next player; angry words add a punchy whip-sizzle and fiery chord. */
 export function pass(angry = false) {
   const a = audio()
   if (!a) return
-  tone(a.ctx, a.out, a.t, 0.11, 'sine', 300, 620, 0.22)
+  tone(a.ctx, a.out, a.t, 0.1, 'sine', 300, 620, 0.22)
   if (angry) {
-    burst(a.ctx, a.out, a.t, 0.18, 'bandpass', 1800, 550, 0.22, 1.5)
-    tone(a.ctx, a.out, a.t + 0.04, 0.13, 'sawtooth', 420, 860, 0.14)
+    tone(a.ctx, a.out, a.t, 0.11, 'sine', 150, 68, 0.3)
+    burst(a.ctx, a.out, a.t, 0.18, 'bandpass', 2000, 520, 0.26, 1.4)
+    tone(a.ctx, a.out, a.t + 0.03, 0.14, 'sawtooth', 440, 880, 0.15)
+    tone(a.ctx, a.out, a.t + 0.05, 0.16, 'triangle', 659.25, 987.77, 0.2)
   }
 }
 

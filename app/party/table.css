@@ -518,6 +518,51 @@
 .standings .rating-delta { margin-left: 4px; font-size: 0.88em; font-weight: 850 }
 .standings .rating-delta[data-sign='up'] { color: #227934 }
 .standings .rating-delta[data-sign='down'] { color: #c0241a }
+.bot-pill {
+  display: inline-block;
+  margin-left: 6px;
+  padding: 1px 5px;
+  font-size: 10.5px;
+  font-weight: 850;
+  letter-spacing: 0.04em;
+  background: #d8ecff;
+  color: #164473;
+  border: 1.5px solid var(--ink);
+  border-radius: 5px;
+  vertical-align: 1px;
+}
+.party .tag[data-bot] {
+  background: #eef6ff;
+  color: #193e66;
+}
+.lobby-start-row {
+  display: flex;
+  align-items: stretch;
+  gap: 8px;
+  width: 100%;
+}
+.lobby-start-row .start { flex: 1 1 auto }
+.add-bot-btn {
+  flex: none;
+  padding: 8px 13px;
+  font-size: 15px;
+  font-weight: 850;
+  background: #e6f2ff;
+  color: var(--ink);
+  white-space: nowrap;
+}
+.add-bot-btn:hover:not(:disabled) { background: #cfe6ff }
+.bot-fill-note {
+  margin: 0;
+  padding: 4px 10px;
+  background: #fff3c7;
+  border: 2px dashed #c89d58;
+  border-radius: var(--wobble-small);
+  font-size: 13.5px;
+  font-weight: 700;
+  color: #5b432a;
+  font-variant-numeric: tabular-nums;
+}
 .standings .rating-delta[data-sign='flat'] { color: #6b5b4f }
 .reveal .rank-promoted { font-weight: 800; color: #9c1e16 }
 .reveal .heat-earned {

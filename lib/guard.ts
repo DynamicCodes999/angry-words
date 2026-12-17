@@ -56,14 +56,14 @@ export function parsePartyMove(text: string): PartyMove | null {
     if (auto !== undefined && typeof auto !== 'boolean') return null
     const settings = readRoomSettings(rules)
     if (rules !== undefined && (!settings || (type !== 'create' && type !== 'settings'))) return null
-    if (type === 'create' || type === 'join' || type === 'quickplay' || type === 'ratedQuickplay' || type === 'publicJoin') {
+    if (type === 'create' || type === 'join' || type === 'quickplay' || type === 'playBots' || type === 'ratedQuickplay' || type === 'publicJoin') {
       if (typeof name !== 'string' || name.length > 40) return null
       const customization = outfit ? { outfit } : {}
       // Older clients send rules on creation. Validate them above, but only
       // an authenticated host in the lobby can apply rules or publish a room.
       if (type === 'create') return { type, name, ...customization }
       const entrant = { name, ...customization, ...(auto === true && { auto }) }
-      if (type === 'quickplay' || type === 'ratedQuickplay') return { type, ...entrant }
+      if (type === 'quickplay' || type === 'playBots' || type === 'ratedQuickplay') return { type, ...entrant }
       if (type === 'publicJoin') {
         if (typeof listing !== 'string' || !/^[0-9a-f]{32}$/.test(listing)) return null
         return { type, listing, ...entrant }
@@ -74,7 +74,7 @@ export function parsePartyMove(text: string): PartyMove | null {
     if (typeof token !== 'string' || !/^[0-9a-f]{32}$/.test(token)) return null
     if (type === 'settings' && settings) return { type, code, token, settings }
     if (type === 'outfit' && outfit) return { type, code, token, outfit }
-    if (type === 'start' || type === 'again' || type === 'leave' || type === 'truth' || type === 'serum' || type === 'clue') return { type, code, token }
+    if (type === 'start' || type === 'again' || type === 'leave' || type === 'truth' || type === 'serum' || type === 'clue' || type === 'addBot' || type === 'fillBots') return { type, code, token }
     // Legacy clients omit both fields. A partial turn identifier is never valid.
     const timed = round !== undefined || row !== undefined
     if (timed && (!Number.isSafeInteger(round) || round < 1 || !Number.isSafeInteger(row) || row < 0)) return null

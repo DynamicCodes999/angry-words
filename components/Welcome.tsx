@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react'
+import { dailyChallenges } from '@/lib/challenges'
 import { welcomeBack } from '@/lib/copy'
 import { wordNumber } from '@/lib/days'
 import { eventOn, nextEvent } from '@/lib/events'
@@ -46,6 +47,7 @@ export function Welcome({ day, tally, onPlay, resume }: Props) {
           </a>
         </div>
         <ThisWeek day={day} />
+        <TodayChallenges day={day} />
         <div className="menu-extras">
           <nav className="menu-links" aria-label="Player and game">
             <a href="/account">
@@ -123,6 +125,23 @@ function HotHeadCount() {
     <small className="hot-head-count" data-online={count ? '' : undefined}>
       {count === null ? '2–8 players' : <>{count.toLocaleString('en-US')} online<span className="sr-only"> in games and lobbies</span></>}
     </small>
+  )
+}
+
+function TodayChallenges({ day }: { day: string }) {
+  const list = dailyChallenges(day)
+  return (
+    <div className="today-challenges" aria-label="Today's Daily challenges">
+      <span className="today-challenges-head">Today&apos;s goals</span>
+      <ul>
+        {list.map((item) => (
+          <li key={item.id}>
+            <span>{item.goal}</span>
+            <b>+🔥 {item.reward}</b>
+          </li>
+        ))}
+      </ul>
+    </div>
   )
 }
 

@@ -317,6 +317,8 @@ export function Party({ code }: { code: string | null }) {
         onCustomize={changeOutfit}
         onSettings={(settings) => send({ type: 'settings', ...signed, settings })}
         onStart={() => send({ type: 'start', ...signed })}
+        onAddBot={() => send({ type: 'addBot', ...signed })}
+        onFillBots={() => send({ type: 'fillBots', ...signed })}
         view={view}
         me={seat.id}
         oops={oops}
@@ -429,7 +431,7 @@ function Door({ player, clearError, code, oops, busy, send }: DoorProps) {
     field.current?.select()
   }, [busy, oops])
 
-  async function go(event: SyntheticEvent, move: Extract<PartyMove, { type: 'create' | 'join' | 'quickplay' | 'ratedQuickplay' | 'publicJoin' }>) {
+  async function go(event: SyntheticEvent, move: Extract<PartyMove, { type: 'create' | 'join' | 'quickplay' | 'playBots' | 'ratedQuickplay' | 'publicJoin' }>) {
     event.preventDefault()
     if (busy) return
     clearError()
@@ -543,18 +545,27 @@ function Door({ player, clearError, code, oops, busy, send }: DoorProps) {
 
               <div className="door-friends">
                 <div className="door-friends-head">
-                  <span>Play with friends</span>
+                  <span>Friends or Solo Bots</span>
                 </div>
-                <button
-                  type="button"
-                  className="command create-room"
-                  disabled={busy}
-                  onClick={e => go(e, { type: 'create', name })}
-                >
-                  <Mark name="people" />
-                  {busy && action === 'create' ? 'Creating…' : 'Create a room'}
-                  <Mark name="arrow" />
-                </button>
+                <div className="door-secondary-row">
+                  <button
+                    type="button"
+                    className="command create-room"
+                    disabled={busy}
+                    onClick={e => go(e, { type: 'create', name })}
+                  >
+                    <Mark name="people" />
+                    {busy && action === 'create' ? 'Creating…' : 'Create room'}
+                  </button>
+                  <button
+                    type="button"
+                    className="command bots-room"
+                    disabled={busy}
+                    onClick={e => go(e, { type: 'playBots', name })}
+                  >
+                    🤖 {busy && action === 'playBots' ? 'Starting…' : 'Play vs. Bots'}
+                  </button>
+                </div>
                 <form className="join" onSubmit={(e) => go(e, { type: 'join', code: joining, name })}>
                   <input
                     aria-label="Room code"
@@ -597,12 +608,13 @@ function Door({ player, clearError, code, oops, busy, send }: DoorProps) {
   )
 }
 
-type LobbyProps = Pick<TableProps, 'view' | 'me' | 'onCustomize' | 'onStart' | 'busy' | 'onSettings' | 'oops'>
+type LobbyProps = Pick<TableProps, 'view' | 'me' | 'onCustomize' | 'onStart' | 'onAddBot' | 'onFillBots' | 'busy' | 'onSettings' | 'oops'>
 
-function LobbyControls({ onCustomize, view, me, busy, onStart, onSettings, oops }: LobbyProps) {
+function LobbyControls({ onCustomize, view, me, busy, onStart, onAddBot, onFillBots, onSettings, oops }: LobbyProps) {
   const [copied, setCopied] = useState<'' | 'link' | 'code'>('')
   const [manual, setManual] = useState(false)
   const host = view.players.find((p) => p.id === view.host)
+  const botFillSeconds = useCountdown(view.botFillInMs ?? undefined, `${view.code}:${view.players.length}`)
 
   useEffect(() => {
     if (!copied) return
@@ -682,11 +694,31 @@ function LobbyControls({ onCustomize, view, me, busy, onStart, onSettings, oops 
           )}
         </div>
         {view.host === me ? (
-          <button type="button" className="primary start" onClick={onStart} disabled={busy || view.players.length < 2}>
-            {view.players.length < 2
-              ? (view.settings.rated ? 'Waiting for opponent…' : 'Waiting for players…')
-              : <>{view.settings.rated ? 'Start ranked match' : 'Start game'} <Mark name="arrow" /></>}
-          </button>
+          <>
+            {!view.settings.rated && view.botFillInMs != null && view.players.length === 1 && (
+              <p className="bot-fill-note" role="status">
+                No humans yet · Bots join in <strong>{botFillSeconds}s</strong>
+              </p>
+            )}
+            <div className="lobby-start-row">
+              {!view.settings.rated && view.players.length < 2 ? (
+                <button type="button" className="primary start" onClick={onFillBots} disabled={busy}>
+                  🤖 Play vs. Bots now <Mark name="arrow" />
+                </button>
+              ) : (
+                <button type="button" className="primary start" onClick={onStart} disabled={busy || view.players.length < 2}>
+                  {view.players.length < 2
+                    ? 'Waiting for opponent…'
+                    : <>{view.settings.rated ? 'Start ranked match' : 'Start game'} <Mark name="arrow" /></>}
+                </button>
+              )}
+              {!view.settings.rated && view.players.length < view.settings.seats && (
+                <button type="button" className="add-bot-btn" onClick={onAddBot} disabled={busy}>
+                  + Bot
+                </button>
+              )}
+            </div>
+          </>
         ) : (
           <p className="waiting">Waiting for {host?.name} to start.</p>
         )}
@@ -703,6 +735,8 @@ function LobbyControls({ onCustomize, view, me, busy, onStart, onSettings, oops 
 type TableProps = {
   onSettings: (settings: RoomSettings) => Promise<boolean>
   onStart: () => void
+  onAddBot: () => void
+  onFillBots: () => void
   onCustomize: (outfit: Outfit) => void
   view: PartyView
   me: string
@@ -724,7 +758,7 @@ type TableProps = {
 }
 
 /** The game itself, from one player's seat. */
-function Table({ view, me, onStart, onSettings, onCustomize, oops, setOops, busy, typing, onType, onGuess, onTruth, onSerum, onBuyClue, onHeckle, onAgain, onNextRanked, onLeave, reconnecting }: TableProps) {
+function Table({ view, me, onStart, onAddBot, onFillBots, onSettings, onCustomize, oops, setOops, busy, typing, onType, onGuess, onTruth, onSerum, onBuyClue, onHeckle, onAgain, onNextRanked, onLeave, reconnecting }: TableProps) {
   const [menu, setMenu] = useState(false)
   const seconds = useCountdown(view.nextRound?.inMs, view.round)
   const [draft, setDraft] = useState('')
@@ -848,10 +882,24 @@ function Table({ view, me, onStart, onSettings, onCustomize, oops, setOops, busy
       setStamp({ text: 'BOOM', happy: false, key: `fake${view.round}` })
       slam(screen.current, 4)
     } else if (!endedNow && passedNow) {
+      const newest = view.rows.length > was.rows.length ? view.rows.at(-1) : undefined
+      if (newest?.angry) {
+        sound.pass(true)
+        setStamp({
+          text: view.reversed ? 'REVERSED!' : 'HOT PASS!',
+          happy: newest.by === me,
+          key: `hot${view.round}-${view.rows.length}`,
+        })
+        slam(screen.current, 3)
+      } else if (newest?.by === me) {
+        sound.flip(newest.marks)
+      }
       if (view.holder === me) {
         if (view.trick) sound.prank(view.trick)
         else sound.yourTurn()
-      } else if (view.rows.length > was.rows.length) sound.pass(!!view.rows.at(-1)?.angry)
+      } else if (newest && !newest.angry && newest.by !== me) {
+        sound.pass(false)
+      }
     }
     if (heckledNow && !endedNow && !bouncedNow && view.heckle) sound.throwItem(view.heckle.line)
   }, [view, lobby, me, menu, setOops])
@@ -1085,7 +1133,7 @@ function Table({ view, me, onStart, onSettings, onCustomize, oops, setOops, busy
         </div>
       )}
       {lobby ? (
-        <LobbyControls {...{ view, me, busy, onStart, onCustomize, onSettings, oops }} />
+        <LobbyControls {...{ view, me, busy, onStart, onAddBot, onFillBots, onCustomize, onSettings, oops }} />
       ) : over ? (
         <Standings view={view} me={me} busy={busy} heat={matchHeat} onAgain={onAgain} onNextRanked={onNextRanked} onLeave={onLeave} error={oops?.says} />
       ) : (
@@ -1264,7 +1312,12 @@ function Standings({ view, me, busy, heat, onAgain, onNextRanked, onLeave, error
               const shownRating = change?.after ?? p.rating
               return (
                 <tr key={p.id} data-winner={p.id === view.winner || undefined}>
-                  <th scope="row">{p.id === view.winner && <Mark name="bolt" />}{p.name}{p.id === me && ' (you)'}</th>
+                  <th scope="row">
+                    {p.id === view.winner && <Mark name="bolt" />}
+                    {p.name}
+                    {p.id === me && ' (you)'}
+                    {p.bot && <span className="bot-pill">BOT</span>}
+                  </th>
                   {rated && (
                     <td className="rating-cell">
                       {shownRating ?? STARTING_RATING}
