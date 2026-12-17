@@ -4,6 +4,8 @@ import { test } from 'node:test'
 import { applyMove as applySolo, dealDaily, Nope, toView, type Game } from '../lib/game.ts'
 import { parseMove, parsePartyMove } from '../lib/guard.ts'
 import { preset, readOutfit, unlockedOutfit } from '../lib/outfit.ts'
+import { clearPlayerOutfitMemory, readPlayerOutfit, writePlayerOutfit } from '../lib/outfitStore.ts'
+import { BLUFFS } from '../lib/tricks.ts'
 import { applyMove as applyParty, toPartyView, type Room } from '../lib/party.ts'
 import { DEFAULT_SETTINGS, ratedSettings } from '../lib/roomSettings.ts'
 import {
@@ -301,4 +303,15 @@ test('Hot Head 3-trap loadout caps at 3 slots, toggles cleanly, and filters Rank
   assert.deepEqual(effectiveLoadout(['cipher', 'blind', 'steal'], true), ['duck'])
   assert.deepEqual(effectiveLoadout(['ink', 'cipher', 'quake'], true), ['ink', 'quake'])
   assert.deepEqual(effectiveLoadout(['ink', 'cipher', 'quake'], false), ['ink', 'cipher', 'quake'])
+})
+
+test('Locker outfit store preserves custom look in memory across routes even before localStorage opt-in, and tax bluff is removed', () => {
+  clearPlayerOutfitMemory()
+  assert.equal(readPlayerOutfit(false), null)
+  const custom = { style: 6, shirt: 4, tone: 2, hair: 5, accent: 1 }
+  writePlayerOutfit(custom, false)
+  assert.deepEqual(readPlayerOutfit(false), custom)
+  clearPlayerOutfitMemory()
+  assert.equal(readPlayerOutfit(false), null)
+  assert.equal((BLUFFS as readonly string[]).includes('tax'), false)
 })

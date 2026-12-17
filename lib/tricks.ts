@@ -9,7 +9,7 @@ const TYPING = ['yoink', 'timer', 'ink', 'blackout', 'echo', 'autocorrect', 'bli
 const RARE = ['wingdings'] as const
 export const REGULAR_PRANKS = [...BOARD, ...LAYOUT, ...TYPING] as const
 export const PRANKS = [...REGULAR_PRANKS, ...RARE] as const
-export const BLUFFS = ['win', 'loss', 'wipe', 'tax', 'double', 'quit', 'ban', 'spoiler'] as const
+export const BLUFFS = ['win', 'loss', 'wipe', 'double', 'quit', 'ban', 'spoiler'] as const
 export type Prank = (typeof PRANKS)[number]
 export type Bluff = (typeof BLUFFS)[number]
 
@@ -65,6 +65,22 @@ function rotation<T>(pool: readonly T[], day: number, key: string, days = 4) {
   return leftover.slice((slot - 1) * size, slot * size)
 }
 
+/** Deal 2 bluffs per day across the 7-bluff pool with zero back-to-back repeats and full 4-day coverage. */
+function bluffRotation(day: number, key: string): [Bluff, Bluff] {
+  const block = Math.floor(day / 4)
+  const slot = day - block * 4
+  const pack = (index: number) => shuffle(BLUFFS, key + index)
+  const current = pack(block)
+  if (slot === 3) return [current[0], current[1]]
+  const yesterday = new Set(pack(block - 1).slice(0, 2))
+  const rest = current.slice(2) // 5 bluffs
+  const s0 = rest.filter((item) => !yesterday.has(item)).slice(0, 2)
+  if (slot === 0) return [s0[0], s0[1]]
+  const leftover = rest.filter((item) => !s0.includes(item)) // 3 bluffs
+  if (slot === 1) return [leftover[0], leftover[1]]
+  return [leftover[2], s0[0]]
+}
+
 type Puzzle = Pick<View, 'day' | 'daily' | 'id'>
 const trickIndex = ({ day, daily, id }: Puzzle) => daily ? wordNumber(day) - 1 : hash(id)
 
@@ -97,7 +113,7 @@ export function dealTricks(puzzle: Puzzle) {
   const pranks: Partial<Record<number, Prank>> = { ...core, 6: finale }
   const bluffs: Partial<Record<number, Bluff>> = {}
   const misses = shuffle([3, 4, 5], key + ':miss:' + index)
-  rotation(BLUFFS, index, key + ':bluffs:').forEach((bluff, i) => { bluffs[misses[i]] = bluff })
+  bluffRotation(index, key + ':bluffs:').forEach((bluff, i) => { bluffs[misses[i]] = bluff })
   return { pranks, bluffs, index }
 }
 
@@ -106,7 +122,7 @@ export type Beat = Line & {
   marks: Mark[]
   stamp: string
   rage: number
-  effect?: 'win' | 'loss' | 'wipe' | 'tax' | 'double' | 'quit' | 'ban' | 'spoiler'
+  effect?: 'win' | 'loss' | 'wipe' | 'double' | 'quit' | 'ban' | 'spoiler'
 }
 type Opening = Line & { stamp: string; effect?: Beat['effect']; marks?: Mark[]; rage?: number }
 
@@ -169,19 +185,6 @@ export function beatsAfter(view: View, bluff?: Bluff): Beat[] {
         'SIKE!',
         'SIKE. bro you really thought i wiped your board.',
         "Your guesses are fine. Norm just hid the board to mess with you.",
-      )
-    case 'tax':
-      return fake(
-        {
-          says: 'taking your heat. rent’s due.',
-          means: 'Balance wiped: -100% Heat.',
-          stamp: '',
-          effect: 'tax',
-          look: 'smug',
-        },
-        'REFUND',
-        'alright fine, keep it.',
-        'Your Heat is safe. Norm only faked the notice.',
       )
     case 'double':
       return fake(

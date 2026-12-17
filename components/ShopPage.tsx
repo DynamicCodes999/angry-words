@@ -3,7 +3,8 @@
 import Link from 'next/link'
 import { useEffect, useRef, useState } from 'react'
 import { points } from '@/lib/copy'
-import { preset, readOutfit, unlockedOutfit, type Outfit } from '@/lib/outfit'
+import { preset, unlockedOutfit, type Outfit } from '@/lib/outfit'
+import { readPlayerOutfit, writePlayerOutfit } from '@/lib/outfitStore'
 import {
   buyGear,
   buyPowerup,
@@ -18,7 +19,7 @@ import {
   type TrapId,
 } from '@/lib/shop'
 import type { ConMood } from './conModel'
-import { SAVED_OUTFIT, useBestStreak } from './Customize'
+import { useBestStreak } from './Customize'
 import { Mark } from './Menu'
 import { usePrivacy } from './Privacy'
 import { useShop, useShopPersistence } from './Shop'
@@ -284,15 +285,12 @@ export function ShopPage({ from, initialTab = 'gear' }: { from?: string; initial
   const drag = useRef({ x: 0, angle: 0 })
 
   useEffect(() => {
-    if (!persistPlayer) return
-    try {
-      const parsed = readOutfit(JSON.parse(localStorage.getItem(SAVED_OUTFIT) ?? 'null'))
-      if (parsed) {
-        setSavedOutfit(parsed)
-        const initialGear = shop.equippedGear === null ? 0 : (shop.equippedGear ?? parsed.shopGear ?? 0)
-        if (initialGear) setPreviewGear(initialGear)
-      }
-    } catch { /* Local storage can be blocked. */ }
+    const parsed = readPlayerOutfit(persistPlayer)
+    if (parsed) {
+      setSavedOutfit(parsed)
+      const initialGear = shop.equippedGear === null ? 0 : (shop.equippedGear ?? parsed.shopGear ?? 0)
+      if (initialGear) setPreviewGear(initialGear)
+    }
   }, [persistPlayer, shop.equippedGear])
 
   const equippedGearId = shop.equippedGear === null
@@ -301,19 +299,11 @@ export function ShopPage({ from, initialTab = 'gear' }: { from?: string; initial
 
   function equipShopGear(gearId: number | undefined) {
     equipGear(gearId ?? null, persistShop)
-    let latest = savedOutfit
-    if (persistPlayer) {
-      try {
-        const parsed = readOutfit(JSON.parse(localStorage.getItem(SAVED_OUTFIT) ?? 'null'))
-        if (parsed) latest = parsed
-      } catch { /* Storage blocked. */ }
-    }
+    const latest = readPlayerOutfit(persistPlayer) ?? savedOutfit
     const next: Outfit = { ...latest, shopGear: gearId }
     if (!gearId) delete next.shopGear
     setSavedOutfit(next)
-    if (persistPlayer) {
-      try { localStorage.setItem(SAVED_OUTFIT, JSON.stringify(next)) } catch { /* Storage blocked. */ }
-    }
+    writePlayerOutfit(next, persistPlayer)
   }
 
   function react(nextMood: ConMood, line: string, isSale = false) {

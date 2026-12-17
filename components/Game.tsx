@@ -358,7 +358,7 @@ export function Game({ start, initialMenu }: { start: View; initialMenu?: boolea
         }
         const hold = beat.effect === 'wipe' || beat.effect === 'quit' || beat.effect === 'ban'
           ? (reduced ? 1400 : 3200)
-          : beat.effect === 'win' || beat.effect === 'loss' || beat.effect === 'tax' || beat.effect === 'spoiler' || beat.effect === 'double'
+          : beat.effect === 'win' || beat.effect === 'loss' || beat.effect === 'spoiler' || beat.effect === 'double'
             ? (reduced ? 1300 : 2800)
             : beats.length > 1 || next.status !== 'playing'
               ? 1700
@@ -540,7 +540,7 @@ export function Game({ start, initialMenu }: { start: View; initialMenu?: boolea
           </div>
           <GameTitle disabled={busy || !!scene} onMenu={() => setPlaying(false)} />
           <span className="score">
-            {scene?.effect === 'tax' ? '-250' : points(scene?.effect === 'wipe' ? 0 : totalOf(view))} <span>Heat</span>
+            {points(scene?.effect === 'wipe' ? 0 : totalOf(view))} <span>Heat</span>
           </span>
         </header>
         {todayEvent && !over && (
@@ -614,13 +614,6 @@ export function Game({ start, initialMenu }: { start: View; initialMenu?: boolea
               <span className="bluff-code">ERROR 403 · ACCOUNT SUSPENDED</span>
               <strong>You&apos;ve been banned from Angry Words</strong>
               <p>Reason: That guess broke terms of service. Appeal denied.</p>
-            </div>
-          )}
-          {scene?.effect === 'tax' && (
-            <div className="bluff-modal bluff-tax" role="status">
-              <span className="bluff-code">HEAT GARNISHMENT</span>
-              <strong>Balance wiped: -100% Heat</strong>
-              <p>Norm took your Heat for rent.</p>
             </div>
           )}
           {scene?.effect === 'spoiler' && (

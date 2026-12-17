@@ -1252,7 +1252,6 @@ body:has(.game:not(.party)[data-rage~='6'])::after { opacity: 1 }
 }
 .game[data-bluff='ban'] .table .board,
 .game[data-bluff='quit'] .table .board,
-.game[data-bluff='tax'] .table .board,
 .game[data-bluff='spoiler'] .table .board {
   filter: blur(2px) saturate(0.35);
   opacity: 0.45;
@@ -1271,10 +1270,6 @@ body:has(.game:not(.party)[data-rage~='6'])::after { opacity: 1 }
   0% { transform: translateX(0) rotate(0deg); opacity: 1 }
   35% { transform: translateX(-18px) rotate(-8deg); opacity: 1 }
   100% { transform: translateX(-160%) rotate(-14deg); opacity: 0 }
-}
-.game[data-bluff='tax'] .score {
-  color: var(--red);
-  text-decoration: none;
 }
 .bluff-modal {
   position: absolute;
@@ -1315,10 +1310,6 @@ body:has(.game:not(.party)[data-rage~='6'])::after { opacity: 1 }
   font-size: 11px;
   font-weight: 900;
   letter-spacing: 0.05em;
-}
-.bluff-tax .bluff-code {
-  background: #ffe7a8;
-  color: #6b3d00;
 }
 .bluff-spinner {
   width: 28px;

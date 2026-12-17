@@ -1,11 +1,18 @@
 'use client'
 
 import Link from 'next/link'
-import { useSyncExternalStore } from 'react'
+import { useCallback, useSyncExternalStore } from 'react'
 import { preset, SHIRTS, validStreak, type Outfit } from '@/lib/outfit'
+import {
+  readPlayerOutfit,
+  SAVED_OUTFIT,
+  subscribePlayerOutfit,
+} from '@/lib/outfitStore'
 import { readTally } from '@/lib/tally'
 import { usePrivacy } from './Privacy'
 import { Stage } from './Stage'
+
+export { SAVED_OUTFIT }
 
 type Props = {
   outfit?: Outfit
@@ -14,7 +21,25 @@ type Props = {
   onSave: (outfit: Outfit) => void
 }
 
-export const SAVED_OUTFIT = 'hot-head-outfit'
+const noOutfit = () => null
+
+/** Reactive customized outfit shared across Locker, Shop, and Hot Head (even before localStorage opt-in). */
+export function useSavedOutfit(persistLocal: boolean): Outfit | null {
+  const subscribe = useCallback((notify: () => void) => {
+    const offStore = subscribePlayerOutfit(notify)
+    const onStorage = (event: StorageEvent) => {
+      if (event.key === SAVED_OUTFIT || event.key === null) notify()
+    }
+    window.addEventListener('storage', onStorage)
+    window.addEventListener('pageshow', notify)
+    return () => {
+      offStore()
+      window.removeEventListener('storage', onStorage)
+      window.removeEventListener('pageshow', notify)
+    }
+  }, [])
+  return useSyncExternalStore(subscribe, () => readPlayerOutfit(persistLocal), noOutfit)
+}
 
 function watchBest(refresh: () => void) {
   const sync = (event: StorageEvent) => {

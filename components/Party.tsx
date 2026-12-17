@@ -10,7 +10,8 @@ import { consumePowerup, creditRage, PARTY_CLUE_COST, partyHeatReward, spendHeat
 import { DUCK, type Draft, type PartyMove, type PartyView, type Row, type Seat } from '@/lib/types'
 import { AnswerTiles, Cover, GameTitle, Mark } from './Menu'
 import { preset, readOutfit, STYLES, unlockedOutfit, type Outfit } from '@/lib/outfit'
-import { Customize, SAVED_OUTFIT, useBestStreak } from './Customize'
+import { writePlayerOutfit } from '@/lib/outfitStore'
+import { Customize, useBestStreak, useSavedOutfit } from './Customize'
 import { formatTurnTime, type RoomSettings } from '@/lib/roomSettings'
 import { RoomSettingsButton } from './RoomSettings'
 import { PublicRooms } from './PublicRooms'
@@ -344,25 +345,22 @@ function usePlayerPreferences() {
   const best = useBestStreak()
   const shop = useShop()
   const remember = ready && storageAvailable && choices.player
-  const [saved, setSaved] = useState<{ name?: string; outfit?: Outfit }>({})
+  const savedOutfit = useSavedOutfit(remember)
+  const [savedName, setSavedName] = useState<string>('')
   const [name, setName] = useState<string>()
-  const [outfit, setOutfit] = useState<Outfit>()
   const [starter, setStarter] = useState(preset(0))
   useEffect(() => setStarter(preset(Math.floor(Math.random() * STYLES.length))), [])
 
   useEffect(() => {
-    if (!remember) return setSaved({})
+    if (!remember) return setSavedName('')
     const load = () => {
       try {
-        setSaved({
-          name: localStorage.getItem(NAME) ?? '',
-          outfit: readOutfit(JSON.parse(localStorage.getItem(SAVED_OUTFIT) ?? 'null')) ?? undefined,
-        })
+        setSavedName(localStorage.getItem(NAME) ?? '')
       } catch { /* Local storage can be blocked. */ }
     }
     load()
     const onStorage = (event: StorageEvent) => {
-      if (event.key === SAVED_OUTFIT || event.key === NAME || event.key === null) load()
+      if (event.key === NAME || event.key === null) load()
     }
     window.addEventListener('storage', onStorage)
     window.addEventListener('pageshow', load)
@@ -372,17 +370,16 @@ function usePlayerPreferences() {
     }
   }, [remember])
 
-  useEffect(() => {
-    if (!remember || !outfit) return
-    try { localStorage.setItem(SAVED_OUTFIT, JSON.stringify(outfit)) } catch { /* Keep the look in memory. */ }
-  }, [remember, outfit])
+  const setOutfit = useCallback((next: Outfit) => {
+    writePlayerOutfit(next, remember)
+  }, [remember])
 
   useEffect(() => {
     if (!remember || !name) return
     try { localStorage.setItem(NAME, name) } catch { /* Keep the name in memory. */ }
   }, [remember, name])
 
-  const selected = outfit ?? saved.outfit
+  const selected = savedOutfit
   const baseOutfit = unlockedOutfit(selected ?? starter, best)
   const activeShopGear = shop.equippedGear === null
     ? undefined
@@ -392,7 +389,7 @@ function usePlayerPreferences() {
   const finalOutfit: Outfit = { ...baseOutfit, ...(activeShopGear ? { shopGear: activeShopGear } : {}) }
   if (!activeShopGear) delete finalOutfit.shopGear
   return {
-    name: name ?? saved.name ?? '',
+    name: name ?? savedName,
     outfit: finalOutfit,
     auto: !selected,
     setOutfit,

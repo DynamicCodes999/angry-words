@@ -7,7 +7,6 @@ import {
   ACCENTS,
   HAIR_COLORS,
   preset,
-  readOutfit,
   REWARDS,
   SHIRTS,
   STYLES,
@@ -15,6 +14,7 @@ import {
   unlockedOutfit,
   type Outfit,
 } from '@/lib/outfit'
+import { readPlayerOutfit, writePlayerOutfit } from '@/lib/outfitStore'
 import {
   equipGear,
   removeTrapFromLoadout,
@@ -25,7 +25,7 @@ import {
   trapById,
   type TrapId,
 } from '@/lib/shop'
-import { SAVED_OUTFIT, useBestStreak } from './Customize'
+import { useBestStreak } from './Customize'
 import { InstagramButton } from './InstagramButton'
 import { Mark } from './Menu'
 import { usePrivacy } from './Privacy'
@@ -94,12 +94,7 @@ export function LockerPage({ from, initialTab = 'look' }: { from?: string; initi
   shopGearRef.current = { equipped: shop.equippedGear, owned: shop.gear }
 
   useEffect(() => {
-    let base: Outfit | null = null
-    if (persistPlayer) {
-      try {
-        base = readOutfit(JSON.parse(localStorage.getItem(SAVED_OUTFIT) ?? 'null'))
-      } catch { /* Local storage can be blocked. */ }
-    }
+    const base = readPlayerOutfit(persistPlayer)
     setSavedOutfit((prev) => {
       const source = base ?? (hydrated.current ? prev : preset(0))
       hydrated.current = true
@@ -157,9 +152,7 @@ export function LockerPage({ from, initialTab = 'look' }: { from?: string; initi
     if (nextGear !== (shop.equippedGear ?? null)) {
       equipGear(nextGear, persistShop)
     }
-    if (persistPlayer) {
-      try { localStorage.setItem(SAVED_OUTFIT, JSON.stringify(final)) } catch { /* Storage blocked. */ }
-    }
+    writePlayerOutfit(final, persistPlayer)
   }
 
   const shownOutfit = previewOutfit ?? savedOutfit

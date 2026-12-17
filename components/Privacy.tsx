@@ -2,6 +2,7 @@
 
 import { InstagramButton } from './InstagramButton'
 import { createContext, useContext, useEffect, useRef, useState, type ReactNode } from 'react'
+import { clearPlayerOutfitMemory } from '@/lib/outfitStore'
 import {
   allowed, syncChoices, LIFETIME, PREFERENCES,
   type Availability, type Choices, type Decisions, type Kind,
@@ -104,6 +105,7 @@ export function PrivacyProvider({ children, availability, analyticsEnabled }: { 
 
   function save(patch: Partial<Choices>) {
     if (failed.current) return
+    if (patch.player === false && choices.player) clearPlayerOutfitMemory()
     const next = readChoices(availability, patch)
     apply(next)
     if (next.storageAvailable) dialog.current?.close()
