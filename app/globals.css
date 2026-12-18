@@ -138,75 +138,81 @@ button:disabled {
   overflow-x: clip;
 }
 
-/* Display units sit outside the game. Never take space from the keyboard. */
-.ad {
-  display: none;
-  width: 728px;
-  height: 112px;
-  grid-template-rows: 22px 1fr;
-  text-align: center;
-  color: var(--soft);
-  font-size: 13px;
-}
-
-.ad ins { display: block; width: 100%; height: 100% }
-.ad[data-place='left'] { grid-area: left; justify-self: start }
-.ad[data-place='right'] { grid-area: right; justify-self: end }
-.ad[data-place='top'] { grid-area: top; margin-bottom: 150px }
-.ad[data-place='bottom'] { grid-area: bottom; margin-top: 150px }
-
-/* A side unit needs 160px plus a clear 150px on the game side.
-   A live Hot Head room has a wider board, so leave the whole arena intact. */
-@media (min-width: 1131px) {
-  .page:has(.game:not(.welcome, .party)) .ad:is([data-place='left'], [data-place='right']) {
-    display: grid;
-    width: 160px;
-    height: 622px;
-    margin-top: 12px;
-  }
-}
-@media (min-width: 1131px) and (min-height: 1180px) {
-  .page:has(.game:not(.welcome, .party)) .ad[data-place='top'] { display: grid }
-}
-@media (min-width: 761px) {
-  .page:has(.results) .ad[data-place='bottom'] { display: grid }
-}
-/* Mobile bottom chin banner (320x50) pinned cleanly below solo gameplay & results with clear separation. */
-@media (max-width: 760px) and (min-width: 320px) {
-  .page:has(.game:not(.welcome, .party)) .ad[data-place='bottom'] {
-    display: grid;
-    position: fixed;
-    left: 0;
-    right: 0;
-    bottom: 0;
-    z-index: 15;
-    width: 100%;
-    height: calc(68px + env(safe-area-inset-bottom));
-    margin-top: 0;
-    padding: 2px 0 env(safe-area-inset-bottom);
-    grid-template-rows: 14px 50px;
-    justify-items: center;
-    background: #fff8e6f7;
-    border-top: 2px solid var(--ink);
-    box-shadow: 0 -2px 10px #2a180d1f;
-  }
-  .page:has(.game:not(.welcome, .party)) .ad[data-place='bottom'] span {
-    font-size: 10px;
-    line-height: 14px;
-    letter-spacing: 0.03em;
-  }
-  .page:has(.game:not(.welcome, .party)) .ad[data-place='bottom'] ins {
-    width: 320px;
-    height: 50px;
-  }
-  .page:has(.game:not(.welcome, .party)):has(.ad[data-place='bottom']:not(:has(ins[data-ad-status='unfilled']))) {
-    padding-bottom: calc(82px + env(safe-area-inset-bottom));
-  }
-}
 @media (max-width: 1130px) {
   .page { grid-template-columns: 0 minmax(0, 480px) 0; justify-content: center; column-gap: 0; padding-inline: 10px }
 }
-.page .ad:has(ins[data-ad-status='unfilled']) { display: none !important }
+
+/* Check available width after scrollbars. Keep the negative-z flames
+   above the body's background when it becomes a query container. */
+body:has(.page.solo-page > .game:not(.welcome, .party)):has(.solo-page > .ad) {
+  container: solo-width / inline-size;
+  isolation: isolate;
+}
+
+.page.solo-page:has(> .game:not(.welcome, .party)) {
+  position: relative;
+  --ad-label: 24px;
+  --ad-gap: 150px;
+  --ad-foot: max(12px, env(safe-area-inset-bottom));
+  /* Grow the page by exactly the last grid row. The board and keyboard
+     keep their original viewport even when a slot arrives or goes empty. */
+  --page-with-ad: calc(100svh + var(--ad-gap) + var(--ad-label) + var(--ad-height) + var(--ad-foot));
+}
+
+.ad {
+  display: none;
+  z-index: 5; /* Above the rage vignette. */
+  background: var(--paper);
+  color: #54585d;
+  font-size: 13px;
+  line-height: var(--ad-label);
+  text-align: center;
+  grid-template-rows: var(--ad-label) 1fr;
+}
+.ad ins { display: block; line-height: normal }
+.ad:is([data-empty], :has(ins[data-ad-status='unfilled'])) { display: none !important }
+
+/* Both bottom sizes follow the privacy links in normal page flow. */
+.ad:is([data-place='mobile'], [data-place='bottom']) {
+  grid-area: bottom;
+  justify-self: unsafe center;
+  margin-block: var(--ad-gap) var(--ad-foot);
+  height: calc(var(--ad-label) + var(--ad-height));
+}
+@container solo-width (320px <= width < 761px) {
+  .solo-page:has(> .ad[data-place='mobile']:not([data-empty])):not(:has(> .ad[data-place='mobile'] ins[data-ad-status='unfilled'])) {
+    --ad-height: 50px;
+    min-height: var(--page-with-ad);
+  }
+  .solo-page > .ad[data-place='mobile'] {
+    display: grid;
+    width: 320px;
+  }
+}
+@container solo-width (min-width: 761px) {
+  .solo-page:has(> .ad[data-place='bottom']:not([data-empty])):not(:has(> .ad[data-place='bottom'] ins[data-ad-status='unfilled'])) {
+    --ad-height: 90px;
+    min-height: var(--page-with-ad);
+  }
+  .solo-page > .ad[data-place='bottom'] {
+    display: grid;
+    width: 728px;
+  }
+}
+
+/* Rails scroll with the page without stretching the game row on short
+   screens. Each side has at least 165px between the unit and the game. */
+@container solo-width (min-width: 1131px) {
+  .solo-page > .ad:is([data-place='left'], [data-place='right']) {
+    display: grid;
+    position: absolute;
+    top: 20px;
+    width: 160px;
+    height: calc(var(--ad-label) + 600px);
+  }
+  .ad[data-place='left'] { left: max(0px, 50% - 600px) }
+  .ad[data-place='right'] { right: max(0px, 50% - 600px) }
+}
 
 /* Game */
 
@@ -225,10 +231,10 @@ button:disabled {
 }
 
 .face[data-shaking] {
-  animation: rattle 105ms infinite;
+  animation: rattle 680ms ease-in-out infinite;
 }
 .face[data-meltdown] {
-  animation: meltdown 80ms infinite;
+  animation: meltdown 480ms ease-in-out infinite;
   filter: drop-shadow(0 0 12px #ff3b1499);
 }
 
@@ -594,6 +600,12 @@ header > span {
   font-weight: 850;
   font-variant-numeric: tabular-nums;
 }
+.goals-shuffled {
+  margin: 0;
+  font-size: 12.5px;
+  font-weight: 750;
+  color: #1f6b2e;
+}
 
 .note {
   justify-self: start;
@@ -682,6 +694,8 @@ header > span {
 .keyboard[data-dropped] .key:nth-child(3n) { animation-delay: 90ms }
 .keyboard[data-dropped] .key:nth-child(4n + 1) { animation-delay: 160ms }
 
+.game:has(.results) .face { animation: none; filter: none }
+.game:has(.results) .face[data-meltdown] { width: 82%; margin: 24px auto 0 }
 .results {
   display: grid;
   grid-template-columns: minmax(0, 1fr);
@@ -1044,9 +1058,9 @@ body::after {
   background: radial-gradient(ellipse at center, transparent 42%, rgba(220, 30, 14, 0.48) 82%, rgba(160, 8, 4, 0.84) 100%);
   box-shadow: inset 0 0 110px 22px rgba(200, 16, 8, 0.45);
 }
-body:has(.game:not(.party)[data-rage~='4'])::after { opacity: 0.38 }
-body:has(.game:not(.party)[data-rage~='5'])::after { opacity: 0.82 }
-body:has(.game:not(.party)[data-rage~='6'])::after { opacity: 1 }
+body:not(:has(.results)):has(.game:not(.party)[data-rage~='4'])::after { opacity: 0.38 }
+body:not(:has(.results)):has(.game:not(.party)[data-rage~='5'])::after { opacity: 0.82 }
+body:not(:has(.results)):has(.game:not(.party)[data-rage~='6'])::after { opacity: 1 }
 
 /* High-rage chaos: burning speech bubble, sizzling title, glowing active row, and screen quake. */
 .game[data-rage~='5'] .speech {
@@ -1058,8 +1072,8 @@ body:has(.game:not(.party)[data-rage~='6'])::after { opacity: 1 }
   box-shadow: 0 3px #b81a10, 0 0 10px rgba(244, 83, 28, 0.35);
 }
 @media (prefers-reduced-motion: no-preference) {
-  body:has(.game:not(.party)[data-rage~='5'])::after { animation: rage-vignette 0.95s ease-in-out infinite alternate }
-  body:has(.game:not(.party)[data-rage~='6'])::after { animation: rage-vignette-max 0.55s ease-in-out infinite alternate }
+  body:not(:has(.results)):has(.game:not(.party)[data-rage~='5'])::after { animation: rage-vignette 0.95s ease-in-out infinite alternate }
+  body:not(:has(.results)):has(.game:not(.party)[data-rage~='6'])::after { animation: rage-vignette-max 0.55s ease-in-out infinite alternate }
   .game:not(.party)[data-rage~='5']:not(:has(.results)) header .game-title {
     animation: title-sizzle 220ms steps(2) infinite;
   }
@@ -1069,7 +1083,7 @@ body:has(.game:not(.party)[data-rage~='6'])::after { opacity: 1 }
   .game:not(.party)[data-rage~='5']:not(:has(.results)) .table {
     animation: screen-quake 240ms infinite;
   }
-  .game:not(.party)[data-rage~='6'] .norm {
+  .game:not(.party)[data-rage~='6']:not(:has(.results)) .norm {
     animation: speech-quake 110ms infinite;
   }
   @keyframes rage-vignette { from { opacity: 0.58 } to { opacity: 0.92 } }
@@ -1160,13 +1174,15 @@ body:has(.game:not(.party)[data-rage~='6'])::after { opacity: 1 }
 .game[data-prank='spinner'] .table::before { inset: 2% auto auto 2% }
 .game[data-prank='spinner'] .table::after { inset: auto 2% 2% auto; rotate: 180deg }
 
-/* Gravity always lands on guess two. Leave an arrow in each empty space
-   and drop the real letter, so a backspace takes the right tile away. */
+/* Drop each letter to the last row, however many guesses remain. */
 .game[data-prank='gravity'] .row[data-typing] {
-  --fall: calc(4 * (var(--tile) + var(--gap)));
+  --fall: calc(var(--drop-rows, 4) * (var(--tile) + var(--gap)));
   position: relative;
   z-index: 1;
 }
+.game[data-prank='gravity'] .row:nth-child(3) { --drop-rows: 3 }
+.game[data-prank='gravity'] .row:nth-child(4) { --drop-rows: 2 }
+.game[data-prank='gravity'] .row:nth-child(5) { --drop-rows: 1 }
 .game[data-prank='gravity'] .row[data-typing] .tile {
   transition: translate 230ms cubic-bezier(.2,.76,.28,1.12), rotate 180ms;
 }
@@ -1687,19 +1703,16 @@ dialog .about p {
 }
 
 @keyframes rattle {
-  0%, 100% { transform: translate(0, 0) rotate(0deg) }
-  20% { transform: translate(-3.5px, 1.5px) rotate(-2.8deg) scale(1.02, 0.98) }
-  45% { transform: translate(3.5px, -2px) rotate(2.8deg) scale(0.98, 1.03) }
-  70% { transform: translate(-2.5px, -1.5px) rotate(-2deg) scale(1.03, 0.97) }
-  90% { transform: translate(2.5px, 2px) rotate(2.2deg) }
+  0%, 70%, 100% { transform: none }
+  20% { transform: translate(-1.5px, 1px) rotate(-1.5deg) }
+  46% { transform: translateX(1.5px) rotate(1.5deg) }
 }
 
 @keyframes meltdown {
-  0%, 100% { transform: translate(0, 0) rotate(0deg) scale(1.02) }
-  20% { transform: translate(-5px, 2.5px) rotate(-4deg) scale(1.05, 0.96) }
-  45% { transform: translate(5px, -3px) rotate(4deg) scale(0.97, 1.06) }
-  70% { transform: translate(-4px, -2.5px) rotate(-3.2deg) scale(1.06, 0.97) }
-  88% { transform: translate(4px, 3px) rotate(3.4deg) scale(1.03) }
+  0%, 100% { transform: scale(1.02) }
+  25% { transform: translate(-2px, 1px) rotate(-2deg) scale(1.04, 0.98) }
+  55% { transform: translate(2px, -2px) rotate(2deg) scale(0.99, 1.04) }
+  82% { transform: translateX(-1px) rotate(-1deg) }
 }
 
 /* Fire is drawn three ways and swapped a few times a second, the way hand-drawn cartoons animate it. */
@@ -1773,15 +1786,16 @@ dialog .about p {
 @media (prefers-reduced-motion: no-preference) {
   .rarity { animation: appear .28s .4s backwards }
   .norm .face:not([data-shaking]) { animation: norm-breathe 3.2s ease-in-out infinite }
-  .face[data-shaking] .flames { animation: boil 300ms steps(1) infinite }
-  .face[data-meltdown] .flames { animation: boil 220ms steps(1) infinite }
+  .face[data-shaking] .flames { animation: flare .68s ease-in-out infinite alternate }
+  .face[data-meltdown] .flames { animation-duration: .42s }
+  @keyframes flare {
+    from { transform: skewX(-2deg) scaleY(.96) }
+    to { transform: skewX(2deg) scaleY(1.05) }
+  }
   .face .heat-aura { transform-origin: 100px 76px; animation: aura-pulse .38s ease-in-out infinite alternate }
   .face .embers { animation: ember-rise .7s ease-out infinite }
   .face .steam[data-furious] { animation: steam-blast 520ms ease-out infinite }
-  .face .pupils { animation: pupil-twitch 110ms steps(2) infinite }
-  .face .uvula { transform-origin: 100px 137px; animation: uvula-buzz 95ms ease-in-out infinite alternate }
-  .face .spit { animation: spit-spray 480ms ease-out infinite }
-  .face .fury-burst { transform-origin: 100px 80px; animation: fury-flash 260ms steps(2) infinite }
+  .face .fury-burst { transform-origin: 100px 80px; animation: fury-flash 440ms ease-in-out infinite alternate }
   .norm .vein { transform-origin: 124px 41px; animation: vein-throb .32s ease-in-out infinite alternate }
   .norm .sweat { transform-origin: 143px 62px; animation: sweat-drop 1.4s ease-in-out infinite }
   .speech .says { animation: say-pop .22s cubic-bezier(.22, 1, .36, 1) }
@@ -1789,9 +1803,6 @@ dialog .about p {
   @keyframes aura-pulse { from { transform: scale(0.92); opacity: 0.18 } to { transform: scale(1.12); opacity: 0.4 } }
   @keyframes ember-rise { 0% { transform: translateY(10px) scale(0.8); opacity: 0 } 35% { opacity: 1 } 100% { transform: translateY(-14px) scale(1.15); opacity: 0 } }
   @keyframes steam-blast { 0% { transform: scale(0.82); opacity: 1 } 70% { transform: scale(1.14, 1.08); opacity: 0.95 } 100% { transform: scale(1.24, 1.12); opacity: 0 } }
-  @keyframes pupil-twitch { 0% { transform: translate(-1.5px, 1px) } 50% { transform: translate(1.5px, -1px) } 100% { transform: translate(-1px, -1px) } }
-  @keyframes uvula-buzz { from { transform: rotate(-14deg) scaleY(0.94) } to { transform: rotate(14deg) scaleY(1.08) } }
-  @keyframes spit-spray { 0% { transform: scale(0.6); opacity: 0 } 25% { opacity: 1 } 100% { transform: translateY(-6px) scale(1.22); opacity: 0 } }
   @keyframes fury-flash { 0% { opacity: 1; transform: scale(0.96) } 100% { opacity: 0.45; transform: scale(1.08) } }
   @keyframes vein-throb { from { transform: scale(0.9) } to { transform: scale(1.18) } }
   @keyframes sweat-drop { 0%, 100% { transform: translateY(0); opacity: 0.9 } 50% { transform: translateY(3px); opacity: 1 } }
@@ -1800,5 +1811,24 @@ dialog .about p {
 .asks button { transition: transform .12s ease-out, background-color .14s }
 .asks button:active:not(:disabled) { transform: translateY(2px) }
 @media (max-height: 605px) {
-  .table[data-daily] .board { --tile: 32px }
+  .table[data-daily] .board { --tile: 30px; --gap: 4px }
+  .day-event { padding: 1px 0; background: none; box-shadow: none; border: none; justify-content: center }
+  .day-event strong { padding: 2px 8px }
+  .day-event span { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%) }
 }
+
+/* Last resort for the two fitting rooms when the browser has no canvas. */
+.illustrated-preview {
+  grid-area: sightline;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 0;
+  min-width: 0;
+  padding-block: 12px 56px;
+  gap: 6px;
+  background: radial-gradient(ellipse closest-side, #ffda7a75, transparent);
+}
+.shop-page .illustrated-preview { padding-top: 72px }
+.illustrated-preview > svg { height: 100%; max-width: 65%; min-width: 0 }
+.illustrated-preview > svg:not(.player-portrait) { height: 65%; max-width: 32% }

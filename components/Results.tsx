@@ -1,13 +1,20 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { RememberChoice } from '@/components/Privacy'
 import type { Calls } from '@/lib/calls'
-import { evaluateChallenges, shareDramaLine } from '@/lib/challenges'
+import {
+  activeChallenges,
+  advanceGoals,
+  evaluateChallenges,
+  dailyChallenges,
+  shareDramaLine,
+} from '@/lib/challenges'
 import { points, totalOf } from '@/lib/copy'
-import { today, untilNextWord, wordNumber } from '@/lib/days'
+import { addDays, today, untilNextWord, wordNumber } from '@/lib/days'
 import { eventOn } from '@/lib/events'
 import { creditRage } from '@/lib/shop'
 import { streakOn, type Tally } from '@/lib/tally'
 import type { View } from '@/lib/types'
+import { useGoalProgress } from './Goals'
 import { Leaderboard } from './Leaderboard'
 import { AnswerTiles, Mark } from './Menu'
 import { DailyReward } from './Rewards'
@@ -33,19 +40,35 @@ export function Results({ view, tally, rageQuits, calls, record, onAgain, onNoAp
   const [owesApology, setOwesApology] = useState(false)
   const actions = useRef<HTMLDivElement>(null)
   const persistShop = useShopPersistence()
-
+  const { progress, persist } = useGoalProgress(view.day)
+  // Once shown, freeze the pair this board was scored against. A different tab
+  // can finish another round and change the active goals while this card is open.
+  const [played, setPlayed] = useState<typeof progress>(null)
+  const round = played ?? progress
   const challenges = useMemo(
-    () => (view.daily ? evaluateChallenges(view, calls, rageQuits) : []),
-    [view, calls, rageQuits],
+    () => evaluateChallenges(view, calls, rageQuits, round ?? undefined),
+    [view, calls, rageQuits, round],
   )
   const challengeBonus = challenges.reduce((sum, c) => sum + (c.done ? c.reward : 0), 0)
+  const scored = progress?.last?.id === view.id
+  const nextGoals = scored ? activeChallenges(view.day, progress) : []
+  const fresh = nextGoals.filter(goal => !challenges.some(item => item.id === goal.id))
 
   useEffect(() => {
-    if (!view.daily) return
-    for (const item of challenges) {
-      if (item.done) creditRage(`challenge:${view.day}:${item.id}`, item.reward, persistShop)
+    if (!progress || played) return
+    setPlayed(progress)
+    if (!challengeBonus) return
+    // Guest wallets are in memory. Reapply the receipt once on reload without rerolling goals.
+    if (view.daily) {
+      // Retain existing per-goal Daily receipts across the upgrade.
+      for (const item of challenges) {
+        if (item.done) creditRage(`challenge:${view.day}:${item.id}`, item.reward, persistShop)
+      }
+    } else {
+      creditRage(`challenge:${view.id}`, challengeBonus, persistShop)
     }
-  }, [view.daily, view.day, challenges, persistShop])
+    if (!scored) advanceGoals(view.day, challenges.filter(c => c.done).map(c => c.id), persist, view.id)
+  }, [view.id, view.day, view.daily, challenges, challengeBonus, persistShop, persist, progress, played, scored])
 
   // On a phone the card starts below the bottom of the screen.
   useEffect(() => {
@@ -91,16 +114,15 @@ export function Results({ view, tally, rageQuits, calls, record, onAgain, onNoAp
       <p>{view.clue}</p>
       {view.wild && <p className="wild-reveal">Your wild letter was <strong>{view.wild.toUpperCase()}</strong>.</p>}
       {record && <strong className="bluff-record">{record}</strong>}
-      {challenges.length > 0 && (
-        <ul className="results-challenges" aria-label="Daily challenges">
-          {challenges.map((item) => (
-            <li key={item.id} data-done={item.done || undefined}>
-              <span>{item.done ? '✓' : '○'} {item.goal}</span>
-              <b>{item.done ? `+🔥 ${item.reward}` : `🔥 ${item.reward}`}</b>
-            </li>
-          ))}
-        </ul>
-      )}
+      <ul className="results-challenges" aria-label="Round goals">
+        {challenges.map(item => (
+          <li key={item.id} data-done={item.done || undefined}>
+            <span>{item.done && <Mark name="check" />}{item.goal}</span>
+            <b>{item.done ? `+${item.reward} Heat` : 'Missed'}</b>
+          </li>
+        ))}
+      </ul>
+      {fresh.length > 0 && <p className="goals-shuffled">Next round · {fresh[0].goal}</p>}
       <div className="actions" ref={actions}>
         <button type="button" className="primary" onClick={again} disabled={busy}>
           {owesApology ? 'Sorry, Norm' : view.daily ? 'Play practice' : 'Next word'}
@@ -108,9 +130,6 @@ export function Results({ view, tally, rageQuits, calls, record, onAgain, onNoAp
         <button type="button" onClick={share} aria-live="polite">
           <Mark name={copied ? 'check' : 'share'} />{copied ? 'Copied!' : 'Share'}
         </button>
-      </div>
-      <div className="results-shop">
-        <ShopButton initialTab="powerups" />
       </div>
       {manual && (
         <label>Copy your result
@@ -141,25 +160,32 @@ export function Results({ view, tally, rageQuits, calls, record, onAgain, onNoAp
       {view.daily && tally && <DailyReward best={tally.best} streak={streakOn(tally, view.day)} />}
       <RememberChoice kind="stats" />
       {view.daily && <Leaderboard view={view} />}
-      <dl>
-        {view.score.map(({ label, points: amount }) => (
-          <div key={label}>
-            <dt>{label}</dt>
-            <dd>{points(amount)}</dd>
+      <details className="heat-details">
+        <summary>Heat breakdown</summary>
+        <dl>
+          {view.score.map(({ label, points: amount }) => (
+            <div key={label}>
+              <dt>{label}</dt>
+              <dd>{points(amount)}</dd>
+            </div>
+          ))}
+          {challengeBonus > 0 && <div><dt>Goals</dt><dd>+{challengeBonus}</dd></div>}
+          <div className="total">
+            <dt>Heat this game</dt>
+            <dd>{points(totalOf(view) + challengeBonus)}</dd>
           </div>
-        ))}
-        <div className="total">
-          <dt>Heat this game</dt>
-          <dd>{points(totalOf(view))}</dd>
-        </div>
-        {tally && (
-          <div>
-            <dt>All your Heat</dt>
-            <dd>{points(tally.total)}</dd>
-          </div>
-        )}
-      </dl>
-      <a className="results-friends" href="/friends"><Mark name="people" /> Friends <Mark name="arrow" /></a>
+          {tally && (
+            <div>
+              <dt>Lifetime game scores</dt>
+              <dd>{points(tally.total)}</dd>
+            </div>
+          )}
+        </dl>
+      </details>
+      <div className="result-links">
+        <a className="results-friends" href="/friends"><Mark name="people" /> Friends</a>
+        <ShopButton initialTab="powerups" />
+      </div>
     </section>
   )
 }
@@ -186,10 +212,13 @@ function NextWord({ day }: { day: string }) {
       </p>
     )
   }
+  const tomorrow = addDays(day, 1)
+  const event = eventOn(tomorrow)
   return (
-    <p className="next-word">
-      New word in <time>{clock(untilNextWord(now))}</time>
-    </p>
+    <div className="next-word">
+      <p>Next Daily in <time>{clock(untilNextWord(now))}</time></p>
+      <p>{event ? <><b>{event.name}</b> · {event.rule}</> : <>Tomorrow’s goal · {dailyChallenges(tomorrow)[0].goal}</>}</p>
+    </div>
   )
 }
 

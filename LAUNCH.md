@@ -1,6 +1,6 @@
 # Launch Angry Words
 
-[Angry Words](https://angry-words.vercel.app) already runs on Vercel Pro. The project deploys from `main` in [DynamicCodes999/angry-words](https://github.com/DynamicCodes999/angry-words). Google sign-in, Neon, Upstash and the admin dashboard are connected. AdSense serving is off and the publisher and ad unit IDs are still unset. Stripe is in a separate test sandbox.
+[Angry Words](https://angrywords.io) already runs on Vercel Pro. The project deploys from `main` in [DynamicCodes999/angry-words](https://github.com/DynamicCodes999/angry-words). Google sign-in, Neon, Upstash and the admin dashboard are connected. The AdSense publisher ID is configured for review. Keep serving off until Google marks the site Ready and you have configured display units. Stripe is in a separate test sandbox.
 
 ## 1. Send the game to GitHub
 
@@ -54,7 +54,7 @@ Use the existing Angry Words project, Firebase app and databases. Keep `SESSION_
 1. In the Vercel project’s **Environment Variables**, check `PRIVACY_OPERATOR` and `PRIVACY_CONTACT_EMAIL`. These are already set and appear publicly on `/privacy`. Keep the mailbox monitored. An empty or invalid email hides the link. The fallback name is Angry Words.
 2. Redeploy, visit `/privacy` on the live domain and check both fields, the mail link, providers, data uses, retention and legal bases. Confirm the notice fits your audience and any other services enabled in the hosting dashboard before launch. Update the effective date and version the choices key if purposes change.
 3. Try a fresh browser. The Daily menu and Hot Head should open without a popup. Game cookies and a per-tab room reference let players resume. Local stats and player saves start off. Use the **Settings** gear to opt into each save separately. The **Privacy settings** link opens the same controls. Turning a save off clears that copy from local storage. Earlier local saves remain untouched until the player opts in or clears site data.
-4. Check **Privacy settings** in another tab. Choices apply across tabs on the same origin and expire independently after 180 days. A player can refuse ads and still save a streak. The ad invitation appears only on an eligible Daily menu when serving is enabled. When configured, Google Analytics has a separate opt-in on the solo page.
+4. Check **Privacy settings** in another tab. Choices apply across tabs on the same origin and expire independently after 180 days. A player can refuse ads and still save a streak. The ad switch appears in Settings in supported regions when serving is enabled. It starts off. When configured, Google Analytics has a separate opt-in on the solo page.
 
 ## 4. Connect Google AdSense
 
@@ -76,26 +76,27 @@ AdSense pays the publisher for eligible ad activity. Stripe handles the separate
 
 ### Stage B. Enable manual placements after approval
 
-1. In **AdSense → Ads → By ad unit → Display ads**, name the first unit `Angry Words Results`, choose **Responsive**, then **Save and get code**. Copy the ten digits from `data-ad-slot`. Repeat with a unique name for each additional placement. See [Google’s display unit guide](https://support.google.com/adsense/answer/9274025?hl=en).
-2. Start with the results placement for phone and desktop. In Vercel Production keep the publisher ID from Stage A, add `NEXT_PUBLIC_ADSENSE_BOTTOM` using your actual slot ID, for example `1234567890`, and set `ADSENSE_ENABLED` to `true`. Leave unused variables unset. Save and redeploy.
+1. Wait for **AdSense → Sites → angrywords.io → Ready**. Leave [Auto ads](https://support.google.com/adsense/answer/9305577?hl=en) off, including anchors and overlays. Manual placements control the distance from the keyboard.
+2. Open **Ads → By ad unit → Display ads**. Create a **Responsive** unit for each row below. Copy only the digits from each `data-ad-slot` into the matching variable in **Vercel → angry-words → Settings → Environment Variables → Production**. Do not paste Google's script into the layout. See [Google’s display unit guide](https://support.google.com/adsense/answer/9274025?hl=en) and [responsive sizing instructions](https://support.google.com/adsense/answer/9183363?hl=en).
 
-| Variable | Where it can appear |
-| --- | --- |
-| `NEXT_PUBLIC_ADSENSE_BOTTOM` | Below completed solo results at widths of 345 px and up. The space is 320 × 50 through 760 px, then 728 × 90. |
-| `NEXT_PUBLIC_ADSENSE_LEFT` | Left of the solo board, 160 × 600, on screens at least 1,131 px wide |
-| `NEXT_PUBLIC_ADSENSE_RIGHT` | Right of the same board at the same size. Only one side shows per page. |
-| `NEXT_PUBLIC_ADSENSE_TOP` | Optional 728 × 90 above solo play on screens at least 1,131 × 1,180 px |
+| Unit name | Vercel variable | Space reserved in Daily and Practice |
+| --- | --- | --- |
+| Desktop left | `NEXT_PUBLIC_ADSENSE_LEFT` | 160 × 600 left of the board from 1,131 px |
+| Desktop right | `NEXT_PUBLIC_ADSENSE_RIGHT` | 160 × 600 right of the board from 1,131 px |
+| Desktop bottom | `NEXT_PUBLIC_ADSENSE_BOTTOM` | 728 × 90 after the footer from 761 px |
+| Mobile bottom | `NEXT_PUBLIC_ADSENSE_MOBILE` | 320 × 50 after the footer from 320 to 760 px |
 
-3. In a supported region, open the production site, choose **Settings → Allow Google ads → Save choices**, finish a Daily or practice game and scroll below the results. Check **AdSense → Reports** for requests. Never click your own ads. Approval does not guarantee an ad on every view or any level of earnings.
-4. Check that menus and Hot Head stay ad-free and the player can turn ads off in Settings. Keep manual units separated from controls. [Google recommends at least 150 px between ads and gameplay](https://support.google.com/adsense/answer/2768340?hl=en). To stop all new ad requests, set `ADSENSE_ENABLED=false` and redeploy.
+3. For separate reports, give each placement a different unit. To use one responsive bottom unit for both sizes, leave the mobile variable blank. Keep the publisher ID from Stage A, set `ADSENSE_ENABLED=true` in Production, then redeploy the updated code once. Setting it to `false` and redeploying stops new requests.
+4. On an eligible device choose **Settings → Allow Google ads → Save choices**, start a Daily or Practice game, and scroll down to the bottom. Both sides can show at once on wide screens. The banner scrolls with the page, keeping the controls clear and following [Google’s game spacing guidance](https://support.google.com/adsense/answer/2768340?hl=en) and [placement rules](https://support.google.com/adsense/answer/10734935). Test the results screen and rotate a phone. Menus, Shop, Locker and Hot Head have no placements.
+5. Check **AdSense → Reports** for requests. Never click your own ads. An eligible slot only requests an ad when it comes into view. Google may leave it empty. Confirm that switching ads off in Settings stops serving.
 
 **If a slot stays blank**, check the current Production deployment, region, consent, viewport, browser blockers and AdSense site status. Check `/api/billing/status` in the same browser. If `allowAds` is false or the request fails, the app keeps ads off to protect ad-free players. Development and Preview never request live ads.
 
 The game requests [non-personalized ads](https://support.google.com/adsense/answer/7670312?hl=en) only after opt-in in the US, Canada, Australia and New Zealand. Global Privacy Control, unknown countries and an active Hot Head seat in that tab block ads. Keep the existing region limits. The game’s settings are separate from a [Google-certified consent management platform](https://support.google.com/adsense/answer/13554116?hl=en). Review consent requirements and implement the appropriate controls before expanding coverage.
 
-## 5. Find the better placement
+## 5. Compare placements
 
-Once the results unit works, test separate left and right units of the same size. Each consenting, eligible page gets one randomly chosen side, split 50/50. Playing another round or resizing the window does not reroll the assignment. The game never sends scores, guesses or room names to a model to set difficulty.
+Use the unit names in AdSense Reports to compare each position. The desktop rails now appear together when there is space. The game does not refresh a unit after each guess.
 
 - Compare both ad units over the same complete weeks. Look at **estimated earnings per 1,000 ad requests** (earnings × 1,000 ÷ requests), coverage and [Active View viewability](https://support.google.com/adsense/answer/4510652?hl=en). [Impression RPM](https://support.google.com/adsense/answer/190515?hl=en) alone misses unfilled requests.
 - Keep other placements unchanged while testing. A few high-paying impressions can distort a small sample. Check whether the same side keeps winning across multiple weeks. Leave only the stronger unit ID configured to direct the full eligible audience there.

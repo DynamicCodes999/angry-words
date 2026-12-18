@@ -52,6 +52,9 @@ export type Move = { type: 'guess'; word: string } | { type: 'hint' } | { type: 
 /** Rubber duck's index in HECKLES. */
 export const DUCK = 2
 
+/** Casual bot turns have a shorter fuse than long human turns. Milliseconds. */
+export const BOT_CLOCK = 8_000
+
 /** Hot Head: friends pass Norm around until he blows up on someone. */
 export type PartyPlayer = {
   outfit: Outfit

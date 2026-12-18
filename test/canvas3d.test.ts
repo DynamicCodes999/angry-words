@@ -3,6 +3,65 @@ import { test, type TestContext } from 'node:test'
 import * as THREE from 'three'
 import { canvas3d } from '../components/canvas3d.ts'
 import { batchStatic, paint, part } from '../components/sculpt.ts'
+import { stageSize } from '../components/stageRenderer.ts'
+import { stageClock } from '../components/stageClock.ts'
+
+test('Norm covers supersample both standard and high density displays within the render budget', () => {
+  for (const [width, height, dpr, compact] of [[267, 261, 3, true], [520, 507, 1, false]] as const) {
+    const cover = stageSize(width, height, dpr, compact, true, false, 'cover')
+    const original = stageSize(width, height, dpr, compact, true, false)
+    assert.ok(cover.w > original.w && cover.h > original.h)
+    const cpu = stageSize(width, height, dpr, compact, true, true, 'cover')
+    assert.ok(cpu.w > width * 0.8 && cpu.w * cpu.h < 201_000)
+  }
+  for (const compact of [true, false]) {
+    const { w, h } = stageSize(3840, 2160, 3, compact, true, false, 'cover')
+    assert.ok(w * h <= (compact ? 500_000 : 1_600_000) + w + h)
+  }
+})
+
+test('stage cadence holds steady despite fractional display refreshes and small timing variations', () => {
+  for (const hz of [60, 90, 120, 144]) {
+    const paint = stageClock()
+    let frames = 0
+    for (let tick = 0; tick < hz * 5; tick++) {
+      const stamp = tick * 1000 / hz + Math.sin(tick) * 0.25
+      if (paint(stamp, 1000 / 30)) frames++
+    }
+    assert.equal(frames, 150)
+  }
+})
+
+test('a fresh pose can render immediately without catch-up bursts after a long stall', () => {
+  const paint = stageClock()
+  assert.ok(paint(0, 50))
+  assert.equal(paint(10, 50), false)
+  assert.ok(paint(15, 50, true))
+  assert.equal(paint(50, 50), false)
+  assert.ok(paint(65, 50))
+  assert.ok(paint(2000, 50))
+  assert.equal(paint(2010, 50), false)
+  assert.ok(paint(2050, 50))
+})
+
+test('shop and locker oversample phone previews while preserving the gameplay budgets', () => {
+  const gpu = stageSize(390, 477, 3, true, false, false, 'preview')
+  const cpu = stageSize(390, 477, 3, true, false, true, 'preview')
+  assert.ok(gpu.w > cpu.w && cpu.w > 390)
+  assert.ok(gpu.h > cpu.h && cpu.h > 477)
+  assert.deepEqual(stageSize(390, 477, 3, true, false, false), { w: 390, h: 477 })
+  assert.deepEqual(stageSize(390, 477, 3, true, false, true), { w: 281, h: 343 })
+  assert.deepEqual(stageSize(80, 80, 1, true, true, true), { w: 160, h: 160 })
+
+  for (const compact of [true, false]) {
+    for (const software of [true, false]) {
+      const { w, h } = stageSize(3840, 2160, 3, compact, false, software, 'preview')
+      const budget = software ? (compact ? 380_000 : 900_000) : compact ? 950_000 : 3_000_000
+      assert.ok(Math.abs(w * h - budget) <= w + h, 'within one row and column of the budget')
+      assert.ok(Math.abs(w - h * 16 / 9) < 1.5, 'preserves the aspect ratio')
+    }
+  }
+})
 
 // Only stand in for the browser's pixel storage. Three projects real meshes.
 function surface(t: TestContext) {
@@ -103,6 +162,9 @@ test('software rasterizer caches static backdrop and invalidates on tint or came
   camera.position.z = 3
   const mat = new THREE.MeshBasicMaterial({ color: '#0000ff' })
   const deck = new THREE.Mesh(new THREE.PlaneGeometry(4, 4), mat)
+  // Visibility is read when rasterizing this mesh, never when copying cached pixels.
+  let draws = 0
+  Object.defineProperty(mat, 'visible', { get() { draws++; return true } })
   deck.userData.staticBackdrop = true
   deck.userData.staticTint = true
   const actor = new THREE.Mesh(new THREE.PlaneGeometry(1, 1), new THREE.MeshBasicMaterial({ color: '#ff0000' }))
@@ -116,10 +178,23 @@ test('software rasterizer caches static backdrop and invalidates on tint or came
   actor.position.set(0, 0, -5)
   output.render(scene, camera)
   assert.deepEqual(output.pixel(8, 8), [0, 0, 255, 255])
+  assert.equal(draws, 1)
   // Tint change must invalidate the static cache.
   mat.color.set('#00ff00')
   output.render(scene, camera)
   assert.deepEqual(output.pixel(8, 8), [0, 255, 0, 255])
+  assert.equal(draws, 2)
+  camera.position.x = 0.1
+  output.render(scene, camera)
+  assert.equal(draws, 3)
+  camera.fov = 43
+  camera.updateProjectionMatrix()
+  output.render(scene, camera)
+  output.render(scene, camera)
+  assert.equal(draws, 4)
+  output.resize(16, 20)
+  output.render(scene, camera)
+  assert.equal(draws, 5)
 })
 
 test('batchStatic merges matching static sibling meshes and keeps mirrored meshes intact', () => {

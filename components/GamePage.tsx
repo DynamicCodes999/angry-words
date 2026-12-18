@@ -1,22 +1,23 @@
 import { headers } from 'next/headers'
 import { adSettings } from '@/lib/ads'
-import { adRegion } from '@/lib/adRegion'
 import { PrivacyLinks } from './Privacy'
 import { AdSlots } from './AdSlot'
 import { BillingGate } from './RemoveAds'
 import { PlayAnalytics } from './PlayAnalytics'
 
 export async function GamePage({ children }: { children: React.ReactNode }) {
-  const { enabled, autoAds, client, units } = adSettings(process.env)
+  const { enabled, client, units } = adSettings(process.env)
   const request = await headers()
   const nonce = request.get('x-nonce') ?? undefined
-  const eligible = (enabled || autoAds) && adRegion(request, process.env.VERCEL === '1') === 'available'
+  const eligible = enabled && request.get('x-ads-eligible') === '1'
   return (
-    <div className="page">
+    <div className="page solo-page">
       <PlayAnalytics />
-      <BillingGate ads={eligible && client && <AdSlots client={client} units={units} nonce={nonce} />}>
-        {children}
-      </BillingGate>
+      {eligible && client ? (
+        <BillingGate ads={<AdSlots client={client} units={units} nonce={nonce} />}>
+          {children}
+        </BillingGate>
+      ) : children}
       <PrivacyLinks />
     </div>
   )

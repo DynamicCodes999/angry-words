@@ -21,6 +21,7 @@ import {
 import type { ConMood } from './conModel'
 import { useBestStreak } from './Customize'
 import { Mark } from './Menu'
+import { PlayerPortrait } from './PlayerPortrait'
 import { usePrivacy } from './Privacy'
 import { useShop, useShopPersistence } from './Shop'
 import type { PreviewItem, ShopCue, ShopTab, ShopWorld } from './shopWorld'
@@ -29,21 +30,21 @@ import { SoundButton } from './SoundButton'
 import { InstagramButton } from './InstagramButton'
 
 const TAB_QUIPS: Record<ShopTab, string> = {
-  gear: "Try it on. Looks good on you.",
-  traps: "Pick a trap. Ranked bans the cheap ones.",
-  powerups: "Norm hates when people buy these.",
+  gear: "Try it on. The mirror’s free.",
+  traps: "For Ranked, stick to duck, ink or quake.",
+  powerups: "Norm asked me to stop selling these.",
 }
 
 const SALE_QUIPS = [
-  "Sold. No refunds, no receipts.",
-  "Pleasure doing business.",
-  "All yours. Tell nobody.",
-  "Good pick. Cash only next time too.",
+  "Sold. I’ll put the Heat somewhere safe.",
+  "There goes my favorite one.",
+  "All yours. You didn’t get it from me.",
+  "I was saving that for myself.",
 ]
 
 const STINGY_QUIPS = [
   "Not enough Heat. Go win a round.",
-  "No credit. Come back with more Heat.",
+  "You’re short on Heat. I can wait.",
 ]
 
 /** Hand-inked cartoon preview thumbnail icons for every item in Conrad's Legit Shop. */
@@ -217,6 +218,20 @@ export function ShopIcon({ kind }: { kind: string }) {
   }
 }
 
+/** Still show the selected outfit and item if the scene chunk or both
+ * canvas renderers are unavailable. This path needs neither canvas nor GPU. */
+export function IllustratedPreview({ outfit, angle, item }: { outfit: Outfit; angle: number; item?: PreviewItem }) {
+  return (
+    <div className="illustrated-preview" role="status">
+      <span className="sr-only">3D unavailable. Showing an illustrated preview.</span>
+      {item ? <ShopIcon kind={item} /> : <>
+        <PlayerPortrait outfit={outfit} back={Math.abs(angle) > 90} />
+        {!!outfit.shopGear && <ShopIcon kind={`gear:${outfit.shopGear}`} />}
+      </>}
+    </div>
+  )
+}
+
 function ShopStage(cue: ShopCue) {
   const box = useRef<HTMLDivElement>(null)
   const world = useRef<ShopWorld | null>(null)
@@ -259,13 +274,83 @@ function ShopStage(cue: ShopCue) {
     world.current?.show(latest.current)
   }, [tab, outfit, previewItem, angle, mood, reactAt, saleAt])
 
+  if (attempt >= 2) {
+    return <IllustratedPreview outfit={outfit} angle={angle} item={tab === 'gear' ? undefined : previewItem} />
+  }
+
   return (
     <div className="shop-world" ref={box} data-ready={ready ? '' : undefined} aria-hidden="true" />
   )
 }
 
+/** Both the showroom and the locker use the same turntable controls. */
+export function PreviewRotation({ className, label, angle, setAngle }: {
+  className: string; label: string; angle: number; setAngle: (angle: number) => void
+}) {
+  const drag = useRef({ x: 0, angle: 0 })
+  return (
+    <div
+      className={className}
+      tabIndex={0}
+      role="slider"
+      aria-label={label}
+      aria-valuemin={-180}
+      aria-valuemax={180}
+      aria-valuenow={angle}
+      aria-valuetext={`${angle} degrees`}
+      onPointerDown={e => {
+        if (!e.isPrimary || e.button !== 0) return
+        e.currentTarget.setPointerCapture(e.pointerId)
+        drag.current = { x: e.clientX, angle }
+      }}
+      onPointerMove={e => {
+        if (!e.currentTarget.hasPointerCapture(e.pointerId)) return
+        const deg = drag.current.angle + (e.clientX - drag.current.x) * 1.4
+        setAngle(Math.round(deg - 360 * Math.floor((deg + 180) / 360)))
+      }}
+      onKeyDown={e => {
+        const steps: Record<string, number> = {
+          Home: -180, End: 180, ArrowLeft: angle - 15, ArrowDown: angle - 15,
+          ArrowRight: angle + 15, ArrowUp: angle + 15, PageUp: angle + 45, PageDown: angle - 45,
+        }
+        if (!Object.hasOwn(steps, e.key)) return
+        e.preventDefault()
+        setAngle(Math.max(-180, Math.min(180, steps[e.key])))
+      }}
+    />
+  )
+}
+
+export function CatalogTabs<T extends string>({ page, active, onSelect, items }: {
+  page: 'shop' | 'locker'
+  active: T
+  onSelect: (tab: T) => void
+  items: { id: T; label: string; count?: string }[]
+}) {
+  return (
+    <div className={`${page}-tabs`} role="tablist" aria-label={page === 'shop' ? 'Shop categories' : 'Locker sections'}>
+      {items.map(({ id, label, count }, index) => (
+        <button type="button" role="tab" key={id} id={`${page}-tab-${id}`} aria-controls={`${page}-items`}
+          aria-selected={id === active} tabIndex={id === active ? 0 : -1} onClick={() => onSelect(id)}
+          onKeyDown={event => {
+            const last = items.length - 1
+            const next = event.key === 'Home' ? 0 : event.key === 'End' ? last
+              : event.key === 'ArrowRight' ? (index + 1) % items.length
+              : event.key === 'ArrowLeft' ? (index + last) % items.length : null
+            if (next === null) return
+            event.preventDefault()
+            document.getElementById(`${page}-tab-${items[next].id}`)?.focus()
+            onSelect(items[next].id)
+          }}>
+          {label}{count && <span className="tab-count">{count}</span>}
+        </button>
+      ))}
+    </div>
+  )
+}
+
 export function ShopPage({ from, initialTab = 'gear' }: { from?: string; initialTab?: ShopTab }) {
-  const { choices, ready: privacyReady, storageAvailable } = usePrivacy()
+  const { choices, ready: privacyReady, storageAvailable, documentAllowsAds } = usePrivacy()
   const best = useBestStreak()
   const persistShop = useShopPersistence()
   const persistPlayer = privacyReady && storageAvailable && choices.player
@@ -280,9 +365,8 @@ export function ShopPage({ from, initialTab = 'gear' }: { from?: string; initial
   const [mood, setMood] = useState<ConMood>('idle')
   const [reactAt, setReactAt] = useState(0)
   const [saleAt, setSaleAt] = useState(0)
-  const [quip, setQuip] = useState("Need something? Don't ask where it came from.")
+  const [quip, setQuip] = useState("Come on in. Norm thinks this is a broom closet.")
   const counter = useRef(0)
-  const drag = useRef({ x: 0, angle: 0 })
 
   useEffect(() => {
     const parsed = readPlayerOutfit(persistPlayer)
@@ -341,7 +425,9 @@ export function ShopPage({ from, initialTab = 'gear' }: { from?: string; initial
       ? (SHOP_TRAPS.find(t => t.id === previewTrap)?.name ?? 'Duck trap')
       : (SHOP_POWERUPS.find(p => p.id === previewPowerup)?.name ?? 'Truth lens')
   const backHref = from === 'party' ? '/party' : from === 'locker' ? '/locker' : '/?menu=1'
-  const backLabel = from === 'party' ? 'Back to Hot Head' : from === 'locker' ? 'Back to Locker' : 'Back to Daily'
+  // A standalone dressing room has a stricter document policy than Daily.
+  const BackLink = backHref === '/?menu=1' && choices.ads && !documentAllowsAds ? 'a' : Link
+  const backLabel = from === 'party' ? 'Hot Head' : from === 'locker' ? 'Locker' : 'Daily'
 
   return (
     <main className="shop-page">
@@ -356,18 +442,17 @@ export function ShopPage({ from, initialTab = 'gear' }: { from?: string; initial
       />
 
       <header className="shop-topbar">
-        <Link className="shop-back" href={backHref}>
+        <BackLink className="shop-back" href={backHref} aria-label={`Back to ${backLabel}`}>
           <Mark name="back" />
           <span>{backLabel}</span>
-        </Link>
+        </BackLink>
         <div className="shop-top-right">
-          <Link className="shop-back" href={from === 'party' ? '/locker?from=party' : '/locker'}>
-            <span>Locker</span>
-          </Link>
+          {from !== 'locker' && (
+            <Link className="shop-back" href={from === 'party' ? '/locker?from=party' : '/locker'}>Locker</Link>
+          )}
           <span className="shop-wallet" aria-live="polite">
-            🔥 {points(shop.rage)} Heat
+            {points(shop.rage)} Heat
           </span>
-          <InstagramButton iconOnly />
           <SoundButton />
         </div>
       </header>
@@ -383,25 +468,7 @@ export function ShopPage({ from, initialTab = 'gear' }: { from?: string; initial
           <p className="sold-stamp" key={saleAt} aria-hidden="true">SOLD!</p>
         )}
 
-        <div
-          className="podium-spin"
-          tabIndex={0}
-          role="slider"
-          aria-label="Drag to rotate the 3D showcase on the podium"
-          aria-valuemin={-180}
-          aria-valuemax={180}
-          aria-valuenow={angle}
-          onPointerDown={e => {
-            if (!e.isPrimary || e.button !== 0) return
-            e.currentTarget.setPointerCapture(e.pointerId)
-            drag.current = { x: e.clientX, angle }
-          }}
-          onPointerMove={e => {
-            if (!e.currentTarget.hasPointerCapture(e.pointerId)) return
-            const deg = drag.current.angle + (e.clientX - drag.current.x) * 1.4
-            setAngle(Math.round(deg - 360 * Math.floor((deg + 180) / 360)))
-          }}
-        />
+        <PreviewRotation className="podium-spin" label="Rotate the 3D preview" angle={angle} setAngle={setAngle} />
 
         <div className="podium-hud">
           <span className="podium-label">{activeLabel}</span>
@@ -433,19 +500,13 @@ export function ShopPage({ from, initialTab = 'gear' }: { from?: string; initial
           <p className="ledger-sub">Cosmetics, traps, and power-ups. No refunds.</p>
         </div>
 
-        <div className="shop-tabs" role="tablist" aria-label="Shop categories">
-          <button type="button" role="tab" aria-selected={tab === 'gear'} onClick={() => switchTab('gear')}>
-            Cosmetics <span className="tab-count">{shop.gear.length}/{SHOP_GEAR.length}</span>
-          </button>
-          <button type="button" role="tab" aria-selected={tab === 'traps'} onClick={() => switchTab('traps')}>
-            Traps <span className="tab-count">{shop.traps.length}/{SHOP_TRAPS.length}</span>
-          </button>
-          <button type="button" role="tab" aria-selected={tab === 'powerups'} onClick={() => switchTab('powerups')}>
-            Power-Ups
-          </button>
-        </div>
+        <CatalogTabs page="shop" active={tab} onSelect={switchTab} items={[
+          { id: 'gear', label: 'Cosmetics', count: `${shop.gear.length}/${SHOP_GEAR.length}` },
+          { id: 'traps', label: 'Traps', count: `${shop.traps.length}/${SHOP_TRAPS.length}` },
+          { id: 'powerups', label: 'Power-ups' },
+        ]} />
 
-        <div className="ledger-scroll">
+        <div className="ledger-scroll" key={tab} role="tabpanel" id="shop-items" aria-labelledby={`shop-tab-${tab}`}>
           {tab === 'gear' && (
             <ul className="shop-list">
               {SHOP_GEAR.map((item) => {
@@ -487,7 +548,7 @@ export function ShopPage({ from, initialTab = 'gear' }: { from?: string; initial
                           setPreviewGear(nextId ?? 0)
                           sound.tap(4)
                           equipShopGear(nextId)
-                          setQuip(equipped ? "Took it off." : `${item.name} equipped.`)
+                          setQuip(equipped ? "Back to the old look, then." : `${item.name} equipped.`)
                         }}
                       >
                         {equipped ? 'Equipped ✓' : 'Equip'}
@@ -611,7 +672,7 @@ export function ShopPage({ from, initialTab = 'gear' }: { from?: string; initial
                       onClick={() => {
                         sound.tap(2)
                         setPreviewPowerup(item.id)
-                        setQuip(`${item.name}. Good against Norm.`)
+                        setQuip(`${item.name}. That’ll get on Norm’s nerves.`)
                       }}
                     >
                       <ShopIcon kind={item.id} />
@@ -621,7 +682,7 @@ export function ShopPage({ from, initialTab = 'gear' }: { from?: string; initial
                       onClick={() => {
                         sound.tap(2)
                         setPreviewPowerup(item.id)
-                        setQuip(`${item.name}. Good against Norm.`)
+                        setQuip(`${item.name}. That’ll get on Norm’s nerves.`)
                       }}
                     >
                       <span className="shop-card-title">
@@ -666,11 +727,11 @@ export function ShopPage({ from, initialTab = 'gear' }: { from?: string; initial
               })}
             </ul>
           )}
+          <p className="shop-note">
+            Earn Heat in Daily, Practice, and Hot Head. Turn on saved stats or player settings to keep your stuff.
+          </p>
+          <footer><InstagramButton /></footer>
         </div>
-
-        <p className="shop-note">
-          Earn Heat in Daily, Practice, and Hot Head. Turn on saved stats or player settings to keep your stuff.
-        </p>
       </aside>
     </main>
   )

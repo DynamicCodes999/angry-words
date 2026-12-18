@@ -40,6 +40,8 @@ export async function GET(request: Request) {
         }
       }
       let wake: ReturnType<typeof setTimeout> | undefined
+      let keystroke: ReturnType<typeof setTimeout> | undefined
+      let lastBotDraft = ''
       let asked = 0
       let online: string | undefined
       let authorized = false
@@ -49,6 +51,7 @@ export async function GET(request: Request) {
 
       async function refresh() {
         const mine = ++asked
+        clearTimeout(keystroke)
         const now = Date.now()
         const seen = await lookAt(code!, now, watcher)
         // A newer look is already on its way.
@@ -70,6 +73,25 @@ export async function GET(request: Request) {
         write(`data: ${JSON.stringify(seen.view)}\n\n`)
         clearTimeout(wake)
         if (seen.wakeAt) wake = setTimeout(() => refresh().catch(stop), seen.wakeAt - Date.now() + 30)
+
+        // The room clock still owns the submission. Stream only the prefix
+        // that's due, without reading Redis or replaying old keys on reconnect.
+        const typing = seen.typing
+        function typeNext() {
+          if (!typing || mine !== asked || done.signal.aborted) return
+          const step = typing(Date.now())
+          if (!step) return
+          if (step.draft) {
+            const payload = JSON.stringify(step.draft)
+            if (payload !== lastBotDraft) write(`event: draft\ndata: ${payload}\n\n`)
+            lastBotDraft = payload
+          }
+          if (step.nextAt !== undefined && !done.signal.aborted) {
+            keystroke = setTimeout(typeNext, Math.max(1, step.nextAt - Date.now()))
+          }
+        }
+        if (typing) typeNext()
+        else lastBotDraft = ''
       }
 
       async function pingHost() {
@@ -90,6 +112,7 @@ export async function GET(request: Request) {
         if (done.signal.aborted) return
         done.abort()
         clearTimeout(wake)
+        clearTimeout(keystroke)
         clearTimeout(end)
         clearInterval(ping)
         try {

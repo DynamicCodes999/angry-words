@@ -37,46 +37,48 @@ body:has(.locker-page) {
   display: flex;
   align-items: center;
   justify-content: space-between;
-  gap: 10px;
+  gap: 6px;
   pointer-events: none;
 }
 .locker-topbar > * { pointer-events: auto }
 
 .locker-back,
-.locker-shop-link {
+.locker-shop-link,
+.locker-heat {
   display: inline-flex;
   align-items: center;
-  gap: 7px;
-  padding: 8px 14px;
+  justify-content: center;
+  min-height: 44px;
+  gap: 4px;
+  padding: 6px clamp(6px, 2vw, 14px);
   background: #fff4d8;
   color: var(--ink);
   border: 2.5px solid var(--ink);
   border-radius: var(--wobble-small);
   box-shadow: 0 3px var(--ink);
-  font-size: clamp(14px, 1.5vw, 17px);
+  font-size: clamp(13px, 3.7vw, 16px);
+  line-height: 1.15;
   font-weight: 800;
   text-decoration: none;
   transition: transform .12s;
 }
-.locker-shop-link {
-  background: linear-gradient(180deg, #ffe26b, #ffb830);
-}
 .locker-back:hover,
-.locker-shop-link:hover { transform: translateY(-1px) }
+.locker-shop-link:hover { transform: translateY(-1px); background: #ffe8b0 }
+.locker-back:active,
+.locker-shop-link:active { transform: translateY(2px); box-shadow: 0 1px var(--ink) }
 .locker-back .mark { width: 18px; height: 18px }
 .locker-heat {
-  padding: 2px 7px;
-  background: #fffdf6;
-  border: 2px solid var(--ink);
-  border-radius: var(--wobble-small);
-  font-size: 0.85em;
+  background: linear-gradient(180deg, #ffe26b, #ffb830);
   font-variant-numeric: tabular-nums;
+  overflow-wrap: anywhere;
+  text-align: center;
 }
 
 .locker-top-right {
   display: flex;
   align-items: center;
-  gap: 8px;
+  gap: 6px;
+  min-width: 0;
 }
 
 .locker-sightline {
@@ -92,11 +94,6 @@ body:has(.locker-page) {
 }
 
 .locker-preview-banner {
-  position: absolute;
-  bottom: 46px;
-  left: 50%;
-  transform: translateX(-50%);
-  z-index: 3;
   display: inline-flex;
   align-items: center;
   gap: 10px;
@@ -112,6 +109,7 @@ body:has(.locker-page) {
 }
 .locker-preview-banner button {
   padding: 3px 10px;
+  min-height: 32px;
   font-size: 12.5px;
   font-weight: 850;
   background: var(--red);
@@ -122,8 +120,7 @@ body:has(.locker-page) {
 .locker-saved-pill {
   position: absolute;
   top: 8px;
-  left: 50%;
-  transform: translateX(-50%);
+  left: 0;
   z-index: 3;
   padding: 5px 14px;
   background: #c5f0cb;
@@ -152,6 +149,8 @@ body:has(.locker-page) {
   display: flex;
   align-items: center;
   gap: 8px;
+  max-width: 100%;
+  line-height: 1.2;
   pointer-events: auto;
 }
 .locker-label {
@@ -165,6 +164,8 @@ body:has(.locker-page) {
   font-weight: 850;
 }
 .locker-flip {
+  min-height: 40px;
+  flex: none;
   padding: 5px 12px;
   background: #fff8e4;
   color: var(--ink);
@@ -181,6 +182,7 @@ body:has(.locker-page) {
   display: flex;
   flex-direction: column;
   min-height: 0;
+  min-width: 0;
   overflow: hidden;
   background-color: #fffaf0;
   background-image: radial-gradient(#dbbd8a52 1px, transparent 1.3px);
@@ -212,7 +214,7 @@ body:has(.locker-page) {
 
 .locker-tabs {
   display: grid;
-  grid-template-columns: repeat(4, minmax(0, 1fr));
+  grid-template-columns: .68fr 1.27fr .9fr 1.15fr;
   gap: 5px;
   padding: 10px 10px 8px;
   border-bottom: 2px dashed #dec9a4;
@@ -222,9 +224,11 @@ body:has(.locker-page) {
   align-items: center;
   justify-content: center;
   flex-wrap: wrap;
-  gap: 3px;
-  padding: 7px 3px;
-  font-size: clamp(11.5px, 1.15vw, 13.5px);
+  gap: 2px 4px;
+  min-height: 44px;
+  padding: 4px 2px;
+  font-size: clamp(12px, 1.35vw, 14px);
+  overflow-wrap: anywhere;
   font-weight: 800;
   background: #fff3cf;
   box-shadow: 0 2px var(--ink);
@@ -232,8 +236,8 @@ body:has(.locker-page) {
 }
 .locker-tabs button[aria-selected='true'] { background: #ffda56 }
 .locker-tabs .tab-count {
-  font-size: 0.84em;
-  opacity: 0.8;
+  font-size: .88em;
+  font-weight: 650;
   font-variant-numeric: tabular-nums;
 }
 
@@ -241,10 +245,19 @@ body:has(.locker-page) {
   flex: 1 1 auto;
   min-height: 0;
   overflow-y: auto;
+  overflow-wrap: anywhere;
+  overscroll-behavior: contain;
   padding: 12px;
   scrollbar-width: thin;
   scrollbar-color: #9e7f63 transparent;
 }
+
+.locker-scroll footer {
+  display: flex;
+  justify-content: center;
+  margin-top: 8px;
+}
+.locker-scroll footer a { min-height: 44px; font-weight: 700 }
 
 .locker-look {
   display: grid;
@@ -315,6 +328,9 @@ body:has(.locker-page) {
   cursor: pointer;
 }
 .locker-palette label span {
+  position: relative;
+  overflow: hidden;
+  pointer-events: none;
   display: grid;
   place-items: center;
   width: 38px;
@@ -328,7 +344,18 @@ body:has(.locker-page) {
   rotate: -5deg;
   translate: 0 -2px;
 }
-.locker-palette label span svg {
+.locker-palette label input:focus-visible + span {
+  outline: 3px solid #2f6fd0;
+  outline-offset: 2px;
+}
+.locker-palette .locker-swatch {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+}
+.locker-palette label span .mark {
+  position: relative;
   width: 19px;
   height: 19px;
   background: #fff;
@@ -338,7 +365,7 @@ body:has(.locker-page) {
 
 .locker-accents > div {
   display: grid;
-  grid-template-columns: repeat(4, minmax(0, 1fr));
+  grid-template-columns: repeat(auto-fit, minmax(72px, 1fr));
   gap: 7px;
 }
 .locker-accents button {
@@ -425,6 +452,7 @@ body:has(.locker-page) {
   display: inline-flex;
   align-items: center;
   justify-content: center;
+  min-height: 40px;
   padding: 7px 12px;
   font-size: 13.5px;
   font-weight: 850;
@@ -477,7 +505,7 @@ body:has(.locker-page) {
   align-content: center;
   gap: 3px;
   min-height: 104px;
-  padding: 18px 6px 8px;
+  padding: 28px 4px 8px;
   background: #fffdf6;
   border: 2px dashed #b9a487;
   border-radius: var(--wobble-small);
@@ -504,8 +532,8 @@ body:has(.locker-page) {
   right: 3px;
   display: grid;
   place-items: center;
-  width: 21px;
-  height: 21px;
+  width: 26px;
+  height: 26px;
   padding: 0;
   font-size: 15px;
   font-weight: 900;
@@ -563,15 +591,46 @@ body:has(.locker-page) {
   text-align: center;
 }
 
-@media (max-width: 880px) {
+@media (max-width: 899px), (max-height: 600px) {
+  .locker-page {
+    grid-template-columns: minmax(0, 1fr) min(410px, 49%);
+    padding: max(8px, env(safe-area-inset-top)) max(10px, env(safe-area-inset-right)) max(12px, env(safe-area-inset-bottom)) max(10px, env(safe-area-inset-left));
+    gap: 8px;
+  }
+  .locker-head { padding: 6px }
+  .locker-head h1 { font-size: 20px }
+  .locker-head p { display: none }
+  .locker-tabs { padding: 6px 7px 8px; gap: 4px }
+  .locker-scroll { padding: 9px }
+  .locker-card { padding: 8px; gap: 7px }
+  .locker-action, .locker-buy-link { padding-inline: 7px; font-size: 12.5px }
+  .locker-label, .locker-flip { padding: 4px 8px; font-size: 12px }
+  .locker-preview-banner { padding: 3px 8px; gap: 6px; font-size: 12px }
+  .trap-loadout-box { padding: 8px }
+  .trap-loadout-grid { gap: 5px }
+}
+
+@media (max-width: 499px), (max-width: 549px) and (min-height: 481px), (max-width: 899px) and (orientation: portrait) {
   .locker-page {
     grid-template:
       'topbar' auto
-      'sightline' minmax(210px, 40dvh)
-      'panel' minmax(0, 1fr) / minmax(0, 1fr);
-    padding: max(8px, env(safe-area-inset-top)) 10px max(10px, env(safe-area-inset-bottom));
-    gap: 8px;
+      'sightline' minmax(0, .96fr)
+      'panel' minmax(0, 1.04fr) / minmax(0, 1fr);
   }
-  .locker-head { padding: 9px 12px 8px }
-  .locker-head p { display: none }
+  /* The camera uses the full canvas height for scale. End it just behind the panel. */
+  .locker-world { bottom: auto; height: calc(48dvh + 72px + env(safe-area-inset-top)) }
+}
+
+@media (max-height: 480px) {
+  .locker-head { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%) }
+  .locker-tabs { border: none; padding-bottom: 4px }
+}
+
+@media (min-width: 500px) and (max-width: 620px) and (max-height: 480px) {
+  .locker-page { grid-template-columns: minmax(0, 1fr) min(285px, 55%) }
+  .locker-scroll { padding: 4px }
+  .locker-card.has-thumb { padding-inline: 3px; gap: 4px }
+  .locker-tabs { padding-inline: 2px }
+  .locker-hud { gap: 3px }
+  .locker-preview-banner, .locker-flip, .locker-preview-banner button { padding-inline: 4px }
 }

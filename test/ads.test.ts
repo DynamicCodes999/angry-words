@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
-import { adSettings, chooseRail } from '../lib/ads.ts'
+import { adSettings, AD_SIZES } from '../lib/ads.ts'
 
 const live = {
   NODE_ENV: 'production',
@@ -21,12 +21,27 @@ test('ad requests require an explicit production opt-in, publisher and valid uni
   assert.equal(adSettings({}).enabled, false)
 })
 
-test('the desktop test splits evenly, using a single side if only one is available', () => {
-  for (let i = 0; i < 100; i++) {
-    const units = { left: '1234567890', right: '2345678901' }
-    assert.equal(chooseRail(units, i / 100), i < 50 ? 'left' : 'right')
-    assert.equal(chooseRail({ left: units.left }, i / 100), 'left')
-    assert.equal(chooseRail({ right: units.right }, i / 100), 'right')
-    assert.equal(chooseRail({}, i / 100), undefined)
-  }
+test('verification is independent from serving and a publisher ID alone cannot load ads', () => {
+  const review = { ...live, NEXT_PUBLIC_ADSENSE_BOTTOM: undefined, NEXT_PUBLIC_ADSENSE_TOP: '1234567890' }
+  assert.equal(adSettings(review).client, live.NEXT_PUBLIC_ADSENSE_CLIENT)
+  assert.equal(adSettings(review).enabled, false)
+  assert.equal(adSettings({ ...live, VERCEL: undefined }).enabled, false)
+  assert.equal(adSettings({ ...live, ADSENSE_ENABLED: undefined }).enabled, false)
+})
+
+test('each side has its own unit and both banner sizes fit the reserved layout', () => {
+  const { units } = adSettings({ ...live, NEXT_PUBLIC_ADSENSE_LEFT: '1111111111', NEXT_PUBLIC_ADSENSE_RIGHT: '2222222222', NEXT_PUBLIC_ADSENSE_MOBILE: ' 3333333333 ' })
+  assert.deepEqual(units, { left: '1111111111', right: '2222222222', bottom: '1234567890', mobile: '3333333333' })
+  assert.deepEqual(AD_SIZES, {
+    left: { width: 160, height: 600 }, right: { width: 160, height: 600 },
+    bottom: { width: 728, height: 90 }, mobile: { width: 320, height: 50 },
+  })
+})
+
+test('mobile can share a responsive bottom unit or be used alone, invalid IDs stay off', () => {
+  assert.equal(adSettings(live).units.mobile, live.NEXT_PUBLIC_ADSENSE_BOTTOM)
+  assert.equal(adSettings({ ...live, NEXT_PUBLIC_ADSENSE_MOBILE: 'bad' }).units.mobile, undefined)
+  const mobile = adSettings({ ...live, NEXT_PUBLIC_ADSENSE_BOTTOM: '', NEXT_PUBLIC_ADSENSE_MOBILE: '9876543210' })
+  assert.ok(mobile.enabled)
+  assert.equal(mobile.units.bottom, undefined)
 })

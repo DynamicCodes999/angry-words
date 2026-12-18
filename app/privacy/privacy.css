@@ -66,6 +66,7 @@
   margin: clamp(24px, 5vw, 45px) 0 19px;
 }
 
+.policy-title:not(:has(svg)) { grid-template-columns: minmax(0, 1fr) }
 .policy-title h1 {
   width: fit-content;
   font-size: clamp(25px, 8vw, 54px);

@@ -11,13 +11,12 @@ type Props = {
   refresh: number
   error?: string
   onJoin: (e: SyntheticEvent, listing: string) => void
-  onRankLoaded?: (profile: RankProfile) => void
 }
 
-export function PublicRooms({ busy, refresh, error, onJoin, onRankLoaded }: Props) {
+export function PublicRooms({ busy, refresh, error, onJoin }: Props) {
   const [tab, setTab] = useState<'rooms' | 'ranked'>('rooms')
   const [rooms, setRooms] = useState<PublicRoom[]>()
-  const [ranked, setRanked] = useState<{ me: RankProfile; top: RankedEntry[] }>()
+  const [ranked, setRanked] = useState<{ me: RankProfile; top: RankedEntry[] } | null>()
   const [failed, setFailed] = useState(false)
   const [retry, setRetry] = useState(0)
   const [pending, setPending] = useState(false)
@@ -43,11 +42,8 @@ export function PublicRooms({ busy, refresh, error, onJoin, onRankLoaded }: Prop
         setRooms(data.rooms)
         if (rankedRes?.ok) {
           const rankData = await rankedRes.json() as { me: RankProfile; top: RankedEntry[] }
-          if (!current.signal.aborted) {
-            setRanked(rankData)
-            onRankLoaded?.(rankData.me)
-          }
-        }
+          if (!current.signal.aborted) setRanked(rankData)
+        } else setRanked(null)
         setFailed(false)
       } catch {
         if (!current.signal.aborted) setFailed(true)
@@ -65,16 +61,23 @@ export function PublicRooms({ busy, refresh, error, onJoin, onRankLoaded }: Prop
       clearTimeout(timer)
       document.removeEventListener('visibilitychange', update)
     }
-  }, [refresh, retry, onRankLoaded])
+  }, [refresh, retry])
 
+  const me = ranked?.me
   return (
-    <aside className="public-rooms" aria-labelledby="public-title">
+    <aside className="public-rooms" aria-label="Rooms and rankings">
       <div className="public-heading">
-        <div className="board-tabs" role="tablist" aria-label="Hot Head board">
-          <button type="button" role="tab" id="public-title" aria-selected={tab === 'rooms'} onClick={() => setTab('rooms')}>
+        <div className="board-tabs" role="tablist" aria-label="Hot Head board" onKeyDown={e => {
+          if (!['ArrowLeft', 'ArrowRight', 'Home', 'End'].includes(e.key)) return
+          e.preventDefault()
+          const next = e.key === 'Home' ? 'rooms' : e.key === 'End' ? 'ranked' : tab === 'rooms' ? 'ranked' : 'rooms'
+          e.currentTarget.querySelector<HTMLButtonElement>(`#${next}-tab`)?.focus()
+          setTab(next)
+        }}>
+          <button type="button" role="tab" id="rooms-tab" aria-controls="rooms-panel" tabIndex={tab === 'rooms' ? 0 : -1} aria-selected={tab === 'rooms'} onClick={() => setTab('rooms')}>
             Rooms
           </button>
-          <button type="button" role="tab" aria-selected={tab === 'ranked'} onClick={() => setTab('ranked')}>
+          <button type="button" role="tab" id="ranked-tab" aria-controls="ranked-panel" tabIndex={tab === 'ranked' ? 0 : -1} aria-selected={tab === 'ranked'} onClick={() => setTab('ranked')}>
             Top Ranked
           </button>
         </div>
@@ -85,9 +88,9 @@ export function PublicRooms({ busy, refresh, error, onJoin, onRankLoaded }: Prop
         </button>
       </div>
       <span className="sr-only" role="status">{!failed && rooms && rooms.length > 0 ? `${rooms.length} public ${rooms.length === 1 ? 'room' : 'rooms'} open` : ''}</span>
-      {error && <p className="oops">{error}</p>}
-      {tab === 'rooms' ? (
-        failed || !rooms?.length ? (
+      {error && <p className="oops" role="alert">{error}</p>}
+      <div role="tabpanel" id="rooms-panel" aria-labelledby="rooms-tab" hidden={tab !== 'rooms'}>
+        {failed || !rooms?.length ? (
           <div className="empty-rooms" role="status">
             <OpenSeat />
             {failed ? <><strong>Can’t load rooms</strong><p>Try refreshing or join with a code.</p></> :
@@ -110,45 +113,49 @@ export function PublicRooms({ busy, refresh, error, onJoin, onRankLoaded }: Prop
               </li>
             ))}
           </ul>
-        )
-      ) : (
-        <div className="ranked-board">
-          {ranked?.me && (
-            <div className="my-rank-strip">
-              <span>Your rating</span>
-              <strong>
-                {ranked.me.rating}
-                <em className="tier-pill" data-tier={ranked.me.tier.id}>{ranked.me.tier.name}</em>
-              </strong>
-            </div>
-          )}
-          {!ranked ? (
-            <div className="empty-rooms" role="status"><strong>Loading rankings…</strong></div>
-          ) : !ranked.top.length ? (
-            <div className="empty-rooms" role="status">
-              <OpenSeat />
-              <strong>No ranked players yet</strong>
-              <p>Finish a <b>Ranked</b> Hot Head match to claim #1 on the board.</p>
-            </div>
-          ) : (
-            <ol className="ranked-list">
-              {ranked.top.map((entry) => (
-                <li key={`${entry.rank}-${entry.name}`}>
-                  <span className="rank-pos">#{entry.rank}</span>
-                  <div>
-                    <strong>{entry.name}{entry.streak && entry.streak >= 3 ? ` 🔥${entry.streak}` : ''}</strong>
-                    <small>
-                      <em className="tier-pill" data-tier={entry.tier.id}>{entry.tier.name}</em>
-                      {' '}{entry.wins}W-{entry.games - entry.wins}L
-                    </small>
-                  </div>
-                  <b className="rank-score">{entry.rating}</b>
-                </li>
-              ))}
-            </ol>
-          )}
-        </div>
-      )}
+        )}
+      </div>
+      <div role="tabpanel" id="ranked-panel" aria-labelledby="ranked-tab" hidden={tab !== 'ranked'}>
+        {me && (
+          <div className="my-rank-strip">
+            <strong>
+              Your rating {me.rating}
+              <em className="tier-pill" data-tier={me.tier.id}>{me.tier.name}</em>
+            </strong>
+            <span>
+              {me.games ? `${me.wins}W-${me.games - me.wins}L${me.rank ? ` · #${me.rank}` : ''}` : 'Unranked'}
+              {me.streak >= 3 && <span title={`${me.streak} Ranked wins in a row`}> 🔥{me.streak}</span>}
+            </span>
+          </div>
+        )}
+        {ranked === null || (!ranked && failed) ? (
+          <div className="empty-rooms" role="status"><strong>Can’t load rankings</strong><p>Try refreshing the board.</p></div>
+        ) : !ranked ? (
+          <div className="empty-rooms" role="status"><strong>Loading rankings…</strong></div>
+        ) : !ranked.top.length ? (
+          <div className="empty-rooms" role="status">
+            <OpenSeat />
+            <strong>No ranked players yet</strong>
+            <p>Finish a <b>Ranked</b> Hot Head match to claim #1 on the board.</p>
+          </div>
+        ) : (
+          <ol className="ranked-list" tabIndex={0} aria-label="Top ranked players">
+            {ranked.top.map((entry) => (
+              <li key={`${entry.rank}-${entry.name}`}>
+                <span className="rank-pos">#{entry.rank}</span>
+                <div>
+                  <strong>{entry.name}{entry.streak && entry.streak >= 3 ? ` 🔥${entry.streak}` : ''}</strong>
+                  <small>
+                    <em className="tier-pill" data-tier={entry.tier.id}>{entry.tier.name}</em>
+                    {' '}{entry.wins}W-{entry.games - entry.wins}L
+                  </small>
+                </div>
+                <b className="rank-score">{entry.rating}</b>
+              </li>
+            ))}
+          </ol>
+        )}
+      </div>
     </aside>
   )
 }

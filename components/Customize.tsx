@@ -15,6 +15,7 @@ import { Stage } from './Stage'
 export { SAVED_OUTFIT }
 
 type Props = {
+  onNavigate?: () => void
   outfit?: Outfit
   showPlayer?: boolean
   disabled: boolean
@@ -65,7 +66,7 @@ export function useBestStreak() {
   return useSyncExternalStore(watchBest, allowed ? readBest : noStreak, noStreak)
 }
 
-export function Customize({ outfit, showPlayer, disabled }: Props) {
+export function Customize({ outfit, showPlayer, disabled, onNavigate }: Props) {
   const href = '/locker?from=party'
   const content = (
     <>
@@ -80,15 +81,16 @@ export function Customize({ outfit, showPlayer, disabled }: Props) {
       <span>{showPlayer ? 'Locker' : 'Open locker'}</span>
     </>
   )
+  const classes = showPlayer ? 'link customize' : 'daily-return customize'
   if (disabled) {
     return (
-      <span className="link customize" aria-disabled="true">
+      <span className={classes} aria-disabled="true">
         {content}
       </span>
     )
   }
   return (
-    <Link className="link customize" href={href} aria-label="Open player locker">
+    <Link className={classes} href={href} onNavigate={onNavigate} aria-label="Open player locker">
       {content}
     </Link>
   )

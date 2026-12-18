@@ -1,10 +1,38 @@
 import * as THREE from 'three'
-import { INK } from './normArt'
-import { canvas3d } from './canvas3d'
+import { INK } from './normArt.ts'
+import { canvas3d } from './canvas3d.ts'
 
-/** Prefer the phone's hardware GPU; skip software WebGL (SwiftShader) and MSAA on phones. */
+type StageMode = 'game' | 'preview' | 'cover'
+
+/** Cap the number of shaded pixels as well as density, including on large tablets. */
+export function stageSize(
+  width: number, height: number, dpr: number,
+  compact: boolean, solo: boolean, software: boolean, mode: StageMode = 'game',
+) {
+  let budget: number, density: number
+  if (mode === 'cover') {
+    // Norm is the only model on the cover. Spend the extra pixels on the
+    // face and its ink even on standard-density laptop screens.
+    budget = software ? 200_000 : compact ? 500_000 : 1_600_000
+    density = software ? 2 : THREE.MathUtils.clamp(dpr, 1.35, 2.25)
+  } else if (mode === 'preview') {
+    // Supersample the software silhouettes too, within a tighter memory budget.
+    budget = software ? (compact ? 380_000 : 900_000) : compact ? 950_000 : 3_000_000
+    density = software ? 1.5 : Math.min(dpr, compact ? 1.75 : 2)
+  } else if (software) {
+    budget = solo ? 120_000 : compact ? 115_000 : 260_000
+    density = solo ? 2 : Math.min(dpr, compact ? 0.72 : 1)
+  } else {
+    budget = compact ? (solo ? 260_000 : 380_000) : 1_900_000
+    density = compact ? (solo ? 2 : Math.min(dpr, 1)) : Math.min(dpr, 2)
+  }
+  const ratio = Math.min(density, Math.sqrt(budget / (width * height)))
+  return { w: Math.max(1, Math.round(width * ratio)), h: Math.max(1, Math.round(height * ratio)) }
+}
+
+/** Smooth the ink on phones too, retrying without MSAA on constrained devices. */
 function webgl(compact: boolean, alpha: boolean) {
-  for (const antialias of compact ? [false] : [true, false]) {
+  for (const antialias of [true, false]) {
     const canvas = document.createElement('canvas')
     let context: WebGL2RenderingContext | null = null
     try {
@@ -25,7 +53,10 @@ function webgl(compact: boolean, alpha: boolean) {
   return null
 }
 
-export function stageRenderer(compact: boolean, solo: boolean, software: boolean, onFailure: () => void) {
+export function stageRenderer(
+  compact: boolean, solo: boolean, software: boolean, onFailure: () => void,
+  mode: StageMode = 'game',
+) {
   // The rooftop paints an opaque sky behind the scene, so skipping canvas alpha
   // avoids blending the full WebGL buffer against the page on every frame.
   const gl = software ? null : webgl(compact, solo)
@@ -64,14 +95,7 @@ export function stageRenderer(compact: boolean, solo: boolean, software: boolean
   function resize(width: number, height: number) {
     // Set both dimensions together to avoid allocating an intermediate
     // full-size back buffer on every orientation change.
-    const budget = cpu
-      ? (solo ? 120_000 : compact ? 115_000 : 260_000)
-      : compact ? (solo ? 260_000 : 380_000) : 1_900_000
-    const cap = cpu && !solo ? (compact ? 0.72 : 1) : compact && !solo ? 1 : 2
-    // Tiny un-antialiased previews need enough samples for the eyes and glasses.
-    const density = solo && (cpu || compact) ? 2 : devicePixelRatio
-    const ratio = Math.min(density, cap, Math.sqrt(budget / (width * height)))
-    const w = Math.max(1, Math.round(width * ratio)), h = Math.max(1, Math.round(height * ratio))
+    const { w, h } = stageSize(width, height, devicePixelRatio, compact, solo, !!cpu, mode)
     if (w === lastW && h === lastH) return
     lastW = w
     lastH = h
@@ -84,7 +108,10 @@ export function stageRenderer(compact: boolean, solo: boolean, software: boolean
     gl.render(scene, camera)
     // Keep the color and depth buffers while tracing the silhouette.
     const background = scene.background
+    const autoUpdate = scene.matrixWorldAutoUpdate
     scene.background = null
+    // The ink pass uses exactly the same transforms as the fill pass.
+    scene.matrixWorldAutoUpdate = false
     gl.autoClear = false
     scene.overrideMaterial = ink
     camera.layers.set(1)
@@ -94,6 +121,7 @@ export function stageRenderer(compact: boolean, solo: boolean, software: boolean
       camera.layers.set(0)
       scene.overrideMaterial = null
       scene.background = background
+      scene.matrixWorldAutoUpdate = autoUpdate
       gl.autoClear = true
     }
   }

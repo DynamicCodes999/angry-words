@@ -26,13 +26,15 @@ function outfit(body: THREE.Group, compact: boolean) {
   const sole = paint(INK)
   const skin = paint(SKIN)
   const green = paint(tie)
-  const seam = paint('#98877a', false)
+  const seam = paint('#735445', false)
   const stripe = paint('#9ddb75', false)
   const brass = paint('#ffc441')
   const arms = []
   const legs = []
   const stitch = paint('#be855f', false)
-  const fold = paint('#ded2c2', false)
+  const fold = paint('#ddccbd', false)
+  const creases = paint('#9c4c36', false)
+  const cuffCloth = paint('#fff3df', false)
   oval(body, pants, [43, 20, 32], [0, 47, 0], undefined, compact)
   part(body, sculpt([[37, 50, 29], [43, 52, 32], [43, 61, 32], [38, 63, 29]], 1, false, compact), leather)
   patch(body, brass, [0, 55, 32], [-8, -5], [-8, 5], [8, 5], [8, -5])
@@ -62,8 +64,9 @@ function outfit(body: THREE.Group, compact: boolean) {
     foot.rotation.y = side * 0.25
     part(foot, soleGeom, sole, [0, 0, 3])
     part(foot, shoeGeom, shoe, [0, 0, 3])
-    stroke(foot, stitch, 1.1, [-10, 15, 24], [-5, 15, 27], [2, 15, 28])
-    stroke(foot, stitch, 0.9, [-6, 20, 13], [0, 20.5, 15], [6, 20, 13])
+    // The toe seam wraps around the shoe. Bring it out past the trouser cuff.
+    stroke(foot, stitch, 0.85, [-14, 12, 26], [-8, 15, 28], [0, 16, 29], [8, 15, 28], [14, 12, 26])
+    stroke(foot, stitch, 1.1, [-7, 10, 32], [-4, 12, 32], [1, 12, 32])
     batchStatic(foot)
     legs.push({ leg, foot, side })
 
@@ -75,22 +78,33 @@ function outfit(body: THREE.Group, compact: boolean) {
     oval(shoulder, white, [16, 22, 17], [10, -6, 0], [0, 0, 0.56], compact)
     const cuff = group(shoulder, [16, -16, 0])
     cuff.rotation.z = 0.56
-    part(cuff, cuffGeom, white)
-    stroke(cuff, seam, 0.85, [-14, 3, 10], [0, 3, 18], [14, 3, 10])
+    part(cuff, cuffGeom, cuffCloth)
+    stroke(cuff, fold, 1, [-14.5, 3, 10.5], [-8, 3, 16.6], [0, 3, 18.6], [8, 3, 16.6], [14.5, 3, 10.5])
     stroke(cuff, fold, 1.1, [10, 3, -15], [16, 3, -6], [17, 3, 0], [16, 3, 6])
     oval(cuff, seam, [1.4, 2.6, 2.6], [16.6, -0.6, 3], undefined, compact)
     oval(cuff, white, [1, 1.8, 1.8], [17.3, -0.6, 3], undefined, compact)
+    const hem = part(cuff, new THREE.TorusGeometry(17.2, 0.95, 6, compact ? 16 : 32), seam,
+      [0, -3.8, 0], [Math.PI / 2, 0, 0])
+    hem.scale.y = 18.2 / 17.2
     batchStatic(cuff)
     const elbow = group(shoulder, [22, -24, 0])
     oval(elbow, skin, [12, 12, 13], [0, 0, 0], undefined, compact)
     part(elbow, forearmGeom, skin, [0, 0, 0], [Math.PI / 2, 0, 0])
     const fist = group(elbow, [0, 0, 31])
     clenchedHand(fist, skin, compact)
+    // Short ink lines sit in the grooves between knuckles. The thumb folds
+    // in from the inside edge on both hands because the shoulder is mirrored.
+    for (const x of [-4.3, 6.9]) {
+      stroke(fist, creases, 0.76, [x - 1.5, 13.8, 9], [x - 0.9, 10, 12], [x - 0.4, 5, 13.3])
+    }
+    stroke(fist, creases, 0.85, [-3, 3, 13.5], [1.6, 1, 13.5], [2.2, -2, 13.5], [-2, -6, 13.5])
+    batchStatic(fist)
+    batchStatic(elbow)
     arms.push({ shoulder, elbow, fist, side })
   }
   // Breast pocket, with a red pen tucked behind the top seam.
-  stroke(body, paint('#c82d22'), 1.55, [31, 89, 30], [32, 96, 28])
-  stroke(body, brass, 1.75, [32, 94, 29], [32, 94.5, 29])
+  stroke(body, paint('#c82d22', false), 1.8, [30, 89.5, 33], [31.5, 98, 29])
+  stroke(body, brass, 2, [31, 95.2, 30.6], [31.2, 96, 30.2])
   stroke(body, seam, 0.9, [18, 90, 37], [27, 89, 34], [36, 90, 28])
   stroke(body, seam, 0.7, [18, 90, 37], [19, 78, 37.5], [28, 74, 35], [36, 79, 30], [36, 90, 28])
   const necktie = group(body, [0, 100, 42])
@@ -106,21 +120,23 @@ function outfit(body: THREE.Group, compact: boolean) {
 function fireAndSteam(head: THREE.Group, compact: boolean) {
   const fire = group(head, [0, 57, -14])
   // Curved, tapering tongues. The yellow layer sits closest to his forehead.
-  const lick = sculpt([[0, 0, 0], [21, 18, 15], [20, 39, 13, 4], [11, 58, 8, 8], [5, 71, 4, 5], [0, 82, 0, -3]], 1, false, compact)
+  const lick = sculpt([[0, 0, 0], [22, 18, 15], [20, 39, 13, 4], [13, 53, 8, 7], [6, 68, 4, 3], [0, 82, 0, -5]], 1, false, compact)
   const flames = []
-  for (const [color, z, size, count] of [['#f44a1e', -12, 1, 5], ['#ff8d18', 7, 0.79, 4], ['#ffda38', 17, 0.61, 3]] as const) {
+  for (const [color, z, size, count] of [['#ed3916', -12, 1, 5], ['#ff8210', 6, 0.82, 4], ['#ffde36', 18, 0.68, 3]] as const) {
     const material = paint(color, z < 0)
     for (let i = 0; i < count; i++) {
       const offset = i - (count - 1) / 2
       const flame = part(fire, lick, material, [offset * 20, -14 - Math.abs(offset) * 6, z], [0, 0, -offset * 0.21])
-      const height = size * (1 - Math.abs(offset) * 0.13)
+      const height = size * (1 - Math.abs(offset) * 0.1 + (i % 2 ? -0.06 : 0.025))
       flame.scale.set(i % 2 ? -1 : 1, height, 1)
-      flames.push({ flame, height })
+      flames.push({ flame, height, lean: flame.rotation.z })
     }
   }
   const steam = [-1, 1].map((side) => {
     const puff = group(head, [side * 67, 9, -4])
     const cloud = paint('#fffefa')
+    // A small puff breaks away from each plume as the pressure rises.
+    oval(puff, cloud, [4, 4.5, 4], [side * 40, 44, 0], undefined, true)
     part(puff, sculpt([[1, 0, 1], [3, 9, 3, side * 12], [5, 15, 4, side * 17], [9, 26, 6, side * 20]], 1, false, compact), cloud)
     oval(puff, cloud, [12, 11, 10], [side * 27, 25, 0], undefined, compact)
     oval(puff, cloud, [15, 14, 13], [side * 23, 37, 0], undefined, compact)
@@ -138,7 +154,7 @@ function skull(jaw: number, compact: boolean) {
   if (cached) return cached
   const chin = -56 - jaw
   const geom = keepShared(sculpt([
-    [0, chin, 0], [30, chin + 4, 37], [51, chin + 14, 49], [60 + jaw * 0.1, -20, 54],
+    [0, chin, 0], [27, chin + 3, 31], [46, chin + 10, 46], [56, chin + 21, 51], [60 + jaw * 0.1, -20, 54],
     [55, 4, 52], [47, 29, 46], [42, 51, 41], [30, 68, 32], [16, 76, 18], [0, 78, 0],
   ], 0.76, true, compact))
   skullCache.set(key, geom)
@@ -185,7 +201,7 @@ export function buildNorm(parent: THREE.Scene, compact = false) {
     const depth = (n: number) => -56.7 + 0.0038 * n * n
     stroke(head, strand, 1.1, [x, 24, depth(x)], [x + 4, 18, depth(x + 4)], [x + 10, 14, depth(x + 10)])
   }
-  const brows: { side: number; brow: THREE.Group }[] = []
+  const brows: { side: number; brow: THREE.Group; rest: number }[] = []
   const comb = group(head)
   const strays = group(head)
   const whiskers = [false, true].map((up) => {
@@ -218,7 +234,7 @@ export function buildNorm(parent: THREE.Scene, compact = false) {
     part(ridge, arch, hair)
     for (const y of [10, 20, 30]) stroke(ridge, strand, 1.2, [-2, y - 3, 7], [4, y + 2, 7])
     batchStatic(ridge)
-    brows.push({ side, brow })
+    brows.push({ side, brow, rest: 0 })
     stroke(strays, hair, 2.4, [side * 14, 75, 0], [side * 23, 86, 1], [side * 34, 86, 2])
   }
   stroke(strays, hair, 2.2, [0, 74, 0], [1, 91, 0], [10, 96, 0])
@@ -245,12 +261,12 @@ export function buildNorm(parent: THREE.Scene, compact = false) {
   }
 
   function pose(rage: number, next: Look, svg: SVGSVGElement, ready: () => void, onError: () => void) {
-    const key = next + rage
+    const features = expression(rage, next)
+    const key = next + features.mood
     if (portrait === key) return
     cancelPortrait()
     portrait = key
     look = next
-    const features = expression(rage, look)
     mood = features.mood
     if (jaw !== features.jaw) {
       jaw = features.jaw
@@ -286,12 +302,14 @@ export function buildNorm(parent: THREE.Scene, compact = false) {
     comb.visible = mood < 3
     strays.visible = mood === 3 || mood === 4
     whiskers[0].visible = !features.up
-    whiskers[0].position.y = mood >= 4 ? 5 : 0
+    whiskers[0].position.y = mood >= 5 ? 8 : mood === 4 ? 6 : 0
     whiskers[1].visible = features.up
-    for (const { side, brow } of brows) {
+    for (const arch of brows) {
+      const { side, brow } = arch
       const tip = features.brow[side < 0 ? 0 : 1]
       const middle = features.brow[2]
-      brow.position.set(0, 103 - middle, middle > 64 ? 53 : 46)
+      arch.rest = 104 - middle
+      brow.position.set(0, arch.rest, middle > 64 ? 53 : 46)
       const rise = middle - tip - 7
       brow.rotation.order = 'YXZ'
       brow.rotation.set(0, side * 0.48, side * Math.atan2(rise, 44))
@@ -299,39 +317,60 @@ export function buildNorm(parent: THREE.Scene, compact = false) {
     }
     fire.visible = mood >= 5
     for (const { puff } of steam) puff.visible = mood >= 4
-    raise = look === 'happy' ? 1.65 : mood >= 4 ? 0.95 : mood >= 2 && features.mad ? 0.45 : 0
+    raise = look === 'happy' ? 1.62 : mood >= 4 ? 1.04 : mood >= 2 && features.mad ? 0.45 : 0
   }
 
   function animate(t: number, dt: number, tilt: number, tuck: number, swing: number) {
-    const jitter = Math.max(0, mood - 4) * 0.4
-    head.position.set(Math.sin(t * 33) * jitter, 175 + jaw * 0.28 + Math.sin(t * 39) * jitter, 0)
-    head.rotation.x = -tilt - swing * 0.32 + Math.sin(t * 2.2) * 0.025
-    head.rotation.z = Math.sin(t * 1.4) * 0.038 + (look === 'smug' ? -0.08 : 0)
-    face.offset.x = t % 4.7 > 4.56 ? 0.5 : 0
-    if (look === 'laughing') body.position.y += Math.abs(Math.sin(t * 12)) * 6
-    necktie.rotation.x = -0.06 - 0.43 * tuck + 0.27 * swing
-    necktie.rotation.z = 0.1 * tuck + 0.12 * swing
+    // Brace, exhale and relax. The shoulders trail the chest, the tie
+    // trails the shoulders. Keep fast motion for the actual pass and landing.
+    const hot = mood >= 4
+    const breath = t * (hot ? 3.8 : 2.15)
+    const inhale = Math.sin(breath)
+    const effort = hot ? Math.max(0, Math.sin(breath - 0.6)) ** 3 : 0
+    const grin = look === 'smug'
+    const laughing = look === 'laughing'
+    const blink = t % 7.9
+    const closed = (blink > 3.14 && blink < 3.29) || (blink > 7.08 && blink < 7.22)
+    head.position.set(0, 175 + jaw * 0.34 + inhale * 1.2 - effort * 1.4, effort * 2)
+    head.rotation.x = -tilt - swing * 0.32 + inhale * 0.022 + effort * 0.055
+    head.rotation.z = Math.sin(t * 1.45) * 0.03 + (grin ? -0.085 : 0) - swing * 0.07
+    face.offset.x = closed ? 0.5 : 0
+    // A one-sided eyebrow lift on the smug look, both brows down to blink.
+    const lift = grin ? 4 * Math.max(0, Math.sin(1.7 * t)) ** 5 : 0
+    for (const { side, brow, rest } of brows) {
+      const target = rest + (side === 1 ? lift : 0) - (closed ? 2 : effort * 1.4)
+      brow.position.y = THREE.MathUtils.damp(brow.position.y, target, 17, dt)
+    }
+    const mustache = whiskers[look === 'happy' || laughing ? 1 : 0]
+    mustache.rotation.x = -0.045 * inhale + 0.09 * swing
+    mustache.rotation.z = (grin ? -0.035 : 0) + (laughing ? Math.sin(t * 12) * 0.035 : 0)
+    if (laughing) body.position.y += Math.abs(Math.sin(t * 9)) * 5
+    necktie.rotation.x = -0.06 - 0.43 * tuck + 0.27 * swing - 0.035 * Math.sin(breath - 0.6)
+    necktie.rotation.z = 0.1 * tuck + 0.12 * swing + Math.sin(breath - 0.85) * 0.034
     for (const { side, leg, foot } of legs) {
       leg.rotation.z = side * (0.13 + 0.27 * tuck)
       leg.rotation.x = (side === 1 ? 0.89 : -0.66) * tuck
       foot.rotation.x = -0.22 * tuck + 0.14 * swing
     }
     for (const { side, shoulder, elbow, fist } of arms) {
-      const shake = mood >= 4 ? Math.sin(t * 22 + side) * 0.05 : Math.sin(t * 2 + side) * 0.035
+      const shake = Math.sin(breath - 0.32 + side * 0.4) * (hot ? 0.065 : 0.033)
+      shoulder.position.y = 99 + inhale * (hot ? 2.2 : 1.1) + (grin ? side * 1.6 : 0)
       const reach = Math.min(1.62, raise + (side === 1 ? 0.52 : 0.83) * tuck)
       shoulder.rotation.z = THREE.MathUtils.damp(shoulder.rotation.z, side * (reach + shake), 14, dt)
       shoulder.rotation.x = -0.35 * swing
       elbow.rotation.x = -0.16 - 0.21 * tuck
       elbow.rotation.y = THREE.MathUtils.damp(elbow.rotation.y, Math.min(0.86, 1.02 * reach - 0.16), 14, dt)
       fist.rotation.y = -elbow.rotation.y * 0.82
-      fist.rotation.z = -reach * 0.59 - 0.11
+      fist.rotation.z = -reach * 0.64 - 0.09 - shake * 0.55
     }
-    if (fire.visible) flames.forEach(({ flame, height }, i) => {
-      flame.scale.y = height * (1 + Math.sin(t * 11 + i * 1.7) * 0.09)
-      flame.rotation.y = Math.sin(t * 6 + i) * 0.35
+    if (fire.visible) flames.forEach(({ flame, height, lean }, i) => {
+      const wave = 7 * t + i * 1.76
+      flame.scale.y = height * (1 + Math.sin(wave) * 0.07 + effort * 0.035)
+      flame.rotation.y = Math.sin(4.2 * t + i) * 0.26
+      flame.rotation.z = lean + Math.cos(wave * 0.68) * 0.065 - 0.14 * swing
     })
     for (const { side, puff } of steam) {
-      const phase = (1 + Math.sin(t * 5 + side)) * 0.5
+      const phase = (1 + Math.sin(breath - 0.82 + side * 0.52)) * 0.5
       puff.rotation.z = side * (phase - 0.5) * 0.16
       puff.scale.setScalar(0.76 + phase * 0.24)
     }

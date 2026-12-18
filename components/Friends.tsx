@@ -67,8 +67,8 @@ export function Friends() {
     </section>
     {!data.unlocked && <PlayLink />}
     <section className="sheet">
-      <h2>Invite a friend</h2>
-      <p>Only share with someone you trust. The first player to enter your code joins your board and adds you to theirs.</p>
+      <h2>Add a friend</h2>
+      <p>Share a code with one friend to join each other’s leaderboards.</p>
       {invite ? <>
         <div className="club-row">
           <output className="invite-code">{invite.match(/.{4}/g)?.join(' ')}</output>
@@ -77,7 +77,7 @@ export function Friends() {
         <p className="fine">One use. Expires 24 hours after creation.</p>
       </> : <button disabled={busy} onClick={() => act('invite')}><Mark name="people" /> Get my code</button>}
       <form onSubmit={e => { e.preventDefault(); act('join', code) }}>
-        <label htmlFor="invite">Have a friend’s code?</label>
+        <label htmlFor="invite">Already have a code?</label>
         <div className="club-row">
           <input id="invite" autoComplete="off" placeholder="Friend code" spellCheck={false} value={code}
             onChange={e => setCode(e.target.value.replace(/[ -]/g, '').toUpperCase().slice(0, 12))} />

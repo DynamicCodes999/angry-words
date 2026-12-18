@@ -2,6 +2,7 @@ import 'server-only'
 import { createHash, randomBytes, randomInt, randomUUID } from 'node:crypto'
 import { EventEmitter } from 'node:events'
 import type { PartyActivity } from './activity.ts'
+import { botTyping, botWord, type BotInput } from './botTurn.ts'
 import { CHANGED, candidates, findListing, load, renewListing, save } from './directory.ts'
 import { DICTIONARY } from './dictionary.ts'
 import { mark, markRow, Nope } from './game.ts'
@@ -13,7 +14,7 @@ import { hasRedis, redis, redisOrDev, subscribe } from './redis.ts'
 import { DEFAULT_SETTINGS, HEART_POINTS, ratedSettings, type RoomSettings } from './roomSettings.ts'
 import { roll } from './secret.ts'
 import { RANKED_TRAPS, type TrapId } from './shop.ts'
-import { DUCK, type Draft, type PartyMove, type PartyView, type Seat } from './types.ts'
+import { BOT_CLOCK, DUCK, type Draft, type PartyMove, type PartyView, type Seat } from './types.ts'
 import { ANGRY_WORDS, CLUES, deck } from './words.ts'
 
 export const partyOn = redisOrDev
@@ -28,14 +29,6 @@ const HECKLE_SHOWS = 3_000
 const BOT_FILL_DELAY = 10_000
 
 const BOT_NAMES = ['SaltBot', 'FumeBot', 'SpicyBot', 'RantBot', 'GrumpBot', 'CrankBot', 'BoilBot'] as const
-const BOT_WORDS = [
-  'apple', 'bread', 'chair', 'crane', 'flame', 'ghost', 'grape', 'house', 'juice', 'knife',
-  'lemon', 'light', 'mango', 'music', 'night', 'ocean', 'paint', 'party', 'peach', 'piano',
-  'pizza', 'plant', 'plate', 'power', 'pride', 'queen', 'radio', 'river', 'robot', 'salad',
-  'shark', 'shirt', 'skate', 'smile', 'smoke', 'snake', 'spark', 'spoon', 'stage', 'stone',
-  'storm', 'sugar', 'sweet', 'table', 'tiger', 'toast', 'train', 'truck', 'water', 'world',
-].filter((w) => DICTIONARY.has(w))
-const ANGRY_LIST = [...ANGRY_WORDS].filter((w) => DICTIONARY.has(w))
 export { ROOM_LASTS } from './directory.ts'
 // No vowels, so a code can't spell anything.
 const CODE_LETTERS = 'BCDFGHJKLMNPQRSTVWXZ'
@@ -107,6 +100,8 @@ export type Room = {
   ratedResult?: RatedSummary
   /** When an empty Casual Quickplay lobby auto-fills with bots and starts. */
   botFillAt?: number
+  /** Private, frozen when the bot receives Norm. Later power-ups cannot change its draft. */
+  botInput?: BotInput
   /** When the active bot player submits its next guess. */
   botActAt?: number
 }
@@ -146,7 +141,10 @@ export async function lookAt(code: string, now = Date.now(), watcher?: { id: str
   const pulse = seat?.id === room.host && room.status === 'lobby' && room.settings?.public
     ? (at = Date.now()) => renewListing(room, at)
     : undefined
-  return { view: toPartyView(room, now), wakeAt: wakeAt(room, now), online, authorized: !!seat, pulse }
+  const typing = seat && room.botInput && room.holder && !room.ended && !room.settings?.rated
+    ? botTyping(room.botInput, room.holder, room.round, room.guesses.length, room.botActAt, boomAt(room))
+    : undefined
+  return { view: toPartyView(room, now), wakeAt: wakeAt(room, now), online, authorized: !!seat, pulse, typing }
 }
 
 function matchPlayersForRating(room: Room) {
@@ -439,6 +437,7 @@ export function applyMove(room: Room, player: Player, move: Exclude<PartyMove, {
       if (!isHost || player.left) throw new Nope('Only the host can change room settings.')
       if (room.settings?.rated) throw new Nope('Ranked rooms use fixed rules.')
       if (room.status !== 'lobby') throw new Nope('Change room settings between games.')
+      if (move.settings.rated && room.players.some(p => p.bot)) throw new Nope('Bots are disabled in Ranked.')
       if (move.settings.seats < room.players.length) throw new Nope('Keep a seat for everyone already here.')
       room.settings = move.settings
       if (!move.settings.public) delete room.botFillAt
@@ -504,7 +503,8 @@ export function applyMove(room: Room, player: Player, move: Exclude<PartyMove, {
           room.usedTraps = [...(room.usedTraps ?? []), player.id]
           if (kind === 'steal') {
             const currentEnd = boomAt(room)
-            room.turnEndsAt = Math.max(now + 5_000, currentEnd - 4_000)
+            // A late throw must never give the holder extra time.
+            room.turnEndsAt = Math.min(currentEnd, Math.max(now + 5_000, currentEnd - 4_000))
             room.duck = { from: player.id, target: room.holder, phase: 'spent', kind: 'steal' }
           } else {
             room.duck = { from: player.id, target: room.holder, phase: 'armed', ...(kind !== 'duck' ? { kind } : {}) }
@@ -611,7 +611,7 @@ function passToNext(room: Room, from: string, now: number) {
   if (room.duck) room.duck.phase = 'spent'
   room.holder = nextAfter(room, from)
   if (!room.holder) {
-    delete room.botActAt
+    clearBot(room)
     return
   }
   room.turnEndsAt = now + turnLength(room)
@@ -664,42 +664,35 @@ function addBotsToRoom(room: Room, count: number) {
   }
 }
 
-function scheduleBot(room: Room, now: number) {
+function clearBot(room: Room) {
   delete room.botActAt
-  if (room.status !== 'playing' || room.ended || !room.holder) return
-  const holder = room.players.find(p => p.id === room.holder)
-  if (!holder?.bot) return
-  const boom = boomAt(room)
-  const fuse = heatSpan(room)
-  const burnt = Math.min(5, Math.floor((6 * (now - room.fuseLit)) / fuse))
-  // Late in a hot round, bots can panic and time out so humans get real wins.
-  const panicChance = burnt >= 5 ? 36 : burnt >= 4 && room.guesses.length >= 3 ? 22 : 0
-  if (panicChance > 0 && (roll(room.seed, room.round, room.guesses.length, 'bot-panic') % 100) < panicChance) {
-    return
-  }
-  const think = 1_900 + (roll(room.seed, room.round, room.guesses.length, 'bot-ms') % 1_600)
-  const actAt = Math.min(boom - 600, now + think)
-  if (actAt > now) room.botActAt = actAt
+  delete room.botInput
 }
 
-function pickBotWord(room: Room): string | null {
-  const used = new Set(room.guesses.map(g => g.word))
-  // Occasionally solve the word if enough clues are on the board.
-  if (room.guesses.length >= 4 && !used.has(room.answer) &&
-    (roll(room.seed, room.round, room.guesses.length, 'bot-solve') % 100) < 12) {
-    return room.answer
-  }
-  const wantAngry = (roll(room.seed, room.round, room.guesses.length, 'bot-angry') % 100) < 28
-  const primary = wantAngry ? ANGRY_LIST : BOT_WORDS
-  const fallback = wantAngry ? BOT_WORDS : ANGRY_LIST
-  for (const pool of [primary, fallback]) {
-    const start = roll(room.seed, room.round, room.guesses.length, 'bot-word') % pool.length
-    for (let offset = 0; offset < pool.length; offset++) {
-      const candidate = pool[(start + offset) % pool.length]
-      if (!used.has(candidate) && candidate !== room.answer) return candidate
-    }
-  }
-  return !used.has(room.answer) ? room.answer : null
+function pickBotWord(room: Room) {
+  const rows = room.guesses.map(({ word }, i) => {
+    const known = i === 0 || i >= 5 || i < room.guesses.length - 1 ||
+      room.honestRows?.includes(i) || room.exposed?.includes(i)
+    return known ? { word, marks: mark(word, room.answer) } : { word }
+  })
+  return botWord(room.seed, room.round, rows)
+}
+
+function scheduleBot(room: Room, now: number) {
+  clearBot(room)
+  if (room.status !== 'playing' || room.ended || !room.holder || room.settings?.rated) return
+  const holder = room.players.find(p => p.id === room.holder)
+  if (!holder?.bot) return
+  // Even a bot that times out shouldn't leave everyone waiting a full minute.
+  room.turnEndsAt = Math.min(boomAt(room), now + BOT_CLOCK)
+  const word = pickBotWord(room)
+  if (!word) return
+  room.botInput = { word, start: now }
+  const burnt = Math.min(5, Math.floor((6 * (now - room.fuseLit)) / heatSpan(room)))
+  const panicChance = burnt >= 5 ? 36 : burnt >= 4 && room.guesses.length >= 3 ? 22 : 0
+  if (roll(room.seed, room.round, room.guesses.length, 'bot-panic') % 100 < panicChance) return
+  const duration = 3_100 + roll(room.seed, room.round, room.guesses.length, 'bot-ms') % 1_850
+  room.botActAt = now + duration
 }
 
 /** Works out everything that happened since the room was saved: bot auto-fill, bot turns, fuses that ran out and rounds that started. */
@@ -726,10 +719,11 @@ export function catchUp(room: Room, now: number): Room {
     }
     const boom = boomAt(room)
     const holder = room.players.find((p) => p.id === room.holder)
-    if (holder?.bot && room.botActAt && room.botActAt < boom && now >= room.botActAt) {
+    if (holder?.bot && !room.settings?.rated && room.botActAt && room.botActAt < boom && now >= room.botActAt) {
       const actAt = room.botActAt
-      delete room.botActAt
-      const word = pickBotWord(room)
+      // A pre-update room can still have a pending submission without a draft.
+      const word = room.botInput?.word ?? pickBotWord(room)
+      clearBot(room)
       if (word) {
         guess(room, holder, word, actAt)
         continue
@@ -745,7 +739,7 @@ export function catchUp(room: Room, now: number): Room {
       holder.outOrder = room.outCount
     }
     delete room.duck
-    delete room.botActAt
+    clearBot(room)
     room.ended = { how: 'boom', who: holder.id, answer: room.answer, at: boom }
     room.holder = null
     if (alive(room).length < 2) finish(room)
@@ -784,7 +778,7 @@ function finish(room: Room) {
   delete room.honestRows
   delete room.honestTurns
   delete room.clueUnlocked
-  delete room.botActAt
+  clearBot(room)
   delete room.botFillAt
   room.status = 'over'
   room.holder = null

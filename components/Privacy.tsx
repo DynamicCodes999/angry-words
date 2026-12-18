@@ -1,8 +1,11 @@
 'use client'
 
 import { InstagramButton } from './InstagramButton'
+import { usePathname } from 'next/navigation'
 import { createContext, useContext, useEffect, useRef, useState, type ReactNode } from 'react'
 import { clearPlayerOutfitMemory } from '@/lib/outfitStore'
+import { persistCurrentGoals, resetGoalProgress } from '@/lib/challenges'
+import { clearShopMemory, readShop, writeShop } from '@/lib/shop'
 import {
   allowed, syncChoices, LIFETIME, PREFERENCES,
   type Availability, type Choices, type Decisions, type Kind,
@@ -13,7 +16,7 @@ type Privacy = {
   availability: Availability
   ready: boolean
   storageAvailable: boolean
-  asked: boolean
+  documentAllowsAds: boolean
   open: (focus?: Kind) => void
 }
 
@@ -29,6 +32,19 @@ function signalActive() {
   return (navigator as Navigator & { globalPrivacyControl?: boolean }).globalPrivacyControl === true
 }
 
+// Removing a script node leaves third-party code running. Consent, billing and seat
+// checks may all finish on the same focus event, so request at most one fresh document.
+let reloadRequested = false
+function reloadIfLoaded(selector: string) {
+  if (reloadRequested || !document.querySelector(selector)) return
+  reloadRequested = true
+  location.reload()
+}
+
+export function reloadIfAdsLoaded() {
+  reloadIfLoaded('script[src^="https://pagead2.googlesyndication.com/pagead/js/adsbygoogle.js"]')
+}
+
 type Snapshot = { decisions: Decisions; storageAvailable: boolean; availability: Availability }
 function readChoices(eligibility: Availability, patch: Partial<Choices> = {}): Snapshot {
   const availability = signalActive() ? 'signal' : eligibility
@@ -40,8 +56,14 @@ function readChoices(eligibility: Availability, patch: Partial<Choices> = {}): S
   }
 }
 
-export function PrivacyProvider({ children, availability, analyticsEnabled }: { children: ReactNode; availability: Availability; analyticsEnabled: boolean }) {
+type ProviderProps = { children: ReactNode; availability: Availability; analyticsEnabled: boolean; adPage: boolean }
+
+export function PrivacyProvider({ children, availability, analyticsEnabled, adPage }: ProviderProps) {
+  // Client navigation keeps the original document's CSP, even after a route refresh.
+  const [documentAllowsAds] = useState(adPage)
+  const pathname = usePathname()
   const [snapshot, setSnapshot] = useState<Snapshot>()
+  const previous = useRef<Choices | null>(null)
   const failed = useRef(false)
   const dialog = useRef<HTMLDialogElement>(null)
   const [draft, setDraft] = useState<Partial<Choices>>({})
@@ -52,22 +74,34 @@ export function PrivacyProvider({ children, availability, analyticsEnabled }: { 
   function apply(next: Snapshot) {
     if (failed.current) return
     if (!next.storageAvailable) failed.current = true
+    const before = previous.current
+    const enabled = allowed(next.decisions, next.availability)
+    previous.current = enabled
+    // This also covers changes from a second tab. Never re-save a cleared wallet.
+    if (before?.stats && !enabled.stats) resetGoalProgress()
+    if (before?.player && !enabled.player) clearPlayerOutfitMemory()
+    if ((before?.stats || before?.player) && !enabled.stats && !enabled.player) clearShopMemory()
     setSnapshot(next)
     if (!next.decisions.analytics?.allowed || next.availability === 'signal') {
       // Revocation from any page also clears the solo game's analytics cookies.
       try {
         for (const cookie of document.cookie.split(';')) {
           const name = cookie.trim().split('=')[0]
-          if (/^awstats[\w-]*$/.test(name)) document.cookie = name + '=; Path=/; Max-Age=0'
+          if (/^awstats[\w-]*$/.test(name)) {
+            const expired = name + '=; Path=/; Max-Age=0'
+            document.cookie = expired
+            document.cookie = expired + '; Domain=' + location.hostname
+          }
         }
       } catch { /* Cookie storage may already be blocked. */ }
     }
-    // Removing a script node alone leaves third-party code running. Only reload
-    // when Global Privacy Control becomes active on a page that already loaded AdSense.
-    if (next.availability === 'signal' && document.querySelector('script[src*="pagead2.googlesyndication.com/"]')) {
-      location.reload()
-    }
+    if (before?.analytics && !enabled.analytics) reloadIfLoaded('#aw-ga4-init, script[src^="https://www.googletagmanager.com/gtag/js"]')
+    if (before?.ads && !enabled.ads) reloadIfAdsLoaded()
   }
+
+  useEffect(() => {
+    if (documentAllowsAds && pathname !== '/') reloadIfAdsLoaded()
+  }, [documentAllowsAds, pathname])
 
   useEffect(() => {
     const refresh = () => { if (!failed.current) apply(readChoices(availability)) }
@@ -105,16 +139,24 @@ export function PrivacyProvider({ children, availability, analyticsEnabled }: { 
 
   function save(patch: Partial<Choices>) {
     if (failed.current) return
-    if (patch.player === false && choices.player) clearPlayerOutfitMemory()
     const next = readChoices(availability, patch)
+    if (next.storageAvailable) {
+      const enabled = allowed(next.decisions, next.availability)
+      if (!choices.stats && enabled.stats) persistCurrentGoals()
+      // Turning on local saving after a game must also save its existing receipt.
+      if (!choices.stats && !choices.player && (enabled.stats || enabled.player)) {
+        writeShop(readShop(true), true)
+      }
+    }
     apply(next)
     if (next.storageAvailable) dialog.current?.close()
     else setDraft({})
   }
 
   const storageAvailable = !!snapshot?.storageAvailable
-  const value = { choices, ready: !!snapshot, availability: status, storageAvailable, asked: !!snapshot?.decisions.ads, open }
+  const value = { choices, ready: !!snapshot, availability: status, storageAvailable, documentAllowsAds, open }
   const selected = { ...choices, ...draft }
+  const removingShop = (choices.player || choices.stats) && !selected.player && !selected.stats
   const removing = (choices.player && !selected.player) || (choices.stats && !selected.stats)
   return (
     <Context.Provider value={value}>
@@ -126,8 +168,9 @@ export function PrivacyProvider({ children, availability, analyticsEnabled }: { 
         <h2 id="privacy-title"><Gear /> Settings</h2>
         <p>Essential cookies keep your puzzle, sign-in session, and Hot Head seat working. Sign in to sync streaks and friends across devices.</p>
         <div className="privacy-options">
-          {(['stats', 'player', 'analytics'] as const).map(kind => {
+          {(['stats', 'player', 'analytics', 'ads'] as const).map(kind => {
             if (kind === 'analytics' && !analyticsEnabled) return null
+            if (kind === 'ads' && status !== 'available') return null
             const locked = kind === 'analytics' && status === 'signal'
             const checked = storageAvailable && !locked && selected[kind]
             return (
@@ -148,6 +191,7 @@ export function PrivacyProvider({ children, availability, analyticsEnabled }: { 
         </div>
         <p className="privacy-note" role="status">
           {!storageAvailable ? 'This browser can’t save your choices. Optional local saves are off here.'
+            : removingShop ? 'Saving clears your saved Heat and shop items along with the local data you switched off.'
             : removing ? 'Saving now clears the local data on this device for the options you turned off.'
             : 'Change these local device choices anytime. Saved preferences last up to 180 days.'}
         </p>
@@ -166,10 +210,10 @@ export function PrivacyProvider({ children, availability, analyticsEnabled }: { 
 
 const labels = { stats: 'Save local stats & shop', player: 'Remember my player', analytics: 'Share play statistics', ads: 'Allow Google ads' }
 const descriptions = {
-  stats: "Keep your Heat, wins, streaks, and Conrad's Legit Shop items on this device. Daily streaks unlock Hot Head gear.",
-  player: 'Save your Hot Head nickname, outfit, and equipped 3D gear on this device.',
-  analytics: 'Allow Google Analytics to measure solo games started and finished using cookies and a device identifier. We leave out words and nicknames.',
-  ads: 'Non-personalized Google display ads.',
+  stats: "Keep your wins, streaks, goals, Heat and shop items here. Daily streaks unlock Hot Head gear.",
+  player: 'Keep your Hot Head name, outfit, Heat and shop items here.',
+  analytics: 'Allow Google Analytics to count page views and solo games using cookies and a device identifier. We leave out words and nicknames.',
+  ads: 'Allow non-personalized ads in solo games. Google may use cookies to limit repeats and measure ads.',
 }
 const explanations = {
   signal: 'Your browser sent Global Privacy Control, so optional analytics stay off.',
@@ -232,9 +276,4 @@ export function RememberChoice({ kind }: { kind: 'stats' | 'player' }) {
       <Gear />{choices[kind] ? manage : `${labels[kind]} in Settings`}
     </button>
   )
-}
-
-/** No longer needed now that ads are controlled automatically by region, GPC, and Remove Ads. */
-export function AdInvitation() {
-  return null
 }

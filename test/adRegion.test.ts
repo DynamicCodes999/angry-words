@@ -12,8 +12,9 @@ test('only supported countries reported by Vercel can opt in', () => {
 
 test('missing, ambiguous and unsupported locations keep ads off', () => {
   assert.equal(adRegion(new Headers(), true), 'region')
+  assert.equal(adRegion(new Headers({ 'cf-ipcountry': 'US' }), true), 'region')
   for (const country of ['', 'ZZ', 'us', 'USA', 'US, CA', 'DE', 'IS', 'LI', 'NO', 'GB', 'CH', 'JP']) {
-    const headers = new Headers({ 'x-vercel-ip-country': country })
+    const headers = new Headers({ 'x-vercel-ip-country': country, 'cf-ipcountry': 'US' })
     assert.equal(adRegion(headers, true), 'region', country)
   }
 })

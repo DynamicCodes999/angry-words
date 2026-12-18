@@ -21,7 +21,12 @@ export function Norm({ rage, look = 'mad', says }: Props) {
   // He jumps a little whenever he says something new.
   useEffect(() => {
     if (!says || matchMedia('(prefers-reduced-motion: reduce)').matches) return
-    face.current?.animate([{ transform: 'translateY(0)' }, { transform: 'translateY(-7px) scale(1.04)' }, { transform: 'translateY(0)' }], 260)
+    const reaction = face.current?.animate([
+      { transform: 'translateY(0)' },
+      { transform: 'translateY(-5px) rotate(-2deg)', offset: 0.38 },
+      { transform: 'translateY(0)' },
+    ], { duration: 300, easing: 'ease-out' })
+    return () => reaction?.cancel()
   }, [says])
 
   const furious = mad && mood >= 5
@@ -44,13 +49,8 @@ export function Norm({ rage, look = 'mad', says }: Props) {
           <path fill="#fff" d="M0 0H200V240H0Z" />
           <path transform="translate(-11 -10)" d={head} />
         </mask>
-        {/* Nudges every line a little so it looks inked by hand instead of plotted. */}
-        <filter id={`${id}ink`} x="-15%" y="-15%" width="130%" height="130%">
-          <feTurbulence type="fractalNoise" baseFrequency="0.045" numOctaves="2" seed="7" />
-          <feDisplacementMap in="SourceGraphic" scale="2.6" xChannelSelector="R" yChannelSelector="G" />
-        </filter>
       </defs>
-      <g fill="none" stroke={INK} strokeWidth="5" strokeLinecap="round" strokeLinejoin="round" filter={`url(#${id}ink)`}>
+      <g fill="none" stroke={INK} strokeWidth="5" strokeLinecap="round" strokeLinejoin="round">
         {mood >= 5 && <Fire meltdown={meltdown} />}
         {mood >= 4 && mad && <Steam furious={furious} />}
         {meltdown && <FuryBurst />}
@@ -103,7 +103,6 @@ export function Norm({ rage, look = 'mad', says }: Props) {
 
         {mad && (mood === 2 || mood === 3) && <Sweat />}
         {mad && mood >= 3 && <Vein color={mood >= 5 ? '#4a0604' : '#d42a1e'} double={furious} />}
-        {furious && <Spit bottom={154 + jaw} />}
         {look === 'laughing' && <Tears />}
       </g>
     </svg>
@@ -118,7 +117,7 @@ export function FacePaint({ rage, look = 'mad' }: Props) {
   const id = useId()
   const { mad, mood, jaw, skin } = expression(rage, look)
   return (
-    <svg xmlns="http://www.w3.org/2000/svg" width="1024" height="512" viewBox="0 0 400 200" aria-hidden="true" className="face-paint">
+    <svg xmlns="http://www.w3.org/2000/svg" width="1280" height="640" viewBox="0 0 400 200" aria-hidden="true" className="face-paint">
       {[0, 1].map((frame) => (
         <g key={frame} transform={`translate(${frame * 200} 0)`} fill="none" stroke={INK} strokeWidth="5" strokeLinecap="round" strokeLinejoin="round">
           <g stroke="none">
@@ -171,7 +170,7 @@ function Eyes({ mood, look, skin }: { mood: number; look: Look; skin: string }) 
   const pinned = mood >= 5 && !smug
   const left = mood < 4 ? 17 : pinned ? 21.5 : 19
   const right = mood < 4 ? 17 : pinned ? 16 : 16.5
-  const pupil = pinned ? 2.6 : 5
+  const pupil = pinned ? 3.35 : 5.3
   const pupils = smug ? [88, 122] : pinned ? [84, 117] : [86, 114]
   return (
     <>
@@ -191,7 +190,7 @@ function Eyes({ mood, look, skin }: { mood: number; look: Look; skin: string }) 
           {pupils.map((x) => (
             <g key={x} stroke="none">
               <circle cx={x} cy={pinned ? 86 : 88} r={pupil} fill={INK} />
-              {!pinned && <circle cx={x + 1.8} cy="86.2" r="1.7" fill="#fff" />}
+              <circle cx={x + 1.3} cy={pinned ? 84.9 : 86.2} r={pinned ? 0.95 : 1.7} fill="#fff" />
               {!pinned && <circle cx={x - 1.4} cy="90" r="0.9" fill="#fff" opacity=".8" />}
             </g>
           ))}
@@ -248,26 +247,27 @@ function Mouth({ id, mood, look, jaw }: { id: string; mood: number; look: Look; 
     )
   }
   const raging = look === 'mad' && mood >= 5
-  const bottom = (raging ? 160 : 149) + jaw
+  // Leave room for a strip of chin beneath the mouth, even at the sides
+  // where the painted face wraps under the curved jaw.
+  const bottom = (raging ? 146 : 147) + jaw
   if (look === 'mad') {
-    const yell = raging
-      ? `M100 127C130 127 143 ${bottom - 34} 141 ${bottom - 7} 139 ${bottom + 5} 127 ${bottom + 6} 116 ${bottom} 106 ${bottom - 5} 94 ${bottom - 5} 84 ${bottom} 73 ${bottom + 6} 61 ${bottom + 5} 59 ${bottom - 7} 57 ${bottom - 34} 70 127 100 127Z`
-      : `M100 130C124 130 137 ${bottom - 28} 135 ${bottom - 8} 134 ${bottom + 1} 124 ${bottom + 1} 116 ${bottom - 4} 108 ${bottom - 9} 92 ${bottom - 9} 84 ${bottom - 4} 76 ${bottom + 1} 66 ${bottom + 1} 65 ${bottom - 8} 63 ${bottom - 28} 76 130 100 130Z`
+    const width = raging ? 36 : 31
+    const left = 100 - width, right = 100 + width
+    const yell = `M100 126 C${right - 12} 126 ${right} ${bottom - 25} ${right} ${bottom - 10}
+      Q${right} ${bottom + 2} ${right - 12} ${bottom - 2}
+      Q100 ${bottom - 6} ${left + 12} ${bottom - 2}
+      Q${left} ${bottom + 2} ${left} ${bottom - 10}
+      C${left} ${bottom - 25} ${left + 12} 126 100 126Z`
     return (
       <>
-        <clipPath id={id}>
-          <path d={yell} />
-        </clipPath>
-        <g clipPath={`url(#${id})`} strokeWidth="3.5">
-          <path fill="#450806" d="M48 118H152V225H48Z" />
-          {raging && (
-            <path className="uvula" fill="#d9423a" strokeWidth="2.6" d="M95 137C95 151 98 156 100 156 102 156 105 151 105 137Z" />
-          )}
-          <path fill="#e8584c" d={`M66 ${bottom + 2}Q75 ${bottom - 24} 100 ${bottom - 22} 125 ${bottom - 24} 134 ${bottom + 2}Z`} />
-          <path fill="#fffdf6" d="M56 120H144V144Q100 136 56 144Z" />
-          {raging && <path strokeWidth="2.4" d="M74 130V143M87 129V141M100 128V140M113 129V141M126 130V143" />}
-          <path fill="#fffdf6" d={`M56 ${bottom - 10}Q100 ${bottom - 22} 144 ${bottom - 10}V${bottom + 12}H56Z`} />
-          {raging && <path strokeWidth="2.4" d={`M76 ${bottom - 14}V${bottom}M92 ${bottom - 16}V${bottom}M108 ${bottom - 16}V${bottom}M124 ${bottom - 14}V${bottom}`} />}
+        <clipPath id={id}><path d={yell} /></clipPath>
+        <g clipPath={`url(#${id})`} strokeWidth="2.7">
+          <path fill="#490e13" d="M56 118H144V200H56Z" />
+          <path fill="#fff8de" d={raging ? 'M58 119H142V149Q100 145 58 149Z' : 'M58 119H142V145Q100 140 58 145Z'} />
+          {raging && <path strokeWidth="2" d="M78 136L79 148M92 136V147M108 136V147M122 136L121 148" />}
+          <path fill="#ff6c59" d={`M68 ${bottom + 3} Q77 ${bottom - 18} 99 ${bottom - 13}
+            Q120 ${bottom - 20} 134 ${bottom + 3}Z`} />
+          <path stroke="#af3832" strokeWidth="2" d={`M99 ${bottom - 12}l4 4`} />
         </g>
         <path d={yell} />
       </>
@@ -360,16 +360,6 @@ const FuryBurst = () => (
   <g className="fury-burst" stroke="#d92418" strokeWidth="4.2">
     <path d="M22 36L38 48M18 112L34 106M178 36L162 48M182 112L166 106" />
     <path stroke="#ffae1a" strokeWidth="3.5" d="M100 0L97 14L105 12L101 24" />
-  </g>
-)
-
-/** Cartoon flying spit drops spraying out as Norm screams. */
-const Spit = ({ bottom }: { bottom: number }) => (
-  <g className="spit" fill="#fffdf6" strokeWidth="2.8">
-    <path d={`M50 ${bottom - 14}q-10-4-14 2 6 7 14-2Z`} />
-    <path d={`M150 ${bottom - 16}q11-5 15 2-6 7-15-2Z`} />
-    <circle cx="42" cy={bottom - 2} r="3" />
-    <circle cx="158" cy={bottom - 4} r="3.2" />
   </g>
 )
 

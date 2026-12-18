@@ -35,11 +35,15 @@ export const metadata: Metadata = {
 const FAQS = [
   {
     q: 'What is Angry Words?',
-    a: 'Angry Words is a free daily 5-letter word game where every answer is an angry word, and Norm (the short-tempered host) lies on one tile per row while messing with your board and keyboard.',
+    a: 'You get six tries to find a five-letter word about anger or conflict. Norm can fake tile colors, flip the board and scramble the keys.',
+  },
+  {
+    q: 'What if I can’t think of an angry word?',
+    a: 'Try a feeling like IRATE, an action like SHOVE or something you might say in a fight, like TAUNT. Open Word ideas above the Daily keyboard for six examples. A rejected guess costs no tries.',
   },
   {
     q: 'How do Norm’s lying tiles work?',
-    a: 'Your first guess is always honest. After that, Norm fakes one tile color on each new row until your next guess exposes it. Tap the tile you think is lying before submitting your next word to catch him and block his next typing trick.',
+    a: 'Usually the first row is honest, then Norm fakes a color in the newest row. The next guess reveals it. Tap a suspected tile before guessing. Catch a lie on row two or three to skip the next typing trick. On Friday, look for two lies.',
   },
   {
     q: 'What are Wild Wednesday and No Lies Sunday?',
@@ -55,7 +59,7 @@ const FAQS = [
   },
   {
     q: 'How do Heat and Conrad’s Legit Shop work?',
-    a: 'You earn Heat by finishing Daily puzzles, practicing, and playing Hot Head or Ranked matches. Spend Heat at Conrad’s Legit Shop on 3D gear (also swappable in Customize player), Hot Head traps (Ink bomb, Cipher hex, Time thief), and power-ups (Truth lens, Truth serum, and Prank shield, up to 3 each).',
+    a: 'You earn Heat by finishing Daily puzzles, practicing, and playing Hot Head or Ranked matches. Spend Heat at Conrad’s Legit Shop on 3D gear for your Locker, Hot Head traps (Ink bomb, Cipher hex, Time thief), and power-ups (Truth lens, Truth serum, and Prank shield, up to 3 each).',
   },
   {
     q: 'When does the daily word reset?',
@@ -89,7 +93,7 @@ export default async function FaqPage() {
       />
       <div className="policy-sheet">
         <div className="policy-tools">
-          <Link href="/">
+          <Link href="/?menu=1">
             <svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeLinecap="round" strokeWidth="2.5">
               <path d="M21 12Q11 11 3 12m8-8-8 8 8 8" />
             </svg>
@@ -101,20 +105,14 @@ export default async function FaqPage() {
         <article>
           <div className="policy-title">
             <h1>FAQ &amp; How to Play</h1>
-            <p>Everything you need to outsmart Norm.</p>
+            <p>Daily, Hot Head and rewards</p>
           </div>
 
-          <p className="policy-intro">
-            Angry Words is a free browser word game with a daily lying puzzle, 3D rooftop multiplayer in{' '}
-            <Link href="/party">Hot Head</Link>, and swappable gear and traps in{' '}
-            <Link href="/shop">Conrad&apos;s Legit Shop</Link>.
-          </p>
-
           {FAQS.map(item => (
-            <section key={item.q}>
-              <h2>{item.q}</h2>
+            <details className="faq-answer" key={item.q}>
+              <summary>{item.q}</summary>
               <p>{item.a}</p>
-            </section>
+            </details>
           ))}
 
           <section>

@@ -1,0 +1,34 @@
+dialog.word-ideas {
+  width: 390px;
+  max-height: calc(100dvh - 32px);
+  overscroll-behavior: contain;
+}
+
+.word-ideas h3 {
+  margin: 20px 0 8px;
+  font-size: 17px;
+}
+
+.word-ideas-pair {
+  display: grid;
+  grid-template-columns: repeat(2, 1fr);
+  gap: 12px;
+  font-size: clamp(17px, 5vw, 20px);
+  font-weight: 800;
+  letter-spacing: .06em;
+  text-transform: uppercase;
+}
+
+.word-ideas-pair button {
+  min-height: 44px;
+  padding: 6px;
+  font: inherit;
+  letter-spacing: inherit;
+  text-transform: inherit;
+  background: #fff6d5;
+}
+
+.word-ideas-pair button:hover:not(:disabled),
+.word-ideas-pair button:focus-visible {
+  background: #ffdf78;
+}

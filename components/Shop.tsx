@@ -19,6 +19,7 @@ export function useShop(): ShopState {
 }
 
 type ShopButtonProps = {
+  onNavigate?: () => void
   from?: 'party'
   initialTab?: 'gear' | 'traps' | 'powerups'
   disabled?: boolean
@@ -27,7 +28,7 @@ type ShopButtonProps = {
   className?: string
 }
 
-export function ShopButton({ from, initialTab, disabled, label = 'Shop', subtitle, className }: ShopButtonProps) {
+export function ShopButton({ from, initialTab, disabled, label = 'Shop', subtitle, className, onNavigate }: ShopButtonProps) {
   const shop = useShop()
   const params = new URLSearchParams()
   if (from) params.set('from', from)
@@ -67,7 +68,7 @@ export function ShopButton({ from, initialTab, disabled, label = 'Shop', subtitl
   }
 
   return (
-    <Link className={classes} href={href} aria-label={`Conrad's Legit Shop (${shop.rage} Heat)`}>
+    <Link className={classes} href={href} onNavigate={onNavigate} aria-label={`Conrad's Legit Shop (${shop.rage} Heat)`}>
       {body}
     </Link>
   )

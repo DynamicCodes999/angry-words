@@ -1,14 +1,12 @@
 import { useEffect, useState } from 'react'
-import { dailyChallenges } from '@/lib/challenges'
+import { Goals } from './Goals'
 import { welcomeBack } from '@/lib/copy'
 import { wordNumber } from '@/lib/days'
-import { eventOn, nextEvent } from '@/lib/events'
+import { eventOn } from '@/lib/events'
 import type { Tally } from '@/lib/tally'
 import { HowToPlay } from './HowToPlay'
-import { InstagramButton } from './InstagramButton'
-import { AdInvitation, SettingsButton } from './Privacy'
+import { SettingsButton } from './Privacy'
 import { Cover, GameTitle, Mark } from './Menu'
-import { RemoveAds } from './RemoveAds'
 import { ShopButton } from './Shop'
 import { SoundButton } from './SoundButton'
 
@@ -17,26 +15,36 @@ type Props = { resume: string | null; day: string; tally: Tally | null; onPlay: 
 export function Welcome({ day, tally, onPlay, resume }: Props) {
   const greeting = !resume && tally ? welcomeBack(tally, day) : null
   const event = eventOn(day)
-  const intro = event?.weekday === 0
-    ? 'Six tries. Only angry words count. Today you can trust the colors.'
-    : event?.wild
-      ? 'Six tries. Only angry words count. Watch out for your secret wild letter.'
-      : 'Six tries. Only angry words count. Watch out for Norm’s fake colors.'
   return (
     <main className="game welcome cover-menu daily-menu">
-      <div className="cover-tools">
-        <InstagramButton iconOnly />
+      <div className="daily-nav">
+        <nav aria-label="Player and game">
+          <a className="daily-return" href="/account">
+            <svg className="mark" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.3" strokeLinejoin="round" aria-hidden="true">
+              <path d="M12 11c-6 0-6-9 0-9s6 9 0 9ZM3 21c0-11 18-11 18 0H3Z" />
+            </svg>
+            Account
+          </a>
+          <a className="daily-return" href="/friends"><Mark name="people" /> Friends</a>
+          <a className="daily-return" href="/locker">
+            <svg className="mark" viewBox="0 0 36 32" fill="none" stroke="currentColor" strokeWidth="2.4" strokeLinejoin="round" aria-hidden="true">
+              <path d="M12 2q6 8 12 0l10 6-4 9-5-2 1 14-18 1 1-15-5 2-3-9Z" />
+            </svg>
+            Locker
+          </a>
+          <ShopButton />
+        </nav>
         <SoundButton />
         <SettingsButton />
       </div>
       <Cover />
       <div className="choices">
         <GameTitle />
-        <p className="intro">{greeting ?? intro}</p>
+        <p className="intro">{greeting ?? "Guess the angry word in six tries. Five letters, from a glare to a brawl."}</p>
         <div className="menu">
           <button type="button" className="primary command" onClick={onPlay}>
             <Mark name="play" />
-            {resume ?? `Play daily #${wordNumber(day)}`}
+            {resume ?? `Play Daily #${wordNumber(day)}`}
             <Mark name="arrow" />
           </button>
           <a href="/party" className="friends command">
@@ -46,28 +54,15 @@ export function Welcome({ day, tally, onPlay, resume }: Props) {
             <Mark name="arrow" />
           </a>
         </div>
-        <ThisWeek day={day} />
-        <TodayChallenges day={day} />
+        {event && (
+          <p className="event">
+            <strong><Mark name="bolt" />{event.name}</strong>
+            {event.rule}
+          </p>
+        )}
         <div className="menu-extras">
-          <nav className="menu-links" aria-label="Player and game">
-            <a href="/account">
-              <svg className="mark" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.3" strokeLinejoin="round" aria-hidden="true">
-                <path d="M12 11c-6 0-6-9 0-9s6 9 0 9ZM3 21c0-11 18-11 18 0H3Z" />
-              </svg>
-              Account
-            </a>
-            <a href="/friends"><Mark name="people" /> Friends</a>
-            <a href="/locker">
-              <svg className="mark" viewBox="0 0 36 32" fill="none" stroke="currentColor" strokeWidth="2.4" strokeLinejoin="round" aria-hidden="true">
-                <path d="M12 2q6 8 12 0l10 6-4 9-5-2 1 14-18 1 1-15-5 2-3-9Z" />
-              </svg>
-              Locker
-            </a>
-            <ShopButton />
-            <HowToPlay menu />
-          </nav>
-          <RemoveAds />
-          <AdInvitation />
+          <HowToPlay menu />
+          <Goals day={day} menu />
         </div>
       </div>
     </main>
@@ -125,33 +120,5 @@ function HotHeadCount() {
     <small className="hot-head-count" data-online={count ? '' : undefined}>
       {count === null ? '2–8 players' : <>{count.toLocaleString('en-US')} online<span className="sr-only"> in games and lobbies</span></>}
     </small>
-  )
-}
-
-function TodayChallenges({ day }: { day: string }) {
-  const list = dailyChallenges(day)
-  return (
-    <div className="today-challenges" aria-label="Today's Daily challenges">
-      <span className="today-challenges-head">Today&apos;s goals</span>
-      <ul>
-        {list.map((item) => (
-          <li key={item.id}>
-            <span>{item.goal}</span>
-            <b>+🔥 {item.reward}</b>
-          </li>
-        ))}
-      </ul>
-    </div>
-  )
-}
-
-function ThisWeek({ day }: { day: string }) {
-  const event = eventOn(day)
-  const next = nextEvent(day)!
-  return (
-    <p className="event">
-      <strong><Mark name="bolt" />{event?.name ?? next.event.name}</strong>
-      {event ? event.rule : next.ahead === 1 ? 'Starts tomorrow.' : `Starts in ${next.ahead} days.`}
-    </p>
   )
 }

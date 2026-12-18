@@ -1,7 +1,15 @@
 import '../scripts/in-memory.ts'
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
-import { dailyChallenges, evaluateChallenges, shareDramaLine } from '../lib/challenges.ts'
+import {
+  activeChallenges,
+  advanceGoals,
+  dailyChallenges,
+  evaluateChallenges,
+  readGoalProgress,
+  resetGoalProgress,
+  shareDramaLine,
+} from '../lib/challenges.ts'
 import { applyMove as applySolo, dealDaily, Nope, toView, type Game } from '../lib/game.ts'
 import { parseMove, parsePartyMove } from '../lib/guard.ts'
 import { preset, readOutfit, unlockedOutfit } from '../lib/outfit.ts'
@@ -23,6 +31,7 @@ import {
   PARTY_CLUE_COST,
   partyHeatReward,
   readShop,
+  seedShopFromTally,
   removeTrapFromLoadout,
   SHOP_GEAR,
   spendHeat,
@@ -338,4 +347,46 @@ test('Daily Mini-Challenges pick 2 deterministic goals per day, evaluate wins/li
   assert.match(drama, /Norm fumed/)
   assert.match(drama, /1\/1 lie caught/)
   assert.match(drama, /2 rage quits/)
+
+  // Completing a goal shuffles only the completed slot into a fresh goal, never duplicating the other slot.
+  resetGoalProgress()
+  const initial = readGoalProgress('2026-06-01', false)
+  const [firstId, secondId] = initial.active
+  const afterOne = advanceGoals('2026-06-01', [firstId], false)
+  assert.notEqual(afterOne.active[0], firstId)
+  assert.equal(afterOne.active[1], secondId)
+  assert.notEqual(afterOne.active[0], afterOne.active[1])
+
+  // Completing both goals replaces both with 2 fresh distinct goals.
+  const afterBoth = advanceGoals('2026-06-01', afterOne.active, false)
+  assert.ok(!afterBoth.active.includes(afterOne.active[0]))
+  assert.ok(!afterBoth.active.includes(afterOne.active[1]))
+  assert.notEqual(afterBoth.active[0], afterBoth.active[1])
+  assert.equal(activeChallenges('2026-06-01', afterBoth).length, 2)
+})
+
+test('reopening results shows the goals actually played and cannot shuffle the next pair', () => {
+  const day = '2026-06-01'
+  resetGoalProgress()
+  const game = { ...dealDaily(day), answer: 'wrath' }
+  const view = toView(applySolo(game, { type: 'guess', word: 'wrath' }))
+  const start = readGoalProgress(day, false)
+  const receipt = advanceGoals(day, start.active, false, view.id)
+  const restored = evaluateChallenges(view, {}, 0, receipt)
+  assert.deepEqual(restored.map(item => item.id), start.active)
+  assert.ok(restored.every(item => item.done))
+  assert.equal(advanceGoals(day, receipt.active, false, view.id), receipt)
+  assert.equal(receipt.doneCount, 2)
+  assert.equal(readGoalProgress('2026-06-02', false).doneCount, 0)
+})
+
+test('Practice cannot reseed a wallet already credited for the first Daily', () => {
+  writeShop(EMPTY_SHOP, false)
+  creditRage('challenge:2026-06-01', 175, false)
+  creditRage('solo:2026-06-01', 650, false)
+  assert.equal(seedShopFromTally(650, false).rage, 825)
+  assert.equal(creditRage('challenge:2026-06-01', 175, false).rage, 825)
+  writeShop(EMPTY_SHOP, false)
+  assert.equal(seedShopFromTally(650, false).rage, 650)
+  assert.equal(seedShopFromTally(650, false).rage, 650)
 })

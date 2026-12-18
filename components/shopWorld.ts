@@ -5,6 +5,7 @@ import { buildCon, type ConMood } from './conModel'
 import { INK } from './normArt'
 import { buildPlayer } from './playerModel'
 import { batchStatic, disposeModel, group, oval, paint, part, patch, shadow, stroke } from './sculpt'
+import { fittingStand } from './fittingStand'
 import { stageRenderer } from './stageRenderer'
 
 export type ShopTab = 'gear' | 'traps' | 'powerups'
@@ -209,26 +210,14 @@ function marqueeTexture(scale: number) {
     }
     c.textAlign = 'center'
     c.textBaseline = 'middle'
-    c.font = shopFont(42, 800)
+    c.font = shopFont(49, 800)
     c.lineJoin = 'round'
     c.lineWidth = 9
     c.strokeStyle = INK
-    c.strokeText("CONRAD'S LEGIT SHOP", 360, 74)
+    c.strokeText("CONRAD'S LEGIT SHOP", 360, 88, 625)
     c.fillStyle = '#ffe25e'
-    c.fillText("CONRAD'S LEGIT SHOP", 360, 74)
+    c.fillText("CONRAD'S LEGIT SHOP", 360, 88, 625)
 
-    c.save()
-    c.translate(360, 128)
-    c.rotate(-0.022)
-    c.fillStyle = '#fff3c4'
-    c.fillRect(-162, -17, 324, 34)
-    c.strokeStyle = INK
-    c.lineWidth = 3.5
-    c.strokeRect(-162, -17, 324, 34)
-    c.font = shopFont(17, 800)
-    c.fillStyle = '#241815'
-    c.fillText('100% DEFINITELY NOT STOLEN', 0, 1)
-    c.restore()
   })
 }
 
@@ -289,7 +278,7 @@ function neonSignTexture(scale: number) {
 function buildShowcaseProp(item: PreviewItem, compact: boolean) {
   const root = new THREE.Group()
   const seg = compact ? 10 : 18
-  const brass = paint('#ffc441')
+  const brass = paint('#ffc441', false)
   const red = paint('#d93424')
   const dark = paint('#2a2233')
 
@@ -498,40 +487,38 @@ function buildShowcaseProp(item: PreviewItem, compact: boolean) {
 function buildInterior(scene: THREE.Scene, compact: boolean) {
   const room = group(scene)
   const scale = compact ? 0.5 : 1
-  const maps: THREE.Texture[] = []
-  const track = (m: THREE.Texture) => { maps.push(m); return m }
-
-  const floorMat = new THREE.MeshBasicMaterial({ map: track(floorTexture(scale)) })
+  const floorMat = new THREE.MeshBasicMaterial({ map: floorTexture(scale) })
   part(room, new THREE.PlaneGeometry(1560, 1120), floorMat, [0, 0, 80], [-Math.PI / 2, 0, 0])
 
-  const wallMat = new THREE.MeshBasicMaterial({ map: track(backWallTexture(scale)) })
+  const wallMat = new THREE.MeshBasicMaterial({ map: backWallTexture(scale) })
   part(room, new THREE.PlaneGeometry(1560, 760), wallMat, [0, 350, -250])
 
   const sideMat = paint('#693125', false)
   part(room, new THREE.PlaneGeometry(920, 760), sideMat, [-550, 350, 110], [0, Math.PI / 2 - 0.12, 0])
   part(room, new THREE.PlaneGeometry(920, 760), sideMat, [550, 350, 110], [0, -Math.PI / 2 + 0.12, 0])
 
-  // Hanging marquee sign positioned cleanly left of the podium lamp so the text is never obstructed!
-  const signMat = new THREE.MeshBasicMaterial({ map: track(marqueeTexture(scale)) })
-  const signFrame = group(room, [8, 314, -238])
-  part(signFrame, new THREE.BoxGeometry(398, 102, 14), paint('#3d2214'), [0, 0, -4])
-  part(signFrame, new THREE.PlaneGeometry(382, 92), signMat, [0, 0, 4])
+  // Leave the wall lettering clear of the hanging light.
+  const signMat = new THREE.MeshBasicMaterial({ map: marqueeTexture(compact ? 1 : 1.5) })
+  const signFrame = group(room, [-20, 330, -238])
+  part(signFrame, new THREE.BoxGeometry(362, 82, 14), paint('#3d2214'), [0, 0, -4])
+  part(signFrame, new THREE.PlaneGeometry(350, 74), signMat, [0, 0, 4])
   for (const x of [-164, 164]) {
-    part(signFrame, new THREE.CylinderGeometry(2.8, 2.8, 130, 6), paint('#2c2426'), [x, 112, -4])
+    part(signFrame, new THREE.CylinderGeometry(2.8, 2.8, 420, 6), paint('#2c2426'), [x, 240, -4])
   }
 
   // Draped warm carnival bulb string lights across the upper room (batched into one bulb draw call).
   const bulbs = group(room)
   const cordMat = paint('#2a2024', false)
-  const bulbMat = paint('#fff4a3', false)
+  const bulbMat = new THREE.MeshBasicMaterial({ color: '#fff4a3' })
   const cordPts: [number, number, number][] = []
   for (let i = 0; i <= 10; i++) {
     const t = i / 10
     const x = -420 + t * 840
     const sag = Math.sin(t * Math.PI) * 34
-    const y = 398 - sag
+    const y = 427 - sag
     cordPts.push([x, y, -210])
     if (i > 0 && i < 10) {
+      part(bulbs, new THREE.CylinderGeometry(3.4, 3.4, 6, 6), cordMat, [x, y - 3, -209])
       oval(bulbs, bulbMat, [5.5, 7, 5.5], [x, y - 9, -208], undefined, compact)
     }
   }
@@ -539,17 +526,17 @@ function buildInterior(scene: THREE.Scene, compact: boolean) {
   batchStatic(bulbs)
 
   // Wall posters & glowing neon sign tucked neatly inside the showroom frame.
-  const refundMat = new THREE.MeshBasicMaterial({ map: track(posterTexture('NO REFUNDS', 'ALL SALES FINAL', '#fff2c4', '#c92c22', '0%', scale)) })
+  const refundMat = new THREE.MeshBasicMaterial({ map: posterTexture('NO REFUNDS', 'ALL SALES FINAL', '#fff2c4', '#c92c22', '0%', scale) })
   const leftPoster = part(room, new THREE.PlaneGeometry(86, 106), refundMat, [-264, 258, -242])
   leftPoster.rotation.z = 0.06
-  const neonMat = new THREE.MeshBasicMaterial({ map: track(neonSignTexture(scale)) })
+  const neonMat = new THREE.MeshBasicMaterial({ map: neonSignTexture(scale) })
   const neonSign = part(room, new THREE.PlaneGeometry(114, 48), neonMat, [252, 264, -240])
   neonSign.rotation.z = -0.05
 
   const wood = paint('#8a4e26')
-  const woodTop = paint('#b66e39')
+  const woodTop = paint('#b66e39', false)
   const woodDark = paint('#5e3217', false)
-  const brass = paint('#ffc441')
+  const brass = paint('#ffc441', false)
   const red = paint('#d93424')
   const duckYellow = paint('#ffda3b')
   const inkPurple = paint('#3f2957')
@@ -563,12 +550,15 @@ function buildInterior(scene: THREE.Scene, compact: boolean) {
   oval(duck, duckYellow, [15, 11, 13], [0, 0, 0], undefined, compact)
   oval(duck, duckYellow, [9.5, 9.5, 9.5], [9, 12, 2], undefined, compact)
   oval(duck, paint('#ff7c24'), [7, 3.2, 4.5], [17, 11, 2], undefined, compact)
+  oval(duck, cordMat, [2, 2, 1.5], [11, 14, 11], undefined, true)
   const flask = group(leftShelf, [12, 18, 4])
   oval(flask, inkPurple, [14, 14, 14], [0, 0, 0], undefined, compact)
   oval(flask, paint('#8b3ff5'), [9, 3, 9], [0, 12, 0], undefined, compact)
   part(flask, new THREE.CylinderGeometry(5, 6, 6, compact ? 8 : 14), paint('#a4adbd'), [0, 15, 0])
   oval(flask, paint('#ffcf44'), [3.5, 3.5, 3.5], [6, 22, 0], undefined, compact)
   part(leftShelf, new THREE.BoxGeometry(34, 28, 30), red, [54, 20, 0])
+  part(leftShelf, new THREE.BoxGeometry(6, 29, 31), brass, [54, 20, 0])
+  part(leftShelf, new THREE.BoxGeometry(35, 5, 31), brass, [54, 20, 0])
   batchStatic(leftShelf)
 
   // Right shelf behind podium: Truth lens + Truth serum + Prank shield.
@@ -590,34 +580,34 @@ function buildInterior(scene: THREE.Scene, compact: boolean) {
   oval(shield, brass, [5.5, 5.5, 3.5], [0, 0, 3.5], undefined, compact)
   batchStatic(rightShelf)
 
-  // Stacked shady crates in corners.
-  const crateMat = paint('#c79156')
-  const leftCrates = group(room, [-326, 0, -165])
-  part(leftCrates, new THREE.BoxGeometry(74, 62, 66), crateMat, [0, 31, 0])
-  const topCrate = part(leftCrates, new THREE.BoxGeometry(58, 50, 54), paint('#d69f62'), [8, 86, 4])
-  topCrate.rotation.y = 0.22
-  batchStatic(leftCrates)
+  const crateMat = paint('#c79156', false)
+  const tape = paint('#f8d59a', false)
+  function parcel(x: number, y: number, width: number, height: number, angle: number) {
+    const box = group(room, [x, y + height / 2, -164])
+    box.rotation.y = angle
+    part(box, new THREE.BoxGeometry(width, height, 60), crateMat)
+    part(box, new THREE.BoxGeometry(12, height + 1, 61), tape)
+    part(box, new THREE.BoxGeometry(width + 1, 3, 61), woodDark, [0, height / 2 - 7, 0])
+    part(box, new THREE.BoxGeometry(17, 11, 1), tape, [-width / 4, -height / 5, 30])
+    batchStatic(box)
+  }
+  parcel(-326, 0, 74, 62, -0.1)
+  parcel(-318, 62, 58, 50, 0.22)
+  parcel(336, 0, 72, 58, -0.2)
 
-  const rightCrates = group(room, [336, 0, -165])
-  part(rightCrates, new THREE.BoxGeometry(72, 58, 64), crateMat, [0, 29, 0])
-  batchStatic(rightCrates)
-
-  // Conrad's grand mahogany pawn-shop counter with recessed velvet trophy display window!
+  // Matching pull handles and a brass rail across the front of the counter.
   const counter = group(room, [-114, 0, 28])
   shadow(counter, 132, 48)
   part(counter, new THREE.BoxGeometry(210, 62, 58), wood, [0, 31, 0])
   part(counter, new THREE.BoxGeometry(228, 12, 72), woodTop, [0, 66, 2])
-  // Matching recessed mahogany counter panels on both left and right sides.
+  part(counter, new THREE.BoxGeometry(228, 2, 2), brass, [0, 68, 38])
+  part(counter, new THREE.BoxGeometry(216, 6, 62), woodDark, [0, 3, 0])
   for (const px of [-54, 54]) {
     patch(counter, woodDark, [px, 31, 29.5], [-42, -19], [42, -19], [42, 19], [-42, 19])
     patch(counter, wood, [px, 31, 30.2], [-36, -14], [36, -14], [36, 14], [-36, 14])
+    for (const dx of [-12, 12]) oval(counter, brass, [4, 4, 3], [px + dx, 33, 34], undefined, true)
+    stroke(counter, brass, 2, [px - 12, 33, 35], [px - 8, 29, 38], [px + 8, 29, 38], [px + 12, 33, 35])
   }
-  // Crooked yellow bargain note tacked onto the left panel.
-  const tag = group(counter, [-54, 33, 31.4])
-  tag.rotation.z = -0.11
-  patch(tag, paint('#ffdf4f'), [0, 0, 0], [-18, -11], [18, -11], [18, 11], [-18, 11])
-  oval(tag, red, [2.6, 2.6, 1.6], [0, 8, 1.2], undefined, compact)
-  batchStatic(tag)
 
   // Vintage brass cash register sitting on the left end of Conrad's counter.
   const reg = group(counter, [-78, 72, 2])
@@ -627,11 +617,21 @@ function buildInterior(scene: THREE.Scene, compact: boolean) {
   for (let i = -1; i <= 1; i++) {
     oval(reg, paint('#fffdf2'), [3.2, 2.2, 3.2], [i * 9, 17, 13], undefined, compact)
   }
+  part(reg, new THREE.BoxGeometry(34, 7, 1), woodDark, [0, 7, 18])
+  part(reg, new THREE.BoxGeometry(15, 2.5, 4), brass, [0, 7, 19])
   batchStatic(reg)
   // Animated register marquee flag that springs up on every sale!
   const regFlag = group(reg, [0, 44, -8])
   part(regFlag, new THREE.BoxGeometry(34, 14, 6), paint('#221b20'))
-  part(regFlag, new THREE.BoxGeometry(26, 9, 4), paint('#fff6c7'), [0, 0, 3.4])
+  const registerMap = canvasMap(144, 48, 1, (ctx) => {
+    ctx.fillStyle = '#fff3c6'
+    ctx.fillRect(0, 0, 144, 48)
+    ctx.fillStyle = '#9a2417'
+    ctx.font = shopFont(38)
+    ctx.textAlign = 'center'
+    ctx.fillText('0.00', 72, 39)
+  })
+  part(regFlag, new THREE.PlaneGeometry(28, 10), new THREE.MeshBasicMaterial({ map: registerMap }), [0, 0, 3.5])
   batchStatic(regFlag)
 
   // Gleaming stacks of gold Heat coins on Conrad's counter.
@@ -645,15 +645,7 @@ function buildInterior(scene: THREE.Scene, compact: boolean) {
 
   // Spotlighted circular velvet-and-brass fitting podium on the right.
   const podium = group(room, [122, 0, 36])
-  shadow(podium, 90, 44)
-  const seg = compact ? 14 : 24
-  part(podium, new THREE.CylinderGeometry(76, 82, 14, seg), wood, [0, 7, 0])
-  part(podium, new THREE.CylinderGeometry(70, 72, 12, seg), paint('#b82424'), [0, 20, 0])
-  part(podium, new THREE.TorusGeometry(71, 4, 5, seg), brass, [0, 25, 0], [Math.PI / 2, 0, 0])
-  part(podium, new THREE.TorusGeometry(77, 3.4, 5, seg), brass, [0, 13, 0], [Math.PI / 2, 0, 0])
-  // Warm golden spotlight glow ring on the floor around the podium + VIP brass stanchions!
-  const spotMat = new THREE.MeshBasicMaterial({ color: '#ffdf6b', transparent: true, opacity: 0.24, depthWrite: false })
-  part(podium, new THREE.RingGeometry(74, 110, seg), spotMat, [0, 1.2, 0], [-Math.PI / 2, 0, 0])
+  fittingStand(podium, 70, 26, { base: '#602918', velvet: '#b82424' }, compact)
   for (const sx of [-98, 98]) {
     part(podium, new THREE.CylinderGeometry(11, 13, 6, 10), brass, [sx, 3, -24])
     part(podium, new THREE.CylinderGeometry(3.2, 3.2, 58, 8), brass, [sx, 33, -24])
@@ -670,20 +662,10 @@ function buildInterior(scene: THREE.Scene, compact: boolean) {
   })
 
   // Hanging overhead brass lamp positioned clear of the marquee sign, swaying gently above the podium.
-  const lamp = group(room, [148, 430, 36])
-  part(lamp, new THREE.CylinderGeometry(2.5, 2.5, 132, 6), paint('#282022'), [0, -66, 0])
+  const lamp = group(room, [172, 448, 36])
+  part(lamp, new THREE.CylinderGeometry(2.5, 2.5, 420, 6), paint('#282022'), [0, 78, 0])
   part(lamp, new THREE.ConeGeometry(34, 24, compact ? 10 : 18), brass, [0, -138, 0])
   oval(lamp, paint('#fff7bd', false), [14, 10, 14], [0, -148, 0], undefined, compact)
-  if (!compact) {
-    const beamMat = new THREE.MeshBasicMaterial({
-      color: '#ffe588',
-      transparent: true,
-      opacity: 0.08,
-      depthWrite: false,
-      side: THREE.DoubleSide,
-    })
-    part(lamp, new THREE.ConeGeometry(126, 260, 18, 1, true), beamMat, [0, -278, 0])
-  }
   batchStatic(lamp)
 
   // Floating warm golden dust motes drifting in the shop spotlight.
@@ -696,7 +678,7 @@ function buildInterior(scene: THREE.Scene, compact: boolean) {
 
   let ringAt = -10
   return {
-    lamp,
+    lamp, signFrame, leftPoster, neonSign,
     ring(t: number) { ringAt = t },
     animate(t: number, still: boolean) {
       lamp.rotation.z = still ? 0 : Math.sin(t * 1.15) * 0.04
@@ -709,9 +691,6 @@ function buildInterior(scene: THREE.Scene, compact: boolean) {
         m.bit.position.set(m.x + Math.sin(t * 0.9 + m.seed) * 18, 60 + p * 230, m.z)
         m.bit.scale.setScalar(0.5 + Math.sin(p * Math.PI) * 0.85)
       }
-    },
-    dispose() {
-      for (const m of maps) m.dispose()
     },
   }
 }
@@ -732,7 +711,16 @@ export function createShopWorld(box: HTMLElement, ready: () => void, fail: () =>
   scene.add(new THREE.HemisphereLight(0xfff4e0, 0x9c5b40, 1.75), key, rim)
 
   const interior = buildInterior(scene, compact)
-  const conrad = buildCon(scene, compact)
+  const renderer = stageRenderer(compact, false, software, fail, 'preview')
+  const compactModels = compact && renderer.software
+  const faceScale = renderer.software || compact ? 2 : 3
+  let conrad: ReturnType<typeof buildCon>
+  try {
+    conrad = buildCon(scene, compactModels, faceScale)
+  } catch (error) {
+    renderer.dispose()
+    throw error
+  }
   conrad.root.position.set(-114, 22, -16)
   conrad.root.rotation.y = 0.22
 
@@ -750,13 +738,12 @@ export function createShopWorld(box: HTMLElement, ready: () => void, fail: () =>
   })
   let sparksShown = false
 
-  const renderer = stageRenderer(compact, false, software, fail)
   box.append(renderer.canvas)
 
   let cue: ShopCue | null = null
   let width = 0, height = 0, resizing = false
   let last = 0, frame = 0, changed = 0, frameDelay = 0, avgSpent = 0
-  let visible = true, dirty = true, disposed = false, shown = false
+  let visible = true, disposed = false, shown = false
   let lastReact = -1, lastSale = -1
   let camX = 0, camTargetX = 0, camFocusY = 142
   let anchor: { left: number; top: number; width: number; height: number; bw: number; bh: number } | null = null
@@ -765,7 +752,6 @@ export function createShopWorld(box: HTMLElement, ready: () => void, fail: () =>
   const now = () => performance.now() / 1000
 
   function invalidate() {
-    dirty = true
     if (!frame && visible && !document.hidden && !disposed) frame = requestAnimationFrame(draw)
   }
 
@@ -800,6 +786,10 @@ export function createShopWorld(box: HTMLElement, ready: () => void, fail: () =>
     const centerX = safeRect.left - stageRect.left + safeW / 2
     const centerY = safeRect.top - stageRect.top + safeH / 2
     const safeAspect = safeW / safeH
+    // Keep decorative lettering out from under the controls on short screens.
+    interior.signFrame.visible = safeH >= 300
+    interior.leftPoster.visible = interior.neonSign.visible = safeW >= 610
+    interior.lamp.visible = safeW >= 470
     anchor = {
       left: safeRect.left - stageRect.left,
       top: safeRect.top - stageRect.top,
@@ -839,7 +829,7 @@ export function createShopWorld(box: HTMLElement, ready: () => void, fail: () =>
           scene.remove(player.root)
           disposeModel(player.root)
         }
-        player = buildPlayer(scene, 0, next.outfit, compact)
+        player = buildPlayer(scene, 0, next.outfit, compactModels, undefined, faceScale)
         player.root.position.set(122, 26, 36)
         player.root.scale.setScalar(1.06)
         player.root.rotation.y = yaw
@@ -860,7 +850,7 @@ export function createShopWorld(box: HTMLElement, ready: () => void, fail: () =>
           scene.remove(showcase)
           disposeModel(showcase)
         }
-        showcase = buildShowcaseProp(next.previewItem, compact)
+        showcase = buildShowcaseProp(next.previewItem, compactModels)
         showcase.position.set(122, 34, 36)
         showcase.rotation.y = yaw
         scene.add(showcase)
@@ -897,7 +887,8 @@ export function createShopWorld(box: HTMLElement, ready: () => void, fail: () =>
     const parked = renderer.software && !active && t - changed > 2.2
     if (!still && !parked) frame = requestAnimationFrame(draw)
     const fps = renderer.software ? (active ? 12 : 4) : compact ? (active ? 26 : 16) : active ? 45 : 24
-    if (!resizing && (!dirty || renderer.software) && last && t - last < Math.max(1 / fps, frameDelay) && frame) return
+    // Coalesce high-rate pointer events. Always paint the last still frame.
+    if (frame && !resizing && last && t - last < Math.max(1 / fps, frameDelay)) return
 
     if (resizing) {
       renderer.resize(width, height)
@@ -905,15 +896,16 @@ export function createShopWorld(box: HTMLElement, ready: () => void, fail: () =>
     }
     const dt = still || !last || parked ? 1 : Math.min(t - last, 0.2)
     last = t
-    dirty = false
     const time = still || parked ? 0 : t
 
-    camX = still ? camTargetX : THREE.MathUtils.damp(camX, camTargetX, 6, dt)
+    // The software room is baked at a fixed viewpoint. A four-unit pan would
+    // otherwise force a redraw of the entire room for every frame of the ease.
+    camX = still || renderer.software ? camTargetX : THREE.MathUtils.damp(camX, camTargetX, 6, dt)
     camera.position.set(camX, camFocusY + 132, 940)
     camera.lookAt(camX, camFocusY, -24)
 
     interior.animate(time, still)
-    conrad.animate(time, dt, 0.14, 0.32)
+    conrad.animate(time, dt, 0.14, 0.32, t)
 
     if (player && cue) {
       if (lastSale > 0 && t - changed > 2.2 && !sparksShown) player.pose('calm', t)
@@ -963,7 +955,7 @@ export function createShopWorld(box: HTMLElement, ready: () => void, fail: () =>
     const spent = now() - t
     avgSpent = avgSpent ? avgSpent * 0.75 + spent * 0.25 : spent
     if (renderer.software) frameDelay = Math.min(0.4, Math.max(spent * 2.2, avgSpent * 2))
-    else if (compact) frameDelay = avgSpent > 0.014 ? Math.min(0.12, avgSpent * 2.2) : 0
+    else frameDelay = avgSpent > (compact ? 0.014 : 0.022) ? Math.min(0.12, avgSpent * 2.2) : 0
 
     if (!shown) {
       shown = true
@@ -995,7 +987,6 @@ export function createShopWorld(box: HTMLElement, ready: () => void, fail: () =>
       visibility.disconnect()
       document.removeEventListener('visibilitychange', onVisibility)
       reduce.removeEventListener('change', invalidate)
-      interior.dispose()
       disposeModel(scene)
       renderer.dispose()
     },

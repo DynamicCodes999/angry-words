@@ -12,6 +12,7 @@ const icons = {
   share: <path d="M12 15V2m-5 5 5-5 5 5m-11 4H4v10h16V11h-2" />,
   close: <path d="M5 5l14 14M19 5Q13 11 5 19" />,
   pencil: <path d="m4 15 12-12q1.3-1.3 2.6 0l2.4 2.4q1.3 1.3 0 2.6L9 20l-6 1 1-6ZM14 5l5 5M4 15l5 5" />,
+  target: <g><circle cx="12" cy="12" r="9.8" /><circle cx="12" cy="12" r="5.7" /><circle cx="12" cy="12" r="1.4" fill="currentColor" stroke="none" /></g>,
   bolt: <path fill="#ffd23f" d="M15 1 3 14l8-1-2 10L21 9l-8 2Z" />,
 }
 

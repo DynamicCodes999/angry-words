@@ -22,46 +22,65 @@ export function HowToPlay({ menu = false, party = false }: { menu?: boolean; par
         <h2 id="how-to-play">{party ? 'How Hot Head works' : 'How to play'}</h2>
         {party ? (
           <ol className="rules">
-            <li>Jump into Quickplay, browse public rooms, or type a friend’s code. Want stakes? Play Ranked 1v1 (Best of 3, clock starts at 30s and drops to 25s, 20s, and 15s as your Elo climbs). Hit Heated (1250+), Furious (1450+), and Meltdown (1700+) to unlock a Halo, Gold Tie, and Orbiting Sparks, and win 3+ in a row to light a fire streak on your name tag.</li>
-            <li>Hosting a casual room? It starts private. Open Room settings in the lobby to tweak the clock, lives, or flip it to Public.</li>
-            <li>Everyone shares one secret word. When Norm lands on you, type a new five-letter word to pass him along.</li>
-            <li>Your guesses stay on your own board, while the top bar pins the group’s Best guess and the Last guess so everyone stays in the loop.</li>
-            <li>Play an angry word like WRATH to knock the next player’s keys into ABC order (and flip turn direction with 3+ players). Norm also pulls tricks like upside-down rows, backwards typing, ink spills, shaking keys, live key scrambles, lights-out typing, ant-sized text, and rare symbol fonts. Higher Ranked Elo means nastier tricks.</li>
-            <li>Casual rooms give you 1m 15s per turn by default. Run out of time and you lose a heart. Lose your last one and you’re out. Invalid guesses don’t reset your clock.</li>
-            <li>Below the heart cap, earn 50 Heat per pass, 100 for an angry pass, or 250 for a solve toward another heart.</li>
-            <li>Waiting or knocked out? Throw tomatoes or cream pies at Norm, or drop your own once-per-round trap (Duck trap by default, or swap it in Conrad&apos;s Legit Shop for Ink bomb, Cipher hex, or Time thief). Casual-only traps are turned off in Ranked.</li>
-            <li>Need a hint in Casual? Buy a clue with 75 Heat or pop your Truth lens, Truth serum, and Prank shield power-ups. Solve the word to take a round (or cost your opponent a heart in Ranked). Last player standing wins.</li>
+            <li>Quickplay finds a public room. If nobody joins your new Casual room in 10 seconds, bots fill in.</li>
+            <li>For a private game, create a room and share its code. The host can change the clock, lives and visibility inside the lobby.</li>
+            <li>Type a new five-letter word to pass Norm. Casual turns start at 75 seconds by default. Invalid guesses don’t reset the clock.</li>
+            <li>An angry word like WRATH scrambles the next player’s keys and reverses direction with three or more players.</li>
+            <li>Watch Best for the strongest verified guess. Last can still have a fake tile. Your own guesses stay on your board.</li>
+            <li>Run out of time and you lose a heart. Lose the last one and you’re out. The last player standing wins.</li>
           </ol>
-        ) : <p>In Daily, every guess must be a five-letter word about anger, violence or conflict. Try IRATE, BRAWL or TAUNT. Off-theme guesses cost no tries. Practice accepts any five-letter word.</p>}
+        ) : <>
+          <p>Guess the five-letter word in six tries. Think about a feeling (IRATE), a fight (BRAWL) or an insult (TAUNT).</p>
+          <p>Stuck? Open <b>Word ideas</b> above the keyboard. Pick an opener, then press Enter to play it. Rejected words cost no tries.</p>
+          <p>Practice accepts any five-letter dictionary word. Daily only accepts words about anger or conflict.</p>
+        </>}
         <ul>
           <li><span className="tile" data-mark="hit">R</span> Right letter, right spot</li>
           <li><span className="tile" data-mark="near">A</span> Right letter, wrong spot</li>
           <li><span className="tile" data-mark="miss">G</span> Not in the word</li>
         </ul>
         <h3>Catch Norm lying</h3>
-        <p>The first row is honest. After that, Norm fakes one color in the newest row. The next guess makes him fix it.</p>
+        <p>Watch the dashed row. Norm fakes a tile color until your next guess reveals the truth.</p>
         <ul>
           <li><span className="tile" data-mark="miss" data-lied="">E</span> Circled tiles show the corrected color.</li>
         </ul>
-        {party ? <p>After 5 guesses in a round, Norm stops lying so the round can actually finish.</p> : <>
-          <p>Tap a tile in the dashed row to call Norm’s bluff. Your next valid guess reveals the truth. Catch him on row two or three to block his next typing trick. Either fake counts on Friday. A wrong call shakes the board but costs no points.</p>
+        {party ? <>
+          <p>Norm stops lying after five guesses in a round.</p>
+          <details className="rule-extra">
+            <summary>Traps, clues and hearts</summary>
+            <p>Throw a trap at another player once per round. An angry word or a solve dodges the Duck trap. In Casual, spend 75 Heat on a clue or use a power-up.</p>
+            <p>Below the heart cap, earn 50 points per pass, 100 for an angry word or 250 for a solve. A solve ends the Casual round.</p>
+          </details>
+          <details className="rule-extra">
+            <summary>Ranked 1v1</summary>
+            <p>Best of three. A solve costs your opponent a heart. The clock starts at 30 seconds and drops to 25, 20 and 15 as ratings climb.</p>
+            <p>Unlock the Halo at 1250 Elo, Gold Tie at 1450 and Orbiting Sparks at 1700. Win three in a row to light up your name tag.</p>
+          </details>
+        </> : <>
+          <p>Tap a tile in the dashed row to call Norm’s bluff. Your next valid guess reveals the truth. Catch him on row two or three to block his next typing trick. Friday has two fakes. Sunday has none. A wrong call shakes the board but costs no points.</p>
           <p>Norm changes his tricks with the daily word at midnight UTC. His fake-outs never cost you extra guesses or points.</p>
-          <h3>Word rarity</h3>
-          <p>Each Daily guess gets a gem. Words heard less often in English subtitles earn rarer gems. Your score stays the same.</p>
-          <div className="rarity-scale">
-            {['Common', 'Uncommon', 'Rare', 'Epic', 'Legendary'].map(name =>
-              <b key={name} data-rarity={name}>{name}</b>)}
-          </div>
-          <h3>Streak rewards</h3>
-          <p>Turn on Save my stats in Settings to keep your Daily wins on this device. Win three days in a row for Lightning cuffs. In Hot Head, open Customize player to wear them and see the next unlock.</p>
-          <h3>Heat &amp; Conrad&apos;s Legit Shop</h3>
-          <p>A first-try win earns 600 Heat, with 100 less per extra guess. Every angry word adds 50, even on a miss. A real hint costs 50 if you win. Spend your Heat at Conrad&apos;s Legit Shop on 3D gear, swappable Hot Head traps, and power-ups (Truth lens, Truth serum, and Prank shield) for Daily and Casual Hot Head.</p>
-          <h3>Weekly events</h3>
-          <ul className="events">
-            {EVENTS.map(({ name, rule }) => (
-              <li key={name}><strong>{name}.</strong> {rule}</li>
-            ))}
-          </ul>
+          <p>Rage quit has a 50% chance of ending your game immediately.</p>
+          <details className="rule-extra">
+            <summary>Word rarity</summary>
+            <p>Each Daily guess gets a gem. Words heard less often in English subtitles earn rarer gems. Your score stays the same.</p>
+            <div className="rarity-scale">
+              {['Common', 'Uncommon', 'Rare', 'Epic', 'Legendary'].map(name =>
+                <b key={name} data-rarity={name}>{name}</b>)}
+            </div>
+          </details>
+          <details className="rule-extra">
+            <summary>Streak rewards and Heat</summary>
+            <p>Turn on <b>Save local stats &amp; shop</b> in Settings to keep your Daily wins here. Win three days in a row for Lightning cuffs. Open the Locker to wear them and see the next unlock.</p>
+            <p>A win earns 600 Heat on the first try, then 100 less per extra guess. Angry guesses earn 50 each. A real hint costs 50 if you win. Complete goals in Daily or Practice for more Heat. Spend it in the Shop on gear, traps and power-ups.</p>
+          </details>
+          <details className="rule-extra">
+            <summary>Weekly events</summary>
+            <ul className="events">
+              {EVENTS.map(({ name, rule }) => (
+                <li key={name}><strong>{name}.</strong> {rule}</li>
+              ))}
+            </ul>
+          </details>
         </>}
         <form method="dialog"><button className="primary">Got it</button></form>
         {!party && <details className="about">

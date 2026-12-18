@@ -94,21 +94,18 @@ export function PageFrame({ section, children }: { section: Section; children?: 
               </button>
               {!data.enabled && <p className="fine">Google sign-in isn’t available yet. You can still play as a guest.</p>}
             </section>
-            {section === 'account' && <DeviceStats />}
             {section !== 'admin' && <PlayLink />}
+            {section === 'account' && <DeviceStats />}
           </> : section === 'account' ? <>
             <ProfileSummary profile={data.profile} onChange={profile => setData({ ...data, profile })} />
-            <Reminders vapidKey={data.vapidKey} />
             <PlayLink />
+            <Reminders vapidKey={data.vapidKey} />
             <DeviceStats />
             <div className="sign-out">
               <span>{data.email}</span><button disabled={busy} onClick={() => sign(true)}>Sign out</button>
             </div>
           </> : section === 'admin' && !data.admin ? <p role="alert">This account doesn’t have admin access.</p> : children}
-        {section === 'account' && <>
-          <a className="club-button yellow" href="/friends"><Mark name="people" />Friends leaderboard<Mark name="arrow" /></a>
-          <RemoveAds />
-        </>}
+        {section === 'account' && <RemoveAds />}
       </main>
       <PrivacyLinks />
     </div>
@@ -116,7 +113,7 @@ export function PageFrame({ section, children }: { section: Section; children?: 
 }
 
 export function PlayLink() {
-  return <a className="club-button" href="/">Today’s Daily <Mark name="arrow" /></a>
+  return <a className="club-button" href="/">Play Daily <Mark name="arrow" /></a>
 }
 
 function DeviceStats() {
@@ -130,13 +127,13 @@ function DeviceStats() {
     return () => window.removeEventListener('storage', read)
   }, [ready, choices.stats])
   return (
-    <section className="sheet">
-      <h2>On this device</h2>
+    <details className="device-stats">
+      <summary>Stats on this device</summary>
       {choices.stats && stats
         ? <ScoreStrip played={stats.played} wins={stats.won} streak={streakOn(stats, today())} best={stats.best} />
         : <p>Turn on saved stats to track your streak and earn Hot Head gear in this browser.</p>}
       <RememberChoice kind="stats" />
-    </section>
+    </details>
   )
 }
 

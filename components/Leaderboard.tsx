@@ -15,7 +15,7 @@ export function Leaderboard({ view }: { view: View }) {
       .catch(() => {})
   }, [view.day])
 
-  if (!finishes) return null
+  if (!finishes || !finishes.some(count => count > 0)) return null
   const mine = view.status === 'won' ? view.rows.length - 1 : 6
   const most = Math.max(...finishes, 1)
 
@@ -39,7 +39,7 @@ export function Leaderboard({ view }: { view: View }) {
 
 function howYouDid(finishes: number[], mine: number) {
   const players = finishes.reduce((sum, count) => sum + count, 0)
-  if (players <= 1) return "You're the first one to finish today."
+  if (players === 1) return "One result recorded today."
   const everyone = `${players.toLocaleString('en-US')} people have finished today`
   if (mine === 6) return `${everyone}. Norm beat ${percent(finishes[6], players)} of them, you included.`
   // Anyone who needed more guesses, or lost, did worse.

@@ -28,7 +28,9 @@ export function canvas3d() {
   let staticValid = false
   let staticCount = -1
   let staticColorSig = ''
-  const staticCam = new Float32Array(32)
+  // Matrix4 stores doubles. Rounding to float32 would invalidate the cache even
+  // when a stationary camera is looking at exactly the same room.
+  const staticCam = new Float64Array(32)
   const staticList: THREE.Mesh[] = []
   const dynamicOpaque: THREE.Mesh[] = []
   const transparent: THREE.Mesh[] = []

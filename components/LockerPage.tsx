@@ -30,7 +30,7 @@ import { InstagramButton } from './InstagramButton'
 import { Mark } from './Menu'
 import { usePrivacy } from './Privacy'
 import { useShop, useShopPersistence } from './Shop'
-import { ShopIcon } from './ShopPage'
+import { CatalogTabs, IllustratedPreview, PreviewRotation, ShopIcon } from './ShopPage'
 import type { LockerCue, LockerWorld } from './lockerWorld'
 import * as sound from './sound'
 import { SoundButton } from './SoundButton'
@@ -49,7 +49,11 @@ function LockerStage({ outfit, angle, hopAt }: LockerCue) {
   }, [outfit, angle, hopAt])
 
   useEffect(() => {
-    if (attempt >= 2) return
+    if (attempt >= 2) {
+      const retry = () => setAttempt(0)
+      window.addEventListener('online', retry)
+      return () => window.removeEventListener('online', retry)
+    }
     let gone = false
     let failed = false
     function fail() {
@@ -69,11 +73,12 @@ function LockerStage({ outfit, angle, hopAt }: LockerCue) {
     }
   }, [attempt])
 
+  if (attempt >= 2) return <IllustratedPreview outfit={outfit} angle={angle} />
   return <div className="locker-world" ref={box} aria-hidden="true" />
 }
 
 export function LockerPage({ from, initialTab = 'look' }: { from?: string; initialTab?: LockerTab }) {
-  const { choices, ready: privacyReady, storageAvailable } = usePrivacy()
+  const { choices, ready: privacyReady, storageAvailable, documentAllowsAds } = usePrivacy()
   const best = useBestStreak()
   const shop = useShop()
   const persistShop = useShopPersistence()
@@ -86,8 +91,6 @@ export function LockerPage({ from, initialTab = 'look' }: { from?: string; initi
   const [hopAt, setHopAt] = useState(0)
   const [savedNotice, setSavedNotice] = useState(false)
   const [trapNotice, setTrapNotice] = useState<string | null>(null)
-  const drag = useRef({ x: 0, angle: 0 })
-  const scrollRef = useRef<HTMLDivElement>(null)
 
   const hydrated = useRef(false)
   const shopGearRef = useRef({ equipped: shop.equippedGear, owned: shop.gear })
@@ -161,7 +164,10 @@ export function LockerPage({ from, initialTab = 'look' }: { from?: string; initi
   const activeCosmetic = SHOP_GEAR.find(g => g.id === shownOutfit.shopGear)
   const activeReward = REWARDS.find(r => r.id === shownOutfit.reward)
   const backHref = from === 'party' ? '/party' : from === 'shop' ? '/shop' : '/?menu=1'
-  const backLabel = from === 'party' ? 'Back to Hot Head' : from === 'shop' ? 'Back to Shop' : 'Back to Daily'
+  // A standalone dressing room has a stricter document policy than Daily.
+  const BackLink = backHref === '/?menu=1' && choices.ads && !documentAllowsAds ? 'a' : Link
+  const backLabel = from === 'party' ? 'Hot Head' : from === 'shop' ? 'Shop' : 'Daily'
+  const shopOrigin = from === 'party' ? 'party' : 'locker'
   const unlockedRewardCount = REWARDS.filter(r => best >= r.days).length
 
   function switchTab(next: LockerTab) {
@@ -169,7 +175,6 @@ export function LockerPage({ from, initialTab = 'look' }: { from?: string; initi
     setTab(next)
     setPreviewOutfit(null)
     setTrapNotice(null)
-    if (scrollRef.current) scrollRef.current.scrollTop = 0
   }
 
   function handleTrapToggle(id: TrapId) {
@@ -203,66 +208,39 @@ export function LockerPage({ from, initialTab = 'look' }: { from?: string; initi
       <LockerStage outfit={shownOutfit} angle={angle} hopAt={hopAt} />
 
       <header className="locker-topbar">
-        <Link className="locker-back" href={backHref}>
+        <BackLink className="locker-back" href={backHref} aria-label={`Back to ${backLabel}`}>
           <Mark name="back" />
           <span>{backLabel}</span>
-        </Link>
+        </BackLink>
         <div className="locker-top-right">
-          <Link className="locker-shop-link" href={from === 'party' ? `/shop?from=party&tab=${tab === 'traps' ? 'traps' : 'gear'}` : `/shop?from=locker&tab=${tab === 'traps' ? 'traps' : 'gear'}`}>
-            <span>Shop</span>
-            <span className="locker-heat">🔥 {points(shop.rage)}</span>
-          </Link>
-          <InstagramButton iconOnly />
+          {from !== 'shop' && (
+            <Link className="locker-shop-link" href={`/shop?from=${shopOrigin}&tab=${tab === 'traps' ? 'traps' : 'gear'}`}>Shop</Link>
+          )}
+          <span className="locker-heat" aria-live="polite">{points(shop.rage)} Heat</span>
           <SoundButton />
         </div>
       </header>
 
       <section className="locker-sightline" aria-label="3D Player Locker preview">
-        {lockedPreview && (
-          <div className="locker-preview-banner" role="status">
-            <span>Previewing locked item</span>
-            <button type="button" onClick={() => setPreviewOutfit(null)}>Reset</button>
-          </div>
-        )}
         {!lockedPreview && savedNotice && (
           <p className="locker-saved-pill" role="status">Saved ✓</p>
         )}
 
-        <div
-          className="locker-spin"
-          tabIndex={0}
-          role="slider"
-          aria-label="Drag to spin your 3D player"
-          aria-valuemin={-180}
-          aria-valuemax={180}
-          aria-valuenow={angle}
-          onPointerDown={e => {
-            if (!e.isPrimary || e.button !== 0) return
-            e.currentTarget.setPointerCapture(e.pointerId)
-            drag.current = { x: e.clientX, angle }
-          }}
-          onPointerMove={e => {
-            if (!e.currentTarget.hasPointerCapture(e.pointerId)) return
-            const deg = drag.current.angle + (e.clientX - drag.current.x) * 1.4
-            setAngle(Math.round(deg - 360 * Math.floor((deg + 180) / 360)))
-          }}
-          onKeyDown={e => {
-            const steps: Record<string, number> = {
-              Home: -180, End: 180, ArrowLeft: angle - 15, ArrowDown: angle - 15,
-              ArrowRight: angle + 15, ArrowUp: angle + 15,
-            }
-            if (!Object.hasOwn(steps, e.key)) return
-            e.preventDefault()
-            setAngle(Math.max(-180, Math.min(180, steps[e.key])))
-          }}
-        />
+        <PreviewRotation className="locker-spin" label="Rotate your 3D player" angle={angle} setAngle={setAngle} />
 
         <div className="locker-hud">
-          <span className="locker-label">
-            {STYLES[shownOutfit.style].name}
-            {activeCosmetic ? ` · ${activeCosmetic.name}` : ''}
-            {activeReward ? ` · ${activeReward.name}` : ''}
-          </span>
+          {lockedPreview ? (
+            <div className="locker-preview-banner" role="status">
+              <span>Locked · {tab === 'rewards' ? activeReward?.name : activeCosmetic?.name}</span>
+              <button type="button" onClick={() => setPreviewOutfit(null)}>Reset</button>
+            </div>
+          ) : (
+            <span className="locker-label">
+              {STYLES[shownOutfit.style].name}
+              {activeCosmetic ? ` · ${activeCosmetic.name}` : ''}
+              {activeReward ? ` · ${activeReward.name}` : ''}
+            </span>
+          )}
           <button type="button" className="locker-flip" onClick={() => setAngle(back ? 0 : 180)}>
             {back ? 'See front' : 'See back'}
           </button>
@@ -272,25 +250,17 @@ export function LockerPage({ from, initialTab = 'look' }: { from?: string; initi
       <aside className="locker-panel" aria-label="Player customization options">
         <div className="locker-head">
           <h1>Your Locker</h1>
-          <p>Saves automatically.</p>
+          <p>{persistPlayer ? 'Saves automatically.' : 'Saves for this session.'}</p>
         </div>
 
-        <div className="locker-tabs" role="tablist" aria-label="Locker sections">
-          <button type="button" role="tab" aria-selected={tab === 'look'} onClick={() => switchTab('look')}>
-            Look
-          </button>
-          <button type="button" role="tab" aria-selected={tab === 'cosmetics'} onClick={() => switchTab('cosmetics')}>
-            Cosmetics <span className="tab-count">{shop.gear.length}/{SHOP_GEAR.length}</span>
-          </button>
-          <button type="button" role="tab" aria-selected={tab === 'traps'} onClick={() => switchTab('traps')}>
-            Traps <span className="tab-count">{shop.trapLoadout.length}/{TRAP_LOADOUT_CAP}</span>
-          </button>
-          <button type="button" role="tab" aria-selected={tab === 'rewards'} onClick={() => switchTab('rewards')}>
-            Rewards <span className="tab-count">{unlockedRewardCount}/{REWARDS.length}</span>
-          </button>
-        </div>
+        <CatalogTabs page="locker" active={tab} onSelect={switchTab} items={[
+          { id: 'look', label: 'Look' },
+          { id: 'cosmetics', label: 'Cosmetics', count: `${shop.gear.length}/${SHOP_GEAR.length}` },
+          { id: 'traps', label: 'Traps', count: `${shop.trapLoadout.length}/${TRAP_LOADOUT_CAP}` },
+          { id: 'rewards', label: 'Rewards', count: `${unlockedRewardCount}/${REWARDS.length}` },
+        ]} />
 
-        <div className="locker-scroll" ref={scrollRef}>
+        <div className="locker-scroll" key={tab} role="tabpanel" id="locker-items" aria-labelledby={`locker-tab-${tab}`}>
           {tab === 'look' && (
             <div className="locker-look">
               <div className="style-stepper">
@@ -423,7 +393,7 @@ export function LockerPage({ from, initialTab = 'look' }: { from?: string; initi
                         {equipped ? 'Equipped ✓' : 'Equip'}
                       </button>
                     ) : (
-                      <Link className="locker-buy-link" href="/shop?from=locker&tab=gear">
+                      <Link className="locker-buy-link" href={`/shop?from=${shopOrigin}&tab=gear`}>
                         🔥 {points(item.cost)}
                       </Link>
                     )}
@@ -520,7 +490,7 @@ export function LockerPage({ from, initialTab = 'look' }: { from?: string; initi
                           {equipped ? `Slot ${slotIndex + 1} ✓` : full ? '3/3 full' : 'Equip'}
                         </button>
                       ) : (
-                        <Link className="locker-buy-link" href="/shop?from=locker&tab=traps">
+                        <Link className="locker-buy-link" href={`/shop?from=${shopOrigin}&tab=traps`}>
                           🔥 {points(item.cost)}
                         </Link>
                       )}
@@ -613,6 +583,7 @@ export function LockerPage({ from, initialTab = 'look' }: { from?: string; initi
               })}
             </ul>
           )}
+          <footer><InstagramButton /></footer>
         </div>
       </aside>
     </main>
@@ -637,7 +608,10 @@ function SwatchRow({
         {colors.map(([name, color], i) => (
           <label key={name} title={name}>
             <input type="radio" name={label} aria-label={name} checked={selected === i} onChange={() => onSelect(i)} />
-            <span style={{ backgroundColor: color }}>{selected === i && <Mark name="check" />}</span>
+            <span>
+              <svg aria-hidden="true" className="locker-swatch"><rect width="100%" height="100%" fill={color} /></svg>
+              {selected === i && <Mark name="check" />}
+            </span>
           </label>
         ))}
       </div>

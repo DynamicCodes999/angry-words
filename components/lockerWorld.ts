@@ -3,6 +3,7 @@ import type { Outfit } from '@/lib/outfit'
 import { INK } from './normArt'
 import { buildPlayer } from './playerModel'
 import { batchStatic, disposeModel, group, oval, paint, part, shadow } from './sculpt'
+import { fittingStand } from './fittingStand'
 import { stageRenderer } from './stageRenderer'
 
 export type LockerCue = {
@@ -20,11 +21,6 @@ function sameOutfit(a: Outfit, b: Outfit) {
   return a.shirt === b.shirt && a.style === b.style && a.tone === b.tone &&
     a.hair === b.hair && (a.accent ?? 0) === (b.accent ?? 0) &&
     (a.reward ?? 0) === (b.reward ?? 0) && (a.shopGear ?? 0) === (b.shopGear ?? 0)
-}
-
-function turn(current: number, target: number, dt: number) {
-  const delta = target - current
-  return current + Math.atan2(Math.sin(delta), Math.cos(delta)) * (1 - Math.exp(-12 * dt))
 }
 
 function comicFont(size: number, weight = 800) {
@@ -77,7 +73,7 @@ function lockerWallMap(scale: number) {
     // Stylized cinderblock gym wall with warm amber racing stripe and overhead glow.
     const grad = c.createLinearGradient(0, 0, 0, 680)
     grad.addColorStop(0, '#2c3547')
-    grad.addColorStop(0.55, '#3b465c')
+    grad.addColorStop(0.55, '#394e6a')
     grad.addColorStop(1, '#272f40')
     c.fillStyle = grad
     c.fillRect(0, 0, 1200, 680)
@@ -95,14 +91,14 @@ function lockerWallMap(scale: number) {
 
     // Center warm spotlight glow behind the player turntable.
     const spot = c.createRadialGradient(600, 260, 30, 600, 300, 420)
-    spot.addColorStop(0, '#ffe89c50')
-    spot.addColorStop(0.55, '#ffb94d20')
+    spot.addColorStop(0, '#a6d9ff75')
+    spot.addColorStop(0.55, '#6daaff22')
     spot.addColorStop(1, '#181c2800')
     c.fillStyle = spot
     c.fillRect(0, 0, 1200, 680)
 
-    // Bold crimson & gold locker-room racing stripe along mid-wall.
-    c.fillStyle = '#cf2e22'
+    // Painted team stripe on the back wall.
+    c.fillStyle = '#244179'
     c.fillRect(0, 424, 1200, 34)
     c.fillStyle = '#ffcf43'
     c.fillRect(0, 458, 1200, 14)
@@ -117,130 +113,156 @@ function lockerWallMap(scale: number) {
 
 function bannerMap(scale: number) {
   return canvasMap(540, 130, scale, (c) => {
-    c.fillStyle = '#241c2c'
+    c.fillStyle = '#162740'
     c.fillRect(0, 0, 540, 130)
-    c.fillStyle = '#cf2e22'
-    c.fillRect(10, 10, 520, 110)
+    c.fillStyle = '#235595'
+    c.fillRect(8, 8, 524, 114)
+    c.fillStyle = '#2f66aa'
+    for (let x = 30; x < 540; x += 44) {
+      c.beginPath()
+      c.moveTo(x, 8); c.lineTo(x + 21, 8)
+      c.lineTo(x - 16, 122); c.lineTo(x - 37, 122)
+      c.fill()
+    }
     c.strokeStyle = '#ffcf43'
-    c.lineWidth = 6
-    c.strokeRect(16, 16, 508, 98)
+    c.lineWidth = 5
+    c.strokeRect(10, 10, 520, 110)
+    // The lightning pin from the player's cap, in enamel on both ends.
+    c.lineJoin = 'round'
+    c.lineWidth = 7
+    c.strokeStyle = '#14233c'
+    c.fillStyle = '#ffda45'
+    for (const x of [54, 486]) {
+      c.beginPath()
+      c.moveTo(x + 13, 32); c.lineTo(x - 19, 71); c.lineTo(x - 3, 71)
+      c.lineTo(x - 12, 99); c.lineTo(x + 21, 58); c.lineTo(x + 4, 58)
+      c.closePath()
+      c.stroke()
+      c.fill()
+    }
     c.textAlign = 'center'
     c.textBaseline = 'middle'
-    c.font = comicFont(44, 800)
-    c.lineJoin = 'round'
-    c.lineWidth = 9
-    c.strokeStyle = INK
-    c.strokeText('PLAYER LOCKER', 270, 56)
-    c.fillStyle = '#ffe561'
-    c.fillText('PLAYER LOCKER', 270, 56)
-    c.font = comicFont(16, 800)
-    c.fillStyle = '#fff5d6'
-    c.fillText('STYLE · COSMETICS · STREAK GEAR', 270, 98)
+    c.font = comicFont(47)
+    c.lineWidth = 10
+    c.strokeText('PLAYER LOCKER', 270, 68, 354)
+    c.fillStyle = '#fff6d8'
+    c.fillText('PLAYER LOCKER', 270, 65, 354)
+  })
+}
+
+// One face plate per door keeps the louvers, enamel numbers and inlaid
+// highlights legible without a draw call for every individual detail.
+function doorMap(number: number) {
+  return canvasMap(120, 420, 1.5, (c) => {
+    const blue = c.createLinearGradient(0, 0, 0, 420)
+    blue.addColorStop(0, '#4d91cf')
+    blue.addColorStop(1, '#26568b')
+    c.fillStyle = blue
+    c.fillRect(0, 0, 120, 420)
+    c.strokeStyle = '#204575'
+    c.lineWidth = 5
+    c.strokeRect(1, 1, 118, 418)
+    c.fillStyle = '#8dc1ed'
+    c.fillRect(5, 5, 110, 3)
+    for (const y of [60, 82, 104, 322, 344, 366]) {
+      c.fillStyle = '#689ecd'
+      c.fillRect(26, y + 4, 68, 8)
+      c.fillStyle = '#152e4c'
+      c.fillRect(26, y, 68, 9)
+    }
+    c.fillStyle = '#1f3c5c'
+    c.fillRect(29, 14, 62, 35)
+    c.fillStyle = '#ffdf87'
+    c.fillRect(32, 17, 56, 28)
+    c.textAlign = 'center'
+    c.textBaseline = 'middle'
+    c.font = comicFont(23)
+    c.fillStyle = '#172b41'
+    c.fillText(String(number).padStart(2, '0'), 60, 31)
   })
 }
 
 function buildLockerRoom(scene: THREE.Scene, compact: boolean) {
   const room = group(scene)
   const scale = compact ? 0.5 : 1
-  const maps: THREE.Texture[] = []
-  const track = (m: THREE.Texture) => { maps.push(m); return m }
-
-  const floorMat = new THREE.MeshBasicMaterial({ map: track(lockerFloorMap(scale)) })
+  const floorMat = new THREE.MeshBasicMaterial({ map: lockerFloorMap(scale) })
   part(room, new THREE.PlaneGeometry(1500, 1120), floorMat, [0, 0, 80], [-Math.PI / 2, 0, 0])
 
-  const wallMat = new THREE.MeshBasicMaterial({ map: track(lockerWallMap(scale)) })
+  const wallMat = new THREE.MeshBasicMaterial({ map: lockerWallMap(scale) })
   part(room, new THREE.PlaneGeometry(1500, 760), wallMat, [0, 350, -250])
 
   const sideMat = paint('#2f384a', false)
   part(room, new THREE.PlaneGeometry(920, 760), sideMat, [-540, 350, 110], [0, Math.PI / 2 - 0.12, 0])
   part(room, new THREE.PlaneGeometry(920, 760), sideMat, [540, 350, 110], [0, -Math.PI / 2 + 0.12, 0])
 
-  // Hanging "PLAYER LOCKER" pennant sign centered above the player!
-  const signMat = new THREE.MeshBasicMaterial({ map: track(bannerMap(scale)) })
-  const sign = group(room, [0, 326, -236])
-  part(sign, new THREE.BoxGeometry(330, 84, 12), paint('#221c29'), [0, 0, -4])
-  part(sign, new THREE.PlaneGeometry(316, 76), signMat, [0, 0, 3])
+  // Suspended enamel sign.
+  const signMat = new THREE.MeshBasicMaterial({ map: bannerMap(compact ? 1 : 1.5) })
+  const sign = group(room, [0, 343, -236])
+  part(sign, new THREE.BoxGeometry(320, 76, 12), paint('#221c29'), [0, 0, -4])
+  part(sign, new THREE.PlaneGeometry(312, 72), signMat, [0, 0, 3])
   for (const x of [-130, 130]) {
-    part(sign, new THREE.CylinderGeometry(2.5, 2.5, 110, 6), paint('#26222c'), [x, 96, -4])
+    part(sign, new THREE.CylinderGeometry(2.5, 2.5, 420, 6), paint('#26222c'), [x, 242, -4])
   }
 
-  // Steel gym lockers flanking both left & right back walls!
-  const lockerBlue = paint('#3b6fa8')
-  const lockerDoor = paint('#4c85c4')
+  // Numbered steel lockers.
+  const lockerBlue = paint('#264e7f', false)
   const lockerDark = paint('#22344d', false)
-  const brass = paint('#ffcb47')
-  const wood = paint('#b66e39')
+  const brass = paint('#ffcb47', false)
+  const wood = paint('#ba7140', false)
   const woodDark = paint('#75411c')
-  const red = paint('#d93424')
+  const silver = paint('#a9bbc9', false)
 
   for (const side of [-1, 1]) {
     const bank = group(room, [side * 246, 0, -196])
     for (let i = 0; i < 3; i++) {
       const lx = (i - 1) * 72
       part(bank, new THREE.BoxGeometry(68, 224, 64), lockerBlue, [lx, 112, 0])
-      part(bank, new THREE.BoxGeometry(60, 210, 4), lockerDoor, [lx, 112, 32])
-      // Locker louvers + brass handle + number plate
-      for (const vy of [186, 174, 162, 52, 40]) {
-        part(bank, new THREE.BoxGeometry(36, 4.5, 5), lockerDark, [lx, vy, 33.5])
-      }
-      part(bank, new THREE.BoxGeometry(18, 10, 5), brass, [lx, 200, 33.5])
-      part(bank, new THREE.BoxGeometry(5, 18, 6), brass, [lx + side * 20, 112, 34])
+      const number = (side < 0 ? 1 : 4) + i
+      const enamel = new THREE.MeshBasicMaterial({ map: doorMap(number) })
+      part(bank, new THREE.PlaneGeometry(64, 216), enamel, [lx, 112, 32.5])
+      const latch = lx - side * 20
+      part(bank, new THREE.BoxGeometry(12, 27, 3), lockerDark, [latch, 112, 34])
+      part(bank, new THREE.BoxGeometry(5, 15, 5), silver, [latch, 115, 36])
+      oval(bank, brass, [2.5, 2.5, 1.4], [latch, 103, 36], undefined, true)
+      for (const y of [58, 166]) part(bank, new THREE.BoxGeometry(3, 14, 4), silver, [lx + side * 31, y, 33])
     }
-    // Trophy & boxing glove props perched on top of the lockers!
-    oval(bank, brass, [16, 22, 16], [-side * 42, 246, 4], undefined, compact)
-    part(bank, new THREE.CylinderGeometry(16, 12, 14, 10), woodDark, [-side * 42, 231, 4])
-    oval(bank, red, [18, 14, 18], [side * 50, 238, 8], undefined, compact)
+    const cup = group(bank, [-side * 54, 224, 5])
+    part(cup, new THREE.BoxGeometry(32, 8, 24), woodDark, [0, 4, 0])
+    part(cup, new THREE.BoxGeometry(19, 4, 1), brass, [0, 4, 12])
+    part(cup, new THREE.CylinderGeometry(4, 10, 12, 12), brass, [0, 14, 0])
+    part(cup, new THREE.CylinderGeometry(19, 7, 25, 20), brass, [0, 31, 0])
+    part(cup, new THREE.TorusGeometry(19, 2, 6, 24), brass, [0, 43, 0], [Math.PI / 2, 0, 0])
+    for (const x of [-17, 17]) part(cup, new THREE.TorusGeometry(9, 2.2, 6, 14), brass, [x, 32, 0])
+    batchStatic(cup)
     batchStatic(bank)
 
     // Wooden locker-room bench sitting in front of each locker bank.
     const bench = group(room, [side * 238, 0, -88])
     shadow(bench, 110, 32)
-    part(bench, new THREE.BoxGeometry(190, 12, 42), wood, [0, 38, 0])
+    for (const z of [-11, 11]) part(bench, new THREE.BoxGeometry(190, 10, 20), wood, [0, 39, z])
+    part(bench, new THREE.BoxGeometry(182, 5, 36), woodDark, [0, 32, 0])
     for (const bx of [-68, 68]) {
       part(bench, new THREE.BoxGeometry(12, 38, 34), paint('#2d313d'), [bx, 19, 0])
     }
     batchStatic(bench)
   }
 
-  // Center spotlighted circular turntable podium for the player!
   const podium = group(room, [0, 0, 24])
-  shadow(podium, 105, 50)
-  const seg = compact ? 16 : 26
-  part(podium, new THREE.CylinderGeometry(92, 98, 16, seg), paint('#2c3242'), [0, 8, 0])
-  part(podium, new THREE.CylinderGeometry(84, 86, 14, seg), paint('#cf2e22'), [0, 23, 0])
-  part(podium, new THREE.TorusGeometry(85, 4.5, 6, seg), brass, [0, 29, 0], [Math.PI / 2, 0, 0])
-  part(podium, new THREE.TorusGeometry(93, 3.8, 6, seg), brass, [0, 15, 0], [Math.PI / 2, 0, 0])
-  const spotMat = new THREE.MeshBasicMaterial({ color: '#ffdf6b', transparent: true, opacity: 0.24, depthWrite: false })
-  part(podium, new THREE.RingGeometry(90, 130, seg), spotMat, [0, 1.2, 0], [-Math.PI / 2, 0, 0])
+  fittingStand(podium, 84, 30, { base: '#192d4d', velvet: '#325988' }, compact)
   batchStatic(podium)
 
   room.traverse((obj) => {
     if (obj instanceof THREE.Mesh) obj.userData.staticBackdrop = true
   })
 
-  // Hanging gym spotlight fixture perched above the "PLAYER LOCKER" sign.
+  // Keep the light behind the face, even when the player jumps.
   const lamp = group(room, [0, 515, 24])
-  part(lamp, new THREE.CylinderGeometry(3, 3, 124, 6), paint('#242732'), [0, -62, 0])
+  part(lamp, new THREE.CylinderGeometry(3, 3, 420, 6), paint('#242732'), [0, 86, 0])
   part(lamp, new THREE.ConeGeometry(40, 26, compact ? 10 : 18), brass, [0, -134, 0])
   oval(lamp, paint('#fff7bd', false), [16, 11, 16], [0, -145, 0], undefined, compact)
-  if (!compact) {
-    const beamMat = new THREE.MeshBasicMaterial({
-      color: '#ffe588',
-      transparent: true,
-      opacity: 0.08,
-      depthWrite: false,
-      side: THREE.DoubleSide,
-    })
-    part(lamp, new THREE.ConeGeometry(142, 270, 18, 1, true), beamMat, [0, -280, 0])
-  }
   batchStatic(lamp)
 
-  return {
-    lamp,
-    dispose() {
-      for (const m of maps) m.dispose()
-    },
-  }
+  return { lamp, sign }
 }
 
 export function createLockerWorld(
@@ -263,15 +285,16 @@ export function createLockerWorld(
   scene.add(new THREE.HemisphereLight(0xfff6eb, 0x3b465c, 1.55), key, rim)
 
   const interior = buildLockerRoom(scene, compact)
-  const renderer = stageRenderer(compact, false, software, fail)
-  box.append(renderer.canvas)
+  const renderer = stageRenderer(compact, false, software, fail, 'preview')
+  const compactModel = compact && renderer.software
+  // Only ~84 drawing units span the face. The locker shows it in close-up.
+  const faceScale = renderer.software ? 2 : compact ? 3 : 4
 
   let cue: LockerCue = initial
   let width = 0
   let height = 0
   let last = 0
   let frame = 0
-  let dirty = true
   let disposed = false
   let visible = true
   let resizing = false
@@ -282,14 +305,25 @@ export function createLockerWorld(
   let hopBorn = -9
   const now = () => performance.now() / 1000
 
-  let figure = buildPlayer(scene, 0, initial.outfit, compact)
-  figure.root.position.set(0, 30, 24)
-  figure.root.scale.setScalar(1.42)
-  figure.root.rotation.y = (initial.angle * Math.PI) / 180
-  figure.pose('calm', now())
+  function dressedPlayer(outfit: Outfit, yaw: number) {
+    const player = buildPlayer(scene, 0, outfit, compactModel, undefined, faceScale)
+    player.root.position.set(0, 30, 24)
+    player.root.scale.setScalar(1.42)
+    player.root.rotation.y = yaw
+    player.pose('calm', now())
+    return player
+  }
+
+  let figure: ReturnType<typeof buildPlayer>
+  try {
+    figure = dressedPlayer(initial.outfit, (initial.angle * Math.PI) / 180)
+  } catch (error) {
+    renderer.dispose()
+    throw error
+  }
+  box.append(renderer.canvas)
 
   function invalidate() {
-    dirty = true
     if (!frame && visible && !document.hidden && !disposed) frame = requestAnimationFrame(draw)
   }
 
@@ -310,7 +344,12 @@ export function createLockerWorld(
     const centerY = safe.top - stage.top + safe.height / 2 + 12
 
     camera.aspect = aspect
-    camera.fov = aspect < 0.85 ? 43 : 33
+    // Frame the available height continuously, including short phones where
+    // a fixed FOV puts the shoes behind the rotation button.
+    const span = Math.max(409, (safe.width < 600 ? 396 : 348) * height / Math.max(1, safe.height), 315 * height / Math.max(1, safe.width))
+    camera.fov = THREE.MathUtils.radToDeg(2 * Math.atan(span / 1340))
+    interior.sign.visible = safe.height >= 295
+    interior.lamp.visible = aspect < 0.85 && safe.height > 410
     camera.setViewOffset(width, height, width / 2 - centerX, height / 2 - centerY, width, height)
     camera.position.set(0, 185, 670)
     camera.lookAt(0, 128, 0)
@@ -325,11 +364,7 @@ export function createLockerWorld(
       const currentYaw = figure.root.rotation.y
       scene.remove(figure.root)
       disposeModel(figure.root)
-      figure = buildPlayer(scene, 0, next.outfit, compact)
-      figure.root.position.set(0, 30, 24)
-      figure.root.scale.setScalar(1.42)
-      figure.root.rotation.y = currentYaw
-      figure.pose('calm', now())
+      figure = dressedPlayer(next.outfit, currentYaw)
     }
     if (next.hopAt !== lastHopAt) {
       lastHopAt = next.hopAt
@@ -343,16 +378,24 @@ export function createLockerWorld(
   function draw() {
     frame = 0
     if (disposed || !visible || document.hidden || !width) return
+    try { paintFrame() } catch { fail() }
+  }
+
+  function paintFrame() {
     const t = now()
     const still = reduce.matches
     const targetYaw = (cue.angle * Math.PI) / 180
-    const spinning = Math.abs(figure.root.rotation.y - targetYaw) > 0.01
+    // Crossing ±180° must still let a stationary software frame go to sleep.
+    const delta = targetYaw - figure.root.rotation.y
+    const turn = Math.atan2(Math.sin(delta), Math.cos(delta))
+    const spinning = Math.abs(turn) > 0.01
     const hopping = t - hopBorn < 0.45
     const active = resizing || spinning || hopping || t - changed < 1.1
     const parked = renderer.software && !active && t - changed > 2
     if (!still && !parked) frame = requestAnimationFrame(draw)
     const fps = renderer.software ? (active ? 12 : 4) : compact ? (active ? 26 : 14) : active ? 45 : 24
-    if (!resizing && (!dirty || renderer.software) && last && t - last < Math.max(1 / fps, frameDelay) && frame) return
+    // Coalesce high-rate pointer events. Always paint the last still frame.
+    if (frame && !resizing && last && t - last < Math.max(1 / fps, frameDelay)) return
 
     if (resizing) {
       renderer.resize(width, height)
@@ -360,10 +403,9 @@ export function createLockerWorld(
     }
     const dt = still || !last || parked ? 0.016 : Math.min(t - last, 0.08)
     last = t
-    dirty = false
     const time = still || parked ? 0 : t
 
-    figure.root.rotation.y = still ? targetYaw : turn(figure.root.rotation.y, targetYaw, dt)
+    figure.root.rotation.y = still || !spinning ? targetYaw : figure.root.rotation.y + turn * (1 - Math.exp(-12 * dt))
     const hopAge = t - hopBorn
     const hopLift = !still && hopAge >= 0 && hopAge < 0.36 ? Math.sin((hopAge / 0.36) * Math.PI) * 26 : 0
     figure.root.position.y = 30 + hopLift
@@ -375,12 +417,11 @@ export function createLockerWorld(
     const spent = now() - t
     avgSpent = avgSpent ? avgSpent * 0.75 + spent * 0.25 : spent
     if (renderer.software) frameDelay = Math.min(0.4, Math.max(spent * 2.2, avgSpent * 2))
-    else if (compact) frameDelay = avgSpent > 0.014 ? Math.min(0.12, avgSpent * 2.2) : 0
+    else frameDelay = avgSpent > (compact ? 0.014 : 0.022) ? Math.min(0.12, avgSpent * 2.2) : 0
     if (!shown) {
       shown = true
       ready()
     }
-    if (still && spinning && !frame) frame = requestAnimationFrame(draw)
   }
 
   const sizes = new ResizeObserver(fit)
@@ -398,7 +439,9 @@ export function createLockerWorld(
   fit()
 
   return {
-    show,
+    show(next) {
+      try { show(next) } catch { fail() }
+    },
     dispose() {
       disposed = true
       visible = false
@@ -407,7 +450,6 @@ export function createLockerWorld(
       visibility.disconnect()
       document.removeEventListener('visibilitychange', onVis)
       reduce.removeEventListener('change', invalidate)
-      interior.dispose()
       disposeModel(scene)
       renderer.dispose()
     },

@@ -8,7 +8,7 @@ See the [Vercel and AdSense launch guide](LAUNCH.md) for setup, placement testin
 
 ## Privacy
 
-Open the **Settings** gear in either game to change what this browser saves. Only the current puzzle and room seat use essential game storage by default. Local stats and Hot Head profiles are opt-in. Signing in separately saves Daily results to your account. Use the speaker toggle in the header or menu to mute the built-in Web Audio cartoon sound effects (kept per tab in session storage). The [privacy page](app/privacy/page.tsx) explains how the game uses cookies, room data and the leaderboard. For the public contact fields and optional ad controls see [launch setup](LAUNCH.md#3-set-up-privacy).
+Open the **Settings** gear in either game to change what this browser saves. The current puzzle, room seat and this tab’s goal progress use game storage by default. Local stats and Hot Head profiles are opt-in. Signing in separately saves Daily results to your account. Use the speaker toggle in the header or menu to mute the built-in Web Audio cartoon sound effects (kept per tab in session storage). The [privacy page](app/privacy/page.tsx) explains how the game uses cookies, room data and the leaderboard. For the public contact fields and optional ad controls see [launch setup](LAUNCH.md#3-set-up-privacy).
 
 ## Accounts, friends and game stats
 
@@ -18,11 +18,13 @@ See [Firebase, Neon, Stripe and admin setup](ACCOUNTS.md). Guest games work with
 
 You have six tries. In Daily, every guess has to fit the theme. Try WRATH, BRAWL or TAUNT. If Norm rejects a word, you keep the try. Type to replace it or use Backspace to fix a letter. Practice accepts any five-letter word in the dictionary.
 
+**Word ideas** offers six examples from three groups each day. Pick an opener to fill the first row, edit it if you like, then press Enter. Later examples are read-only. They skip guesses you already made and never use the answer or your tile colors to choose words.
+
 Each Daily guess gets a rarity gem based on its spelling's frequency in English subtitles. Common, Uncommon, Rare and Epic begin at 3, 0.5, 0.1 and 0.01 occurrences per million words respectively. Legendary covers the rest, including words missing from the sample. This is an estimate of everyday usage. Rarity does not affect points or reveal any player activity.
 
 The frequency bands in `lib/frequency.ts` are adapted from [Hermit Dave’s FrequencyWords](https://github.com/hermitdave/FrequencyWords) using [OpenSubtitles 2018 via OPUS](https://opus.nlpl.eu/datasets/OpenSubtitles/v2018). The data and derived bands are licensed under [CC BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0/). After changing dictionary order or membership, regenerate the lookup with `node --conditions=react-server scripts/generate-frequency.ts`.
 
-Turn on **Save my stats** to earn Hot Head accessories at best Daily win streaks of 3, 5, 7, 14, 30 and 60 days. Open **Customize player** in Hot Head to preview or equip one. Missing a day keeps earned items available. Clearing saved stats resets the unlocks. Only the selected look is shared with a room. Unlocks use the local best streak and are not verified by a server.
+Turn on **Save local stats & shop** to earn Hot Head accessories at best Daily win streaks of 3, 5, 7, 14, 30 and 60 days. Open **Locker** in Hot Head to preview or equip one. Missing a day keeps earned items available. Clearing saved stats resets the unlocks. Only the selected look is shared with a room. Unlocks use the local best streak and are not verified by a server.
 
 The tiles change color after each guess.
 
@@ -40,18 +42,18 @@ Tap a tile in the dashed row to call Norm's bluff. Tap again to clear your pick 
 
 Norm is the guy at the top of the screen. He gets angrier with every guess you miss. First he goes red, then steam comes out of his ears, then his head catches fire, and the fire climbs up the page behind the board.
 
-At midnight UTC, everyone gets the same new word and the same new set of tricks. Consecutive days share no typing tricks or fake-outs. Reloading keeps the schedule. Each practice round gets its own draw.
+At midnight UTC, everyone gets the same new word and trick schedule. Reloading keeps the schedule. Practice uses a fresh draw for each puzzle.
 
-The first guess is safe. On guess two, Norm flips the board upside down, spins it a quarter turn per letter or drops your letters to the bottom. All three snap back when the word is complete. Keep typing normally.
+The first guess is safe. Guesses two through six each get a different trick. Some move the board, others move the keys or change how your letters appear. Keep typing. The word returns to normal when all five letters are in place. The symbols prank changes the key labels but keeps QWERTY positions.
 
-On guesses three through five he can make your typing row dodge between empty lines, rearrange the keys, read a row backwards, steal a letter, start a fake timer or briefly autocorrect your word to RELAX. He can also spill ink, hide the key colors or echo every letter. Rarely (about one game in ten, never back-to-back), he switches your typing row and keyboard faces to unreadable symbols for one turn while keeping QWERTY positions intact.
+The opening type and the two turns for fake-outs change each day. Consecutive days share no tricks or fake-outs. Each four-day block starting from puzzle #1 uses all 16 regular tricks and all seven fake-outs. One puzzle per ten-day block also gets the symbols prank.
 
-On two of the middle turns, a miss can prompt a fake win, loss, erased board, score deduction, extra guess or resignation. Norm comes clean in a couple of seconds. Your saved guesses and points are safe.
+On two of turns three through five, Norm can bluff after a miss. He might fake a win, hide the board or claim he counted your guess twice. Your saved guesses and points stay safe.
 
 - The final guess can go straight through, get a second opinion from Norm or get stuck on his fake progress bar.
 - When you win, he might congratulate you, demand a recount or briefly turn the winning row gray. Every color stays real on Sunday.
 - The first hint is a different useless tip each day. Ask again for a real one.
-- Rage quit sends a ripple through the tiles. Norm counts how many times you press it and keeps the game going.
+- Rage quit has a 50% chance of forfeiting the round immediately. Otherwise the board shakes and you keep playing.
 - If you lose, you have to say sorry to Norm before you can play again.
 - If you take too long, he nags you.
 
@@ -60,6 +62,8 @@ Whatever Norm says, the small print under his speech bubble tells you what reall
 ## Points
 
 A win on your first guess is worth 600 points, and each extra guess is worth 100 less, down to 100 on your sixth. Every guess that is itself an angry word earns 50 more, even if it's wrong. Using the real hint costs 50 if you win.
+
+**Today’s goals** shows two ways to earn extra Heat in Daily or Practice. Finished goals are replaced for your next round. The results show what you earned and preview tomorrow’s event or a starting goal. Goal bonuses go to your shop wallet. The Daily leaderboard compares guess counts.
 
 ## The daily word
 
@@ -80,23 +84,25 @@ Hot Head is the party mode, for 2 to 8 people on their own phones or computers. 
 
 Only the host can change the rules or visibility, and only in the lobby. Other players can check the rules there. Switching to private keeps existing seats and invite codes valid.
 
-Anyone can pick a listed room or choose **Quickplay** to join a waiting group. Quickplay prefers fuller rooms and skips nickname clashes. The list refreshes every ten seconds and includes up to 32 recent open lobbies. Full rooms, active matches and rooms without a host connection for a minute drop out of discovery.
+Anyone can pick a listed room or choose **Quickplay** to join a waiting group. Quickplay prefers fuller rooms and skips nickname clashes. If it starts a new Casual room and nobody joins within ten seconds, bots fill in. The list refreshes every ten seconds and includes up to 32 recent open lobbies. Full rooms, active matches and rooms without a host connection for a minute drop out of discovery.
+
+**Play vs. Bots** starts a casual game right away. Bots use confirmed tile colors, skip words already played and sometimes backspace mid-guess. Most turns take three to five seconds. If a bot gets stuck it runs out of time after at most eight seconds. Human turns still use the room clock. Ranked matches are always between people.
 
 You see the rooftop from behind your own character. The other players line the edges in passing order. The server checks nicknames for common profanity when players create or join a room. With **Remember my player** enabled, only an accepted nickname gets saved.
 
-Choose **Customize player** beside your name or in the lobby to try eight styles, six skin tones and eight jersey colors. You can turn around in the preview. Turn on **Remember my player** in Settings to keep your pick on this device. If you skip it, the room assigns an available style. Looks lock when play starts.
+Choose **Locker** beside your name or in the lobby to try eight styles, six skin tones and eight jersey colors. You can turn around in the preview. Turn on **Remember my player** in Settings to keep your pick on this device. Without it, your custom look lasts for this visit. If you skip customization, the room assigns an available style. Looks lock when play starts.
 
 Phones use smaller textures and pause the rooftop while the wardrobe is open. If WebGL2 is unavailable or the graphics context drops, the game draws the same 3D models through Canvas 2D at a lower frame rate. The player keeps their seat and can still rotate the preview. Portrait lobbies zoom in while waiting for the first friend.
 
 - Everyone shares one board and one secret angry word.
 - Whoever has Norm can pass him with any five-letter word in the dictionary that nobody has tried this round. The whole room sees each letter as it's typed.
 - An angry guess that misses sends a hot pass. The next player’s on-screen keyboard switches to ABC order for one turn. With three or more players left, Norm also reverses direction.
-- Each turn lasts 20 seconds by default. Hosts can set it to 8, 10, 15, 20, 25 or 30 seconds. The clock resets on a pass, a new round or a handoff when the holder leaves. Heat builds across the round, independently of the clock. If Norm blows up while you have him, you lose one heart. At zero you’re out.
+- Casual turns last 75 seconds by default. Hosts can set them to 8, 10, 15, 20, 30, 45, 60 or 75 seconds. The clock resets on a pass, a new round or a handoff when the holder leaves. Heat builds across the round, independently of the clock. If Norm blows up while you have him, you lose one heart. At zero you’re out.
 - Hosts choose 2–8 seats and 1–5 starting lives. The default is one life with a one-heart cap. Raise the cap to let players earn hearts. Below the cap, a pass earns 50 points, an angry pass 100 and a solve 250. A heart costs 600 by default. Extra points carry over until the cap.
 - If someone guesses the secret word, nobody goes out that round.
 - Tiles still lie, one per row after the first. Once Norm is mad enough, he lets the meaning slip.
 - He also fakes blowing up, sometimes turns around and goes the other way, and now and then drops your keyboard into ABC order.
 - After the second guess, the star pins the best earlier guess above the scrolling history. Only corrected rows count. The most greens wins, then the most yellows, then the earliest guess. Each new word starts fresh.
 - While you wait or after you're out, you can throw a tomato, cream pie or rubber duck at Norm. The room shares a three-second cooldown.
-- The room gets one **Duck trap** per round. The next ordinary pass still counts, but Norm bounces back to the same player with a fresh turn and upside-down letter keys. The keys stay in their usual positions. Play an angry word or solve the puzzle to dodge the trap.
+- Each player can use one trap per round. With the **Duck trap**, the next ordinary pass still counts, but Norm bounces back to the same player with a fresh turn and upside-down letter keys. The keys stay in their usual positions. Play an angry word or solve the puzzle to dodge the trap.
 - Between rounds, the countdown names the next player. The last one standing wins. The scoreboard shows passes and solves for the whole match.

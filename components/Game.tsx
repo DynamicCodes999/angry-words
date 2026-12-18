@@ -1,6 +1,5 @@
 'use client'
 
-import Link from 'next/link'
 import { useRouter } from 'next/navigation'
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { callRecord, judgeCall, type Calls } from '@/lib/calls'
@@ -23,6 +22,9 @@ import { consumePowerup, creditRage, seedShopFromTally } from '@/lib/shop'
 import { useShop, useShopPersistence } from './Shop'
 import * as sound from './sound'
 import { SoundButton } from './SoundButton'
+import { Goals } from './Goals'
+import { Powerups } from './Powerups'
+import { WordIdeas } from './WordIdeas'
 import { Welcome } from './Welcome'
 import { reportGuess } from './PlayAnalytics'
 
@@ -42,6 +44,7 @@ export function Game({ start, initialMenu }: { start: View; initialMenu?: boolea
   const actionLock = useRef(false)
   const [tally, setTally] = useState<Tally | null>(null)
   const session = useRef(EMPTY_TALLY)
+  const credited = useRef<string | null>(null)
   const { choices, ready, storageAvailable } = usePrivacy()
   const rememberStats = ready && storageAvailable && choices.stats
   const persistShop = useShopPersistence()
@@ -63,7 +66,7 @@ export function Game({ start, initialMenu }: { start: View; initialMenu?: boolea
   const { day, daily, id } = view
   const tricks = useMemo(() => dealTricks({ day, daily, id }), [day, daily, id])
   const final = copy.lastGuess(tricks.index)
-  const [pulled, setPulled] = useState<{ prank: Prank; guess: number } | null>(null)
+  const [pulled, setPulled] = useState<{ prank?: Prank; guess: number } | null>(null)
   const [seconds, setSeconds] = useState(0)
 
   const screen = useRef<HTMLElement>(null)
@@ -77,6 +80,8 @@ export function Game({ start, initialMenu }: { start: View; initialMenu?: boolea
   const over = !scene && view.status !== 'playing'
   const pranked = pulled?.guess === guesses
   const prank = !scene && pranked ? pulled.prank : undefined
+  const shieldReady = !!prank && prank !== 'yoink' && prank !== 'autocorrect' && (prank !== 'timer' || seconds > 0)
+  const serumReady = eventOn(day)?.weekday !== 0 && (!!lastGuess?.hiddenLies || guesses + (view.honestLeft ?? 0) < 5)
   const upcoming = scene || pranked || verdict === 'caught' ? undefined : tricks.pranks[guesses + 1]
   const { rows, rage } = scene ?? {
     rows: view.rows,
@@ -90,7 +95,7 @@ export function Game({ start, initialMenu }: { start: View; initialMenu?: boolea
     if (!ready) return
     if (rememberStats) session.current = EMPTY_TALLY
     const before = rememberStats ? readTally() : session.current
-    if (before.total > 0) seedShopFromTally(before.total, persistShop)
+    if (rememberStats && before.total > 0) seedShopFromTally(before.total, persistShop)
     if (!result || (result.daily ? before.lastDay >= result.day : before.lastPractice === result.id)) {
       setTally(before)
       return
@@ -104,14 +109,17 @@ export function Game({ start, initialMenu }: { start: View; initialMenu?: boolea
     if (rememberStats) saveTally(after)
     else session.current = after
     setTally(after)
-    if (earned > 0) creditRage(`solo:${result.id}`, earned, persistShop)
+    if (earned > 0 && credited.current !== result.id) {
+      creditRage(`solo:${result.id}`, earned, persistShop)
+      credited.current = result.id
+    }
 
     if (!result.daily) return
     const lost = streakOn(before, result.day)
     if (result.status === 'won' && after.streak > 1) setLine(copy.wonStreak(after.streak))
     else if (result.status === 'lost' && lost > 1) setLine(copy.lostStreak(lost, result.answer!))
     else setLine(normSays(result))
-  }, [ready, rememberStats, result, start])
+  }, [ready, rememberStats, result, start, persistShop])
 
   useGameKeys(press)
 
@@ -233,6 +241,14 @@ export function Game({ start, initialMenu }: { start: View; initialMenu?: boolea
     setDraft(word)
   }
 
+  function fillOpener(word: string) {
+    if (!view.daily || guesses || busy || actionLock.current || over || scene) return
+    setInvalid(0)
+    setDraft(word)
+    setLine({ says: 'that your final answer?', means: 'Enter to guess. Backspace to edit.' })
+    screen.current?.querySelector<HTMLElement>('.table')?.focus({ preventScroll: true })
+  }
+
   function complain(complaint: Line) {
     setLine(complaint)
     setComplaints(complaints + 1)
@@ -280,7 +296,8 @@ export function Game({ start, initialMenu }: { start: View; initialMenu?: boolea
         sound.nope()
         setInvalid((n) => n + 1)
       }
-      complain({ says: result.error, means: "That didn't use up a guess." })
+      const ideas = view.daily && move.type === 'guess' && response.status === 422
+      complain({ says: result.error, means: ideas ? 'No try lost. Tap Word ideas if you’re stuck.' : "That didn't use up a guess." })
     } catch {
       complain(copy.NO_WIFI)
     } finally {
@@ -450,7 +467,7 @@ export function Game({ start, initialMenu }: { start: View; initialMenu?: boolea
         const next = await play({ type: 'forfeit' })
         if (next) {
           setView(next)
-          setLine({ says: 'WAIT, THAT ACTUALLY WORKED?! BYE THEN.', means: 'Whoa, the 50/50 Rage Quit actually worked.', look: 'laughing' })
+          setLine(normSays(next))
           slam(screen.current, 5)
         }
       } finally {
@@ -487,7 +504,7 @@ export function Game({ start, initialMenu }: { start: View; initialMenu?: boolea
   }
 
   async function useTruthSerum() {
-    if (shop.powerups.serum <= 0 || busy || scene !== null) return
+    if (!serumReady || shop.powerups.serum <= 0 || busy || scene !== null) return
     const next = await play({ type: 'serum' })
     if (!next) return
     consumePowerup('serum', persistShop)
@@ -497,10 +514,11 @@ export function Game({ start, initialMenu }: { start: View; initialMenu?: boolea
   }
 
   function usePrankShield() {
-    if (!prank || shop.powerups.shield <= 0) return
+    if (!shieldReady || shop.powerups.shield <= 0) return
     if (!consumePowerup('shield', persistShop)) return
     sound.caught()
-    setPulled(null)
+    // A canceled trick still counts as dealt if the player erases the row.
+    setPulled({ guess: guesses })
     setSeconds(0)
     setLine({ says: 'ugh, you’re no fun.', means: 'Prank shield canceled Norm’s trick for this row.', look: 'mad' })
   }
@@ -547,7 +565,7 @@ export function Game({ start, initialMenu }: { start: View; initialMenu?: boolea
             <HowToPlay />
           </div>
           <GameTitle disabled={busy || !!scene} onMenu={() => setPlaying(false)} />
-          <span className="score">
+          <span className="score" hidden={over}>
             {points(scene?.effect === 'wipe' ? 0 : totalOf(view))} <span>Heat</span>
           </span>
         </header>
@@ -595,9 +613,9 @@ export function Game({ start, initialMenu }: { start: View; initialMenu?: boolea
           </div>
         </section>
 
-        <div className="table" data-daily="">
+        <div className="table" data-daily="" tabIndex={-1}>
           <span role="status" className="sr-only">{lastGuess?.rarity && `${lastGuess.word}, ${lastGuess.rarity}`}</span>
-          <Board rows={rows} draft={draft} bonus={wordBonus(view.day)} active={(!scene || scene.effect === 'wipe') && !over} invalid={invalid}
+          <Board rows={rows} size={over ? rows.length : 6} draft={draft} bonus={wordBonus(view.day)} active={(!scene || scene.effect === 'wipe') && !over} invalid={invalid}
             echo={prank === 'echo'} cipher={prank === 'wingdings' ? tricks.index : undefined}
             calls={calls} onCall={!busy && !scene && !over ? callBluff : undefined} />
           {prank === 'timer' && seconds > 0 && (
@@ -618,10 +636,10 @@ export function Game({ start, initialMenu }: { start: View; initialMenu?: boolea
             </div>
           )}
           {scene?.effect === 'ban' && (
-            <div className="bluff-modal bluff-ban" role="alert">
-              <span className="bluff-code">ERROR 403 · ACCOUNT SUSPENDED</span>
-              <strong>You&apos;ve been banned from Angry Words</strong>
-              <p>Reason: That guess broke terms of service. Appeal denied.</p>
+            <div className="bluff-modal bluff-ban" role="status">
+              <span className="bluff-code">BY ORDER OF NORM</span>
+              <strong>Guess suspended</strong>
+              <p>Too close for my liking.</p>
             </div>
           )}
           {scene?.effect === 'spoiler' && (
@@ -635,6 +653,7 @@ export function Game({ start, initialMenu }: { start: View; initialMenu?: boolea
 
         {over ? (
           <Results
+            key={view.id}
             view={view}
             tally={tally}
             rageQuits={rageQuits}
@@ -660,55 +679,11 @@ export function Game({ start, initialMenu }: { start: View; initialMenu?: boolea
           </section>
         ) : (
           <div className="daily-keys">
-            <div className="powerup-dock" role="group" aria-label="Power-ups">
-              {shop.powerups.truth > 0 ? (
-                <button
-                  type="button"
-                  className="powerup-btn"
-                  data-ready={(lastGuess?.hiddenLies ?? 0) > 0 || undefined}
-                  title={(lastGuess?.hiddenLies ?? 0) > 0 ? 'Expose Norm’s hidden lie now' : 'Available once a dashed lying row appears'}
-                  onClick={useTruthLens}
-                  disabled={busy || scene !== null || (lastGuess?.hiddenLies ?? 0) === 0}
-                >
-                  🔍 Truth lens ({shop.powerups.truth}/3)
-                </button>
-              ) : (
-                <Link className="powerup-btn powerup-empty" href="/shop?tab=powerups" title="Buy Truth lens in Conrad’s Shop">
-                  🔍 Truth lens (0)
-                </Link>
-              )}
-              {shop.powerups.serum > 0 ? (
-                <button
-                  type="button"
-                  className="powerup-btn"
-                  data-ready="true"
-                  title="Remove all of Norm’s lies for your next 2 guesses"
-                  onClick={useTruthSerum}
-                  disabled={busy || scene !== null}
-                >
-                  🧪 Truth serum ({shop.powerups.serum}/3)
-                </button>
-              ) : (
-                <Link className="powerup-btn powerup-empty" href="/shop?tab=powerups" title="Buy Truth serum in Conrad’s Shop">
-                  🧪 Truth serum (0)
-                </Link>
-              )}
-              {shop.powerups.shield > 0 ? (
-                <button
-                  type="button"
-                  className="powerup-btn"
-                  data-ready={Boolean(prank) || undefined}
-                  title={prank ? 'Cancel Norm’s active typing prank now' : 'Available when Norm pulls a typing prank'}
-                  onClick={usePrankShield}
-                  disabled={busy || scene !== null || !prank}
-                >
-                  🛡️ Prank shield ({shop.powerups.shield}/3)
-                </button>
-              ) : (
-                <Link className="powerup-btn powerup-empty" href="/shop?tab=powerups" title="Buy Prank shield in Conrad’s Shop">
-                  🛡️ Prank shield (0)
-                </Link>
-              )}
+            <div className="round-actions" role="group" aria-label="Round tools">
+              {daily && <WordIdeas day={day} used={view.rows.map(row => row.word)} disabled={busy || !!scene} onPick={fillOpener} />}
+              <Goals day={day} disabled={busy || !!scene} />
+              <Powerups inventory={shop.powerups} disabled={busy || !!scene} hiddenLie={!!lastGuess?.hiddenLies}
+                prank={shieldReady} serum={serumReady} actions={{ truth: useTruthLens, serum: useTruthSerum, shield: usePrankShield }} />
             </div>
             <Keyboard rows={prank === 'blackout' ? [] : rows} dropped={prank === 'keyboard'}
               cipher={prank === 'wingdings' ? tricks.index : undefined}

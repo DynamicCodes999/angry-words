@@ -4,6 +4,7 @@ import type { Look, PartyPlayer, PartyView } from '@/lib/types'
 import type { RankFlex } from '@/lib/rankTiers'
 import { stageScale } from '@/lib/framing'
 import { stageRenderer } from './stageRenderer'
+import { stageClock } from './stageClock'
 import { INK } from './normArt'
 import { hop } from './hop'
 import { buildNorm } from './normModel'
@@ -31,8 +32,10 @@ function sameOutfit(a: Outfit, b: Outfit) {
     (a.reward ?? 0) === (b.reward ?? 0) && (a.shopGear ?? 0) === (b.shopGear ?? 0)
 }
 
-function figure(scene: THREE.Scene, index: number, outfit: Outfit, compact: boolean, rankFlex?: RankFlex) {
-  const model = buildPlayer(scene, index, outfit, compact, rankFlex)
+function figure(scene: THREE.Scene, index: number, outfit: Outfit, compact: boolean, distant: boolean, rankFlex?: RankFlex) {
+  // Players across the rooftop need far fewer triangles than the one
+  // nearest the camera. Keep the same face texture for both distances.
+  const model = buildPlayer(scene, index, outfit, compact || distant, rankFlex, compact ? 1 : 2)
   const tag = label(model.root, 'tag')
   return { ...model, index, outfit, rankFlex, tag, home: new THREE.Vector3(), dressKey: '' }
 }
@@ -53,10 +56,12 @@ function dress(model: Figure, player: PartyPlayer, view: PartyView, me: string, 
   const mad = holder && (view.duck?.phase === 'bounced' || view.dropped)
   const pose = won ? 'won' : player.out ? 'out' : mad ? 'mad' : holder ? 'panic' : 'calm'
   const key = `${player.name}|${player.bot ? 1 : 0}|${mine ? 1 : 0}|${holder ? 1 : 0}|${won ? 1 : 0}|${player.out ? 1 : 0}|${player.left ? 1 : 0}|${lives}|${player.winStreak ?? 0}|${view.settings.rated ? 1 : 0}|${player.rating ?? ''}|${pose}`
-  if (model.dressKey === key) return
+  if (model.dressKey === key) return false
   model.dressKey = key
   const tag = model.tag.element
-  tag.textContent = mine ? 'You' : player.bot ? `${player.name} · BOT` : player.name
+  // Generated names already end in “Bot”. Don't spend scarce seat space
+  // repeating it, but keep the role explicit for assistive technology.
+  tag.textContent = mine ? 'You' : player.bot && !/bot$/i.test(player.name) ? `${player.name} · BOT` : player.name
   if (player.bot) tag.dataset.bot = '1'
   else delete tag.dataset.bot
   const prefix = [
@@ -69,21 +74,22 @@ function dress(model: Figure, player: PartyPlayer, view: PartyView, me: string, 
   else delete tag.dataset.streak
   if (view.settings.rated && player.rating !== undefined) tag.dataset.rating = String(player.rating)
   else delete tag.dataset.rating
-  tag.title = player.name
-  tag.setAttribute('aria-label', [player.name, mine && 'you', player.winStreak && player.winStreak >= 3 && `${player.winStreak} win streak`, view.settings.rated && player.rating !== undefined && `rating ${player.rating}`, lives && (lives === 1 ? '1 life' : lives + ' lives'), holder && 'has Norm', won && 'winner', player.left ? 'left' : player.out && 'out'].filter(Boolean).join(', '))
+  tag.title = player.bot ? `${player.name} (bot)` : player.name
+  tag.setAttribute('aria-label', [player.name, player.bot && 'bot', mine && 'you', player.winStreak && player.winStreak >= 3 && `${player.winStreak} win streak`, view.settings.rated && player.rating !== undefined && `rating ${player.rating}`, lives && (lives === 1 ? '1 life' : lives + ' lives'), holder && 'has Norm', won && 'winner', player.left ? 'left' : player.out && 'out'].filter(Boolean).join(', '))
   tag.toggleAttribute('data-me', mine)
   tag.toggleAttribute('data-holder', holder)
   tag.toggleAttribute('data-won', won)
   tag.toggleAttribute('data-out', player.out)
   model.pose(pose, t)
+  return true
 }
 
 export function createWorld(box: HTMLElement, ready: () => void, fail: () => void, software: boolean): World {
   const reduce = matchMedia('(prefers-reduced-motion: reduce)')
   const compact = matchMedia('(pointer: coarse), (max-width: 700px)').matches
-  const labels = new CSS2DRenderer()
-  labels.domElement.className = 'labels'
   const solo = !!box.parentElement?.hasAttribute('data-solo')
+  const labels = solo ? null : new CSS2DRenderer()
+  if (labels) labels.domElement.className = 'labels'
   const sightline = box.closest('.arena')?.querySelector<HTMLElement>('.sightline')
   const quip = sightline?.querySelector<HTMLElement>('.quip')
   const crown = new THREE.Vector3()
@@ -101,7 +107,6 @@ export function createWorld(box: HTMLElement, ready: () => void, fail: () => voi
   const rim = new THREE.DirectionalLight(0xffda95, 2.3)
   rim.position.set(3, 4, -6)
   scene.add(new THREE.HemisphereLight(0xfffaff, 0xffdfda, 1.83), key, rim)
-  const norm = preview ? null : buildNorm(scene, compact)
   let sample: ReturnType<typeof buildPlayer> | undefined
   const roof = solo ? null : rooftop(scene, compact)
   const effects = solo ? null : tableEffects(scene, compact)
@@ -117,8 +122,10 @@ export function createWorld(box: HTMLElement, ready: () => void, fail: () => voi
   let sparksShown = false
   // The small profile button needs just one pose. Reserve the phone's
   // WebGL contexts for the cover, rooftop and interactive fitting room.
-  const renderer = stageRenderer(compact, solo, software || (compact && thumbnail), fail)
-  box.append(renderer.canvas, labels.domElement)
+  const renderer = stageRenderer(compact, solo, software || (compact && thumbnail), fail, solo && !preview ? 'cover' : 'game')
+  const norm = preview ? null : buildNorm(scene, compact && (!solo || renderer.software))
+  box.append(renderer.canvas)
+  if (labels) box.append(labels.domElement)
   let cue: Cue = { rage: 0 }
   let tilt = 0, width = 0, height = 0
   let last = 0, frame = 0, changed = 0, frameDelay = 0, avgSpent = 0, yieldUntil = 0
@@ -130,13 +137,14 @@ export function createWorld(box: HTMLElement, ready: () => void, fail: () => voi
   const rebound = new THREE.Vector3()
   let takeoff = -9, jump = 0, shakeUntil = 0
   const now = () => performance.now() / 1000
-  const yieldInput = !solo && (compact || renderer.software)
+  const shouldPaint = stageClock()
+  const yieldInput = !solo && renderer.software
   const onInput = (event: Event) => {
     if (event.type === 'pointerdown') {
       const target = event.target instanceof Element ? event.target : null
       if (!target?.closest('.keyboard, .heckles')) return
     }
-    yieldUntil = now() + (renderer.software ? 0.32 : 0.14)
+    yieldUntil = now() + 0.16
   }
   if (yieldInput) {
     document.addEventListener('pointerdown', onInput, { passive: true })
@@ -210,8 +218,15 @@ export function createWorld(box: HTMLElement, ready: () => void, fail: () => voi
         model.root.scale.setScalar(scale)
         model.tag.center.set(0.5, far || own ? 1 : 0)
         model.tag.position.set(0, own ? 20 : far ? (cue.view?.winner === id ? 217 : 175) : -3, 0)
-        const max = own ? 92 : count < 4 ? 220 : count < 6 ? 162 : 135
-        model.tag.element.style.maxWidth = own ? 'none' : Math.floor(max * height / span) + 'px'
+        // The small-room seats sit at ~15% and ~85% of the sightline.
+        // Keep names legible when a taller HUD reduces the model scale.
+        const slot = Math.floor((count < 4 ? 220 : count < 6 ? 162 : 135) * height / span)
+        // An ellipsis with no room for a single letter just obscures the
+        // player. The turn banner still names the holder in full.
+        model.tag.element.style.clipPath = !own && count >= 4 && slot < 34 ? 'inset(50%)' : ''
+        model.tag.element.style.maxWidth = own ? 'none' : count < 4
+          ? `min(max(8.5em, ${slot}px), ${Math.floor(safeWidth * 0.29)}px)`
+          : `${slot}px`
       }
     }
     camera.updateProjectionMatrix()
@@ -242,12 +257,11 @@ export function createWorld(box: HTMLElement, ready: () => void, fail: () => voi
       if (wardrobe) modal.observe(wardrobe, { attributes: true, attributeFilter: ['open'] })
     }
     cue = next
-    changed = now()
-    invalidate()
     const outfit = next.outfit
     const previous = prev.outfit
     if (outfit) {
-      if (!sample || !previous || !sameOutfit(outfit, previous)) {
+      const needsModel = !sample || !previous || !sameOutfit(outfit, previous)
+      if (needsModel) {
         const angle = sample?.root.rotation.y ?? 0.18
         if (sample) {
           scene.remove(sample.root)
@@ -258,7 +272,10 @@ export function createWorld(box: HTMLElement, ready: () => void, fail: () => voi
         sample.pose('calm', now())
       }
       if (preview) {
+        if (!needsModel && prev.angle === next.angle) return
         loaded = true
+        changed = now()
+        invalidate()
         if (!width) fit()
         return
       }
@@ -271,6 +288,7 @@ export function createWorld(box: HTMLElement, ready: () => void, fail: () => voi
     }, fail)
     const players = view?.players ?? []
     const mine = Math.max(0, players.findIndex((p) => p.id === me))
+    let redressed = false, rebuilt = false
     for (const [id, model] of figures) {
       const current = players[model.index]
       if (current?.id === id && sameOutfit(current.outfit, model.outfit) && current.rankFlex === model.rankFlex) continue
@@ -284,18 +302,27 @@ export function createWorld(box: HTMLElement, ready: () => void, fail: () => voi
       if (player.id === me && (player.out || view.winner === me)) home.z -= 46
       let model = figures.get(player.id)
       if (!model) {
-        model = figure(scene, index, player.outfit, compact, player.rankFlex)
+        model = figure(scene, index, player.outfit, compact, player.id !== me, player.rankFlex)
+        rebuilt = true
         model.root.position.copy(home)
         if (player.id === me) model.root.rotation.y = Math.PI - 0.27
         figures.set(player.id, model)
       }
       model.home.copy(home)
-      dress(model, player, view, me, now())
+      if (dress(model, player, view, me, now())) redressed = true
     })
-    if (!width || view?.status !== prev.view?.status || view?.winner !== prev.view?.winner || view?.players.some((p, i) => {
-      const old = prev.view?.players[i]
-      return !old || p.id !== old.id || !sameOutfit(old.outfit, p.outfit)
-    }) || prev.view?.players.length !== view?.players.length || (!view && next.rage !== prev.rage)) fit()
+    const old = prev.view
+    const reframe = !width || rebuilt || view?.status !== old?.status || view?.winner !== old?.winner ||
+      view?.players.length !== old?.players.length || (!view && next.rage !== prev.rage)
+    // A draft, a clock correction or reconnect can resupply the same room.
+    // Only wake the models for visible changes. The quip has its own observer.
+    if (!reframe && !redressed && next.rage === prev.rage && next.look === prev.look &&
+        (!solo || next.says === prev.says) && me === prev.me && view?.holder === old?.holder &&
+        view?.round === old?.round && view?.ended?.how === old?.ended?.how && view?.faking === old?.faking &&
+        view?.duck?.phase === old?.duck?.phase && view?.heckle?.at === old?.heckle?.at) return
+    changed = now()
+    invalidate()
+    if (reframe) fit()
 
     const target = view?.holder
     const seat = target && figures.get(target)
@@ -352,19 +379,19 @@ export function createWorld(box: HTMLElement, ready: () => void, fail: () => voi
     }
   }
 
-  function draw() {
+  function draw(stampMs: number) {
     frame = 0
     if (!loaded || !width || !height || !visible || document.hidden || disposed || (wardrobe?.isConnected && wardrobe.open)) return
     try {
-      paint()
+      paint(stampMs)
     } catch {
       fail()
     }
   }
 
-  function paint() {
+  function paint(stampMs: number) {
     const t = now()
-    const still = reduce.matches || (compact && thumbnail)
+    const still = reduce.matches || thumbnail
     const idle = t - takeoff > 1 && (solo || cue.view?.status === 'lobby')
     const active = resizing || t - takeoff < 1.1 || t - changed < 1.1 || shakeUntil > t || sparksShown || !!effects?.active(t)
     // Leave time for input on software-rendered devices. Park idle previews
@@ -374,12 +401,13 @@ export function createWorld(box: HTMLElement, ready: () => void, fail: () => voi
     // Let thumb taps and typing win the main thread before non-urgent idle repaints.
     if (!active && !dirty && t < yieldUntil && frame) return
     const fps = renderer.software
-      ? (solo ? 15 : active ? 9 : 3)
-      : compact ? (idle ? 12 : active ? 24 : 10) : idle ? 18 : active ? 45 : 24
-    if (!resizing && (!dirty || renderer.software) && last && t - last < Math.max(1 / fps, frameDelay) && frame) return
+      ? (solo ? 20 : active ? 15 : 6)
+      : !compact && !solo && active ? 60 : 30
+    const immediate = !frame || resizing || (dirty && (!renderer.software || t - last > 0.075))
+    if (!shouldPaint(stampMs, Math.max(1000 / fps, frameDelay * 1000), immediate)) return
     if (resizing) {
       renderer.resize(width, height)
-      labels.setSize(width, height)
+      labels?.setSize(width, height)
       resizing = false
     }
     const updateLabels = dirty
@@ -446,7 +474,7 @@ export function createWorld(box: HTMLElement, ready: () => void, fail: () => voi
     const spent = now() - t
     avgSpent = avgSpent ? avgSpent * 0.75 + spent * 0.25 : spent
     if (renderer.software) frameDelay = Math.min(0.45, Math.max(spent * 2.5, avgSpent * 2.2))
-    else if (compact) frameDelay = avgSpent > 0.014 ? Math.min(0.14, avgSpent * 2.4) : 0
+    else frameDelay = avgSpent > 0.014 ? Math.min(0.14, avgSpent * 2.4) : 0
     // Project the animated head after Three updates the matrices. Don't read
     // DOM layout during a frame. The observer handles text and size changes.
     if (norm && quip && voice) {
@@ -462,7 +490,7 @@ export function createWorld(box: HTMLElement, ready: () => void, fail: () => voi
       if (nextY !== lastVoiceY) { lastVoiceY = nextY; quip.style.setProperty('--voice-y', nextY) }
       if (nextOpacity !== lastVoiceOpacity) { lastVoiceOpacity = nextOpacity; quip.style.opacity = nextOpacity }
     }
-    if (figures.size && (updateLabels || seating || shakeUntil + 0.1 > t)) labels.render(scene, camera)
+    if (figures.size && (updateLabels || seating || shakeUntil + 0.1 > t)) labels?.render(scene, camera)
     if (!shown) {
       shown = true
       ready()
@@ -507,7 +535,7 @@ export function createWorld(box: HTMLElement, ready: () => void, fail: () => voi
       quip?.style.removeProperty('--voice-x')
       quip?.style.removeProperty('--voice-y')
       quip?.style.removeProperty('opacity')
-      labels.domElement.remove()
+      labels?.domElement.remove()
     },
   }
 }

@@ -16,14 +16,11 @@
   flex: none;
   text-decoration: none;
 }
-.shop-trigger {
-  background: linear-gradient(180deg, #ffe56e 0%, #ffbf3c 100%) !important;
-  color: var(--ink) !important;
+.shop-trigger .heat-pill {
+  padding: 1px 6px;
+  margin-block: -2px;
 }
-.shop-trigger:hover {
-  background: linear-gradient(180deg, #ffed8a 0%, #ffcb52 100%) !important;
-}
-.shop-trigger svg { width: 1.15em; height: 1.15em; flex: none }
+.shop-trigger svg { width: 1.24em; height: 1.24em; flex: none }
 
 dialog.shop-dialog {
   width: min(500px, 94vw);
@@ -177,7 +174,7 @@ dialog.shop-dialog {
   line-height: 1.3;
 }
 
-/* Power-up docks right above the keyboard in Daily (.daily-keys) and Casual Hot Head (.party-keys) */
+/* Keep round actions in a single row, above the keyboard. */
 .daily-keys {
   display: grid;
   gap: 5px;
@@ -185,7 +182,43 @@ dialog.shop-dialog {
   justify-items: stretch;
 }
 .daily-keys .keyboard { width: 100% }
-.powerup-dock,
+.round-actions {
+  display: flex;
+  justify-content: center;
+  gap: clamp(5px, 2vw, 10px);
+  margin-bottom: 3px;
+}
+.round-actions > button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 4px;
+  padding: 3px clamp(7px, 2vw, 12px);
+  min-height: clamp(32px, 4.8svh, 42px);
+  border-width: 1.8px;
+  box-shadow: 0 2px var(--ink);
+  background: #fffbee;
+  font-size: clamp(12px, 3.6vw, 15px);
+  font-weight: 700;
+  white-space: nowrap;
+}
+.round-actions > button.word-ideas-trigger { background: var(--near) }
+.round-actions > button:hover:not(:disabled) { background: #ffecaf }
+.round-actions b { color: #a32116 }
+dialog.round-tools { width: 400px; background: #fffdf6; max-height: calc(100dvh - 30px) }
+.round-tools li {
+  padding: 12px 0;
+  border-bottom: 2px dashed #d8c4a4;
+  font-weight: 600;
+  justify-content: space-between;
+}
+.round-tools li b { white-space: nowrap; color: #a32116 }
+.round-tools li strong { display: block; color: var(--ink); font-size: 17px }
+.round-tools li button { padding-inline: 12px; background: var(--near) }
+.round-tools li button:disabled { background: #f1e9da; box-shadow: none; color: #645645; opacity: 1 }
+.round-tools p, .round-tools li:has(button) { color: #574535; font-size: 15px }
+.round-tools ul { gap: 0 }
+.round-tools .shop-trigger { display: flex; margin-top: 20px }
 .party-powerups {
   display: flex;
   flex-wrap: wrap;
@@ -193,12 +226,10 @@ dialog.shop-dialog {
   gap: 5px;
 }
 @media (max-width: 430px) {
-  .powerup-dock,
   .party-powerups {
     flex-wrap: nowrap;
     gap: 4px;
   }
-  .powerup-dock .powerup-btn,
   .party-powerups .powerup-btn {
     flex: 1 1 0;
     min-width: 0;
@@ -230,17 +261,6 @@ button.powerup-btn.party-clue:disabled {
   box-shadow: none;
   cursor: not-allowed;
 }
-.powerup-btn.powerup-empty {
-  background: #f8f1e2;
-  color: #6b5848;
-  border-style: dashed;
-  box-shadow: none;
-}
-a.powerup-btn.powerup-empty:hover {
-  background: #fff2c4;
-  color: var(--ink);
-  border-style: solid;
-}
 .powerup-btn[data-ready='true'],
 button.powerup-btn.party-clue[data-ready='true'] {
   background: linear-gradient(180deg, #ffe577, #ffbe3b);
@@ -253,4 +273,4 @@ button.powerup-btn.party-clue {
 }
 .party-keys { display: grid; gap: 6px; width: 100%; justify-items: stretch }
 .party-keys .keyboard { width: 100% }
-.powerup-btn:hover:not(:disabled):not(.powerup-empty) { background: #ffe993 }
+.powerup-btn:hover:not(:disabled) { background: #ffe993 }

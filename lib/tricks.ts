@@ -12,6 +12,7 @@ export const PRANKS = [...REGULAR_PRANKS, ...RARE] as const
 export const BLUFFS = ['win', 'loss', 'wipe', 'double', 'quit', 'ban', 'spoiler'] as const
 export type Prank = (typeof PRANKS)[number]
 export type Bluff = (typeof BLUFFS)[number]
+const FAMILIES: readonly (readonly Prank[])[] = [BOARD, LAYOUT, TYPING]
 
 /** Three monochrome symbol alphabets for the rare unreadable-font prank.
  * Avoids emoji codepoints so iOS, Android, macOS and Windows all draw crisp ink glyphs. */
@@ -48,7 +49,7 @@ function shuffle<T>(list: readonly T[], key: string) {
   return shuffled
 }
 
-/** Use the whole pool over four days. Reserve the last day first so the
+/** Use the whole pool over a block of days. Reserve the last day first so the
  * following pack can avoid it without reconstructing every past puzzle. */
 function rotation<T>(pool: readonly T[], day: number, key: string, days = 4) {
   const block = Math.floor(day / days)
@@ -84,35 +85,52 @@ function bluffRotation(day: number, key: string): [Bluff, Bluff] {
 type Puzzle = Pick<View, 'day' | 'daily' | 'id'>
 const trickIndex = ({ day, daily, id }: Puzzle) => daily ? wordNumber(day) - 1 : hash(id)
 
+function regularDraw(index: number, key: string): Prank[] {
+  return [
+    ...rotation(BOARD, index, key + ':board:'),
+    ...rotation(LAYOUT, index, key + ':layout:'),
+    ...rotation(TYPING, index, key + ':pranks:'),
+  ]
+}
+
+function extraPrank(index: number, key: string, draw: Prank[]): Prank {
+  // Reserve one slot per ten games for symbols. Skipping slot zero keeps
+  // adjacent blocks from putting them on consecutive days.
+  const block = Math.floor(index / 10)
+  if (index - block * 10 === 1 + hash(key + ':rare:' + block) % 9) return 'wingdings'
+
+  // Adjacent extras come from different families. Even after excluding
+  // three days of regular draws, each family has at least a quarter left.
+  const [family] = rotation(FAMILIES, index, key + ':extra:', FAMILIES.length)
+  const used = new Set([...regularDraw(index - 1, key), ...draw, ...regularDraw(index + 1, key)])
+  return shuffle(family.filter(prank => !used.has(prank)), key + ':pick:' + index)[0]
+}
+
+// Gravity and detour need empty rows. Keep the timer and autocorrect clear
+// of the last-guess questions and fake progress bar.
+const BEFORE_FINAL = new Set<Prank>(['gravity', 'detour', 'timer', 'autocorrect'])
+
 /** Keys are one-based guess numbers. The first guess is always safe.
  * A practice game has a fresh ID, so reloading keeps its draw too. */
 export function dealTricks(puzzle: Puzzle) {
   const index = trickIndex(puzzle)
   const key = puzzle.daily ? 'daily' : puzzle.id
-  // A big board trick before anyone can block it, then a layout change
-  // while there are still spare rows for the typing line to hop between.
-  const [layoutTurn, typingTurn] = shuffle([3, 4], key + ':typing:' + index)
-  const [typing, fifth] = rotation(TYPING, index, key + ':pranks:')
-  // Keep the unreadable font rare: once per 10 puzzles, never back-to-back.
-  const rareBlock = Math.floor(index / 10)
-  const rareSlot = 1 + (hash(key + ':rare:' + rareBlock) % 9)
-  const rareHit = ((index % 10) + 10) % 10 === rareSlot
-  const core: Partial<Record<number, Prank>> = {
-    2: rotation(BOARD, index, key + ':board:')[0],
-    [layoutTurn]: rotation(LAYOUT, index, key + ':layout:')[0],
-    [typingTurn]: rareHit ? 'wingdings' : typing,
-    5: fifth,
-  }
-  // On the final guess (guess 6), Norm is fuming and unleashes one last nasty trick
-  // (favoring ink spills whenever ink was not already used earlier in this puzzle).
-  const used = new Set(Object.values(core))
-  const finalePool: Prank[] = ['ink', 'blackout', 'flip', 'mirror', 'spinner', 'echo', 'quake', 'blind', 'tiny', 'scramble']
-  const finale = !used.has('ink')
-    ? 'ink'
-    : shuffle(finalePool.filter(p => !used.has(p)), key + ':finale:' + index)[0] ?? 'blackout'
-  const pranks: Partial<Record<number, Prank>> = { ...core, 6: finale }
+  const draw = regularDraw(index, key)
+  const hand = shuffle([...draw, extraPrank(index, key, draw)], key + ':order:' + index)
+  const [opening] = rotation(FAMILIES, index, key + ':opening:', FAMILIES.length)
+  const starters = hand.filter(prank => opening.includes(prank))
+  // Five distinct tricks leave at least one legal finale. If only one
+  // qualifies, the other four include a starter from every family.
+  const last = hand.find(prank => !BEFORE_FINAL.has(prank) && (starters.length > 1 || prank !== starters[0]))!
+  const first = starters.find(prank => prank !== last)!
+  const middle = hand.filter(prank => prank !== first && prank !== last)
+  if (middle[2] === 'detour') middle.unshift(middle.pop()!)
+  const pranks: Partial<Record<number, Prank>> = { 2: first, 3: middle[0], 4: middle[1], 5: middle[2], 6: last }
+
   const bluffs: Partial<Record<number, Bluff>> = {}
-  const misses = shuffle([3, 4, 5], key + ':miss:' + index)
+  const turns = [3, 4, 5]
+  const [quiet] = rotation(turns, index, key + ':quiet:', turns.length)
+  const misses = turns.filter(turn => turn !== quiet)
   bluffRotation(index, key + ':bluffs:').forEach((bluff, i) => { bluffs[misses[i]] = bluff })
   return { pranks, bluffs, index }
 }
@@ -156,7 +174,7 @@ export function beatsAfter(view: View, bluff?: Bluff): Beat[] {
           look: 'happy',
         },
         'SIKE!',
-        honest ? 'i said you won. the tiles didn’t.' : 'SIKE. those greens were rented, punk.',
+        honest ? 'i said you won. the tiles didn’t.' : 'those greens were on loan.',
         "You didn't win. Norm faked the results screen.",
       )
     case 'loss':
@@ -183,7 +201,7 @@ export function beatsAfter(view: View, bluff?: Bluff): Beat[] {
           rage: 0,
         },
         'SIKE!',
-        'SIKE. bro you really thought i wiped your board.',
+        'found it. under my coffee mug.',
         "Your guesses are fine. Norm just hid the board to mess with you.",
       )
     case 'double':
@@ -209,22 +227,22 @@ export function beatsAfter(view: View, bluff?: Bluff): Beat[] {
           rage: 6,
         },
         'I’M BACK',
-        'SIKE. forgot my tie. you’re still buns though.',
+        'forgot my tie. where were we?',
         'Norm pretended to walk out. Your game never stopped.',
       )
     case 'ban':
       return fake(
         {
-          says: 'that guess was so bad i banned your account.',
-          means: 'Error 403: Account suspended.',
+          says: 'i’m suspending that guess.',
+          means: 'Norm stamps your guess “SUSPENDED”.',
           stamp: '',
           effect: 'ban',
           rage: 6,
           look: 'smug',
         },
-        'JK!',
-        'jk. who else am i gonna roast?',
-        "You're not banned. Norm just threw up a fake warning.",
+        'OVERRULED',
+        'fine. the stamp’s out of ink.',
+        "Your guess counts. Norm put the stamp away.",
       )
     case 'spoiler':
       return fake(
@@ -236,7 +254,7 @@ export function beatsAfter(view: View, bluff?: Bluff): Beat[] {
           rage: 6,
         },
         'LIED!',
-        'haha that’s not even the word. you really bought that.',
+        'sorry, that was my lunch order.',
         "It's definitely not PIZZA. Keep guessing.",
       )
   }

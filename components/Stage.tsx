@@ -7,6 +7,10 @@ import type { Cue, World } from './world'
 
 export type Stamp = { text: string; happy: boolean; key: string }
 
+// The SVG becomes a texture only when Norm changes expression. Reuse it
+// through room updates, including each letter in a spectator's live draft.
+const PortraitTexture = memo(FacePaint)
+
 /**
  * One scene per visible stage, shared by the covers, player preview and rooftop.
  * Keep the room and the current outfit mounted through a graphics restart.
@@ -57,7 +61,7 @@ export const Stage = memo(function Stage({ stamp, ...cue }: Cue & { stamp?: Stam
   return (
     <div className="stage" data-solo={cue.view ? undefined : ''} data-preview={outfit ? '' : undefined}>
       <div className="world" ref={box}>
-        {!outfit && <FacePaint rage={rage} look={look} />}
+        {!outfit && <PortraitTexture rage={rage} look={look} />}
       </div>
       {!ready && (
         <div className="stand-in">

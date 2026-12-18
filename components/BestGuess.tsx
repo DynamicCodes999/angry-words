@@ -38,7 +38,7 @@ export const LastGuess = memo(function LastGuess({ row }: { row?: Row }) {
   const author = row.by ? ` by ${row.by}` : ''
   const letters = row.marks.map((mark, i) => `${row.word[i].toUpperCase()}, ${spoken[mark]}`)
   const tag = row.hiddenLies > 0 ? (row.hiddenLies === 1 ? '1 lie' : `${row.hiddenLies} lies`) : `${row.marks.filter(m => m === 'hit').length}/5`
-  const summary = `Last guess${author}. ${row.word.toUpperCase()}. ${letters.join('. ')}.`
+  const summary = `Last guess${author}. ${row.word.toUpperCase()}. ${tag}. ${letters.join('. ')}.`
   return (
     <div className="best-guess last-guess" role="img" aria-label={summary}>
       <strong>Last</strong>
@@ -53,14 +53,23 @@ export const LastGuess = memo(function LastGuess({ row }: { row?: Row }) {
 
 const LIVE_SLOTS = [0, 1, 2, 3, 4]
 
-/** Real-time letter tiles showing what the active holder is currently typing. */
+/** Keep the active player's draft separate from scored rows. */
 export const LiveTyping = memo(function LiveTyping({ name, letters }: { name?: string; letters: string }) {
   if (!name) return null
+  const action = letters ? 'Typing' : 'Thinking'
+  // Announce the start and the complete word, not every keystroke.
+  const status = letters.length === 5 ? `${name} typed ${letters.toUpperCase()}` : `${name} is ${action.toLowerCase()}`
   return (
-    <div className="best-guess live-typing" role="status" aria-live="polite" aria-label={letters ? `${name} is typing ${letters.toUpperCase()}` : `${name} is thinking`}>
-      <strong>Live</strong>
-      <span className="best-author" title={name}>{name}</span>
-      <span className="best-letters">
+    <div className="best-guess live-typing">
+      <span className="sr-only" role="status">{status}</span>
+      {letters.length > 0 && letters.length < 5 && (
+        <span className="sr-only">Current letters {letters.toUpperCase().split('').join(' ')}</span>
+      )}
+      <span className="live-author" aria-hidden="true">
+        <span className="best-author" title={name}>{name}</span>
+        <span>{action}…</span>
+      </span>
+      <span className="best-letters" aria-hidden="true">
         {LIVE_SLOTS.map(i => (
           <span
             key={i}

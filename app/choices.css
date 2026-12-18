@@ -24,6 +24,13 @@
 }
 .privacy-links > a:hover, button.link.privacy-button:hover:not(:disabled) { color: #991e14 }
 .privacy-links > a, .privacy-links > button { padding: 4px 2px }
+@media (max-width: 460px) {
+  .page .privacy-links { font-size: 12px; gap: 0 10px }
+  .page .privacy-links > :is(a, button) { padding-inline: 0 }
+}
+@media (max-width: 370px) {
+  .page .privacy-links { display: grid; grid-template-columns: auto auto; gap: 0 16px; justify-items: center }
+}
 .page:has(.fire:not([data-rage=""])) .privacy-links {
   background: #fffbef;
   padding-inline: 10px;

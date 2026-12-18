@@ -144,6 +144,8 @@ export default async function PrivacyPage() {
             </p>
             <ul>
               <li><strong>Stats</strong> include points, wins, streaks, your last daily result and the last practice game ID we counted (<code>angry-words</code>). Your best streak unlocks Hot Head accessories here. Clearing stats resets those unlocks.</li>
+              <li><strong>Goals</strong> stay in this tab (<code>angry-goals-session</code>). If you save stats, this browser also remembers your goals, completion count and most recently rewarded round (<code>angry-goals</code>). Goals reset at midnight UTC.</li>
+              <li><strong>Shop</strong> saves Heat, inventory and the last 40 reward references to prevent duplicate credits (<code>angry-shop</code>) when you save stats or remember your player. Turning both options off clears that save.</li>
               <li><strong>Hot Head</strong> can remember your nickname and outfit for future rooms (<code>hot-head-name</code> and <code>hot-head-outfit</code>).</li>
             </ul>
             <p>
@@ -164,8 +166,8 @@ export default async function PrivacyPage() {
               A hashed delivery record prevents repeats until the next daily cleanup.
             </p>
             <p>
-              When available, “Share play statistics” in Settings allows Google Analytics for Firebase to measure solo
-              starts, outcomes and guess counts. Both Firebase features can use the same browser installation ID.
+              When available, “Share play statistics” in Settings allows Google Analytics to count page views,
+              solo games started and finished, outcomes and guess counts. Analytics and reminders can use the same Firebase installation ID.
               Google can process cookies, a device identifier, page interactions,
               IP address and browser information. We leave out your guesses, nickname and account ID from game events.
               This option starts off, is separate from ads, and respects Global Privacy Control.
@@ -176,9 +178,14 @@ export default async function PrivacyPage() {
           <section>
             <h2>When ads can appear</h2>
             <p>
-              <strong>Ads are off by default.</strong> If you opt in, Google AdSense may show contextual ads during
-              solo play and on solo results in the US, Canada, Australia and New Zealand. Hot Head stays
-              ad-free. We skip ads when your browser sends a Global Privacy Control signal.
+              <strong>Ads are off by default.</strong> In the US, Canada, Australia and New Zealand, you can turn on
+              “Allow Google ads” in Settings and save your choice. We skip ads if your browser blocks storage
+              or sends a Global Privacy Control signal.
+            </p>
+            <p>
+              Google AdSense ads can appear below Daily and Practice games and results. Wide screens can also
+              show ads on either side. Ads scroll with the page and leave game controls clear.
+              Hot Head stays ad-free. We also skip ads in tabs that still hold a Hot Head seat.
             </p>
             <p>
               Where available, the $5 ad-free purchase applies to the signed-in account.

@@ -1,4 +1,5 @@
 /** Client-safe catalog and wallet store for Conrad's Legit Shop. */
+import { decisionsFrom, PREFERENCES } from './privacy.ts'
 
 export type TrapId = 'duck' | 'ink' | 'quake' | 'cipher' | 'blind' | 'steal' | 'scramble'
 export type PowerupId = 'truth' | 'shield' | 'serum'
@@ -216,19 +217,28 @@ export function writeShop(next: ShopState, persist: boolean) {
   memoryShop = sanitize(next)
   if (persist && typeof window !== 'undefined') {
     try {
-      const raw = JSON.stringify(memoryShop)
-      loadedRaw = raw
-      localStorage.setItem(SHOP_KEY, raw)
+      // A power-up request can resolve after saving was disabled in another tab.
+      const choices = decisionsFrom(localStorage.getItem(PREFERENCES), Date.now())
+      if (choices.stats?.allowed || choices.player?.allowed) {
+        const raw = JSON.stringify(memoryShop)
+        localStorage.setItem(SHOP_KEY, raw)
+        loadedRaw = raw
+      }
     } catch { /* Storage may be blocked. */ }
   }
   notify()
   return memoryShop
 }
 
+export function clearShopMemory() {
+  loadedRaw = null
+  writeShop(EMPTY_SHOP, false)
+}
+
 /** Seed wallet once from pre-existing saved tally total so returning players keep their earned Heat. */
 export function seedShopFromTally(total: number, persist: boolean) {
   const current = readShop(persist)
-  if (current.seeded || total <= 0) return current
+  if (current.seeded || total <= 0 || current.credited.some(id => id.startsWith('solo:'))) return current
   return writeShop({ ...current, rage: current.rage + Math.floor(total), seeded: true }, persist)
 }
 
@@ -238,6 +248,7 @@ export function creditRage(id: string, amount: number, persist: boolean): ShopSt
   const next: ShopState = {
     ...current,
     rage: current.rage + Math.floor(amount),
+    seeded: current.seeded || id.startsWith('solo:'),
     credited: [...current.credited, id].slice(-CREDIT_LIMIT),
   }
   return writeShop(next, persist)

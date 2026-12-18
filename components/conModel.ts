@@ -46,9 +46,8 @@ function geometries(compact: boolean): ConGeoms {
 }
 
 /** Con's shifty con-man face canvas: left half open, right half blink. */
-function conPortrait(skin: string, compact: boolean) {
+function conPortrait(skin: string, scale: number) {
   const canvas = document.createElement('canvas')
-  const scale = compact ? 1 : 2
   canvas.width = 400 * scale
   canvas.height = 200 * scale
   const texture = new THREE.CanvasTexture(canvas)
@@ -182,7 +181,7 @@ function conPortrait(skin: string, compact: boolean) {
 }
 
 /** Conrad of Conrad's Legit Shop: shady 3D cartoon con-man in a pinstripe coat and fedora. */
-export function buildCon(scene: THREE.Scene, compact = false) {
+export function buildCon(scene: THREE.Scene, compact = false, faceScale = compact ? 1 : 2) {
   const root = group(scene)
   const geoms = geometries(compact)
   const skinHex = '#f5c59c'
@@ -249,7 +248,7 @@ export function buildCon(scene: THREE.Scene, compact = false) {
 
   // Head + tilted shady fedora with crimson band & "100% legit" ticket!
   const head = group(body, [0, 102, 0])
-  const face = conPortrait(skinHex, compact)
+  const face = conPortrait(skinHex, faceScale)
   const faceMat = paint(0xffffff)
   faceMat.map = face.texture
   const skull = part(head, geoms.head, faceMat)
@@ -286,14 +285,16 @@ export function buildCon(scene: THREE.Scene, compact = false) {
     face.draw(next)
   }
 
-  function animate(t: number, dt: number, tilt: number, glance = 0) {
-    const since = t - reactAt
+  function animate(t: number, dt: number, tilt: number, glance = 0, now = t) {
+    // A still frame freezes the pose clock at zero. Reactions use elapsed
+    // wall time so they cannot jump backwards when the software scene parks.
+    const since = Math.max(0, now - reactAt)
     if (mood !== 'idle' && since > (mood === 'deal' ? 2.2 : 1.5)) {
       mood = 'idle'
       face.draw('idle')
     }
-    const deal = mood === 'deal' ? Math.max(0, 1 - since / 1.5) : 0
-    const stingy = mood === 'stingy' ? Math.max(0, 1 - since / 1.1) : 0
+    const deal = t && mood === 'deal' ? Math.max(0, 1 - since / 1.5) : 0
+    const stingy = t && mood === 'stingy' ? Math.max(0, 1 - since / 1.1) : 0
 
     const breath = Math.sin(t * 2.3)
     const hop = deal ? Math.abs(Math.sin(since * 9.5)) * 15 * deal : 0

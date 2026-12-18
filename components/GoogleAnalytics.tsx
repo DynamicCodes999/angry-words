@@ -5,22 +5,19 @@ import { usePathname } from 'next/navigation'
 import Script from 'next/script'
 import { usePrivacy } from './Privacy'
 
-const PRIVATE_PREFIXES = ['/account', '/friends', '/admin']
+let canReport = false
 
 declare global {
   interface Window {
+    [key: `ga-disable-${string}`]: boolean | undefined
     dataLayer?: unknown[]
     gtag?: (...args: unknown[]) => void
   }
 }
 
-function isPrivatePath(path: string): boolean {
-  return PRIVATE_PREFIXES.some(prefix => path === prefix || path.startsWith(`${prefix}/`))
-}
-
 /** Fires a safe GA4 event (never pass PII, typed letters, or Hot Head invite codes). */
 export function sendGaEvent(name: string, params: Record<string, string | number | boolean>) {
-  if (typeof window === 'undefined' || typeof window.gtag !== 'function') return
+  if (!canReport || typeof window === 'undefined' || typeof window.gtag !== 'function') return
   try {
     window.gtag('event', name, params)
   } catch {
@@ -29,14 +26,26 @@ export function sendGaEvent(name: string, params: Record<string, string | number
 }
 
 export function GoogleAnalytics({ measurementId, nonce }: { measurementId?: string; nonce?: string }) {
-  const { availability } = usePrivacy()
+  const { availability, ready, storageAvailable, choices } = usePrivacy()
   const pathname = usePathname() || '/'
-  const enabled = Boolean(measurementId) && availability !== 'signal' && !isPrivatePath(pathname)
+  // Match the solo event logger. Keep accounts and invite URLs out of GA.
+  const enabled = ready && storageAvailable && choices.analytics && availability !== 'signal' &&
+    pathname === '/' && !location.hash && (!location.search || location.search === '?menu=1')
 
   useEffect(() => {
-    if (!enabled || !measurementId || typeof window === 'undefined' || typeof window.gtag !== 'function') return
+    if (!enabled || !measurementId) return
+    canReport = true
+    window[`ga-disable-${measurementId}`] = false
+    return () => {
+      canReport = false
+      window[`ga-disable-${measurementId}`] = true
+    }
+  }, [enabled, measurementId])
+
+  useEffect(() => {
+    if (!enabled || !measurementId) return
     // Strip query parameters (such as Hot Head invite codes) before sending pageviews.
-    window.gtag('event', 'page_view', {
+    sendGaEvent('page_view', {
       page_path: pathname,
       page_location: `${window.location.origin}${pathname}`,
       page_title: document.title,
@@ -56,17 +65,23 @@ export function GoogleAnalytics({ measurementId, nonce }: { measurementId?: stri
         {`window.dataLayer = window.dataLayer || [];
 function gtag(){dataLayer.push(arguments);}
 window.gtag = gtag;
+gtag('consent', 'default', {
+  analytics_storage: 'granted',
+  ad_storage: 'denied',
+  ad_user_data: 'denied',
+  ad_personalization: 'denied'
+});
 gtag('js', new Date());
 gtag('config', ${JSON.stringify(measurementId)}, {
   send_page_view: false,
+  page_location: window.location.origin + window.location.pathname,
+  page_referrer: '',
+  cookie_prefix: 'awstats',
+  cookie_domain: window.location.hostname,
+  cookie_expires: 180 * 86400,
   anonymize_ip: true,
   allow_google_signals: false,
   allow_ad_personalization_signals: false
-});
-gtag('event', 'page_view', {
-  page_path: window.location.pathname,
-  page_location: window.location.origin + window.location.pathname,
-  page_title: document.title
 });`}
       </Script>
     </>

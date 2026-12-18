@@ -1,13 +1,21 @@
 'use client'
 
 import { createContext, useContext, useEffect, useState, type ReactNode } from 'react'
-import { PrivacyButton } from './Privacy'
+import { PrivacyButton, reloadIfAdsLoaded } from './Privacy'
 import { api } from './usePrivateApi'
 import './billing.css'
 
 type Status = { mode: 'off' | 'test' | 'live'; signedIn: boolean; adFree: boolean; allowAds: boolean }
-type State = { status?: Status; message: string }
+type State = { status?: Status; message: string; checking?: boolean }
 const Billing = createContext<State | null>(null)
+const canShowAds = (status?: Status) => status?.allowAds === true && status.adFree === false
+
+// Preserve already served slots across tab focus changes without dispatching
+// a new request while the account is being rechecked.
+export function useCanRequestAds() {
+  const billing = useContext(Billing)
+  return !billing?.checking && canShowAds(billing?.status)
+}
 
 /** A single account check gates every slot, including those below results.
  * Treat an unconfirmed account as ad-free while waiting for the server. */
@@ -23,13 +31,11 @@ export function BillingGate({ children, ads }: { children?: ReactNode; ads?: Rea
       request?.abort()
       const current = new AbortController()
       request = current
+      setState(previous => ({ ...previous, checking: true }))
       try {
         const status = await api<Status>('/api/billing/status', undefined, current.signal)
         if (current.signal.aborted) return
-        if (!status.allowAds && document.querySelector('script[src*="pagead2.googlesyndication.com/"]')) {
-          location.reload()
-          return
-        }
+        if (!canShowAds(status)) reloadIfAdsLoaded()
         let message = ''
         // The signed webhook can arrive after the player's browser returns.
         // The query string alone can never mark the account as paid.
@@ -41,7 +47,9 @@ export function BillingGate({ children, ads }: { children?: ReactNode; ads?: Rea
         } else if (checkout === 'cancelled') message = 'Checkout cancelled.'
         setState({ status, message })
       } catch {
-        if (!current.signal.aborted) setState({ message: 'Can’t check your ad-free status. Refresh to try again.' })
+        if (current.signal.aborted) return
+        setState({ message: 'Can’t check your ad-free status. Refresh to try again.' })
+        reloadIfAdsLoaded()
       }
     }
     function restored(event: PageTransitionEvent) { if (event.persisted) void check() }
@@ -58,7 +66,7 @@ export function BillingGate({ children, ads }: { children?: ReactNode; ads?: Rea
   return (
     <Billing.Provider value={state}>
       {children ?? <Offer {...state} />}
-      {state.status?.allowAds && ads}
+      {canShowAds(state.status) && ads}
     </Billing.Provider>
   )
 }

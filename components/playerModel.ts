@@ -223,10 +223,8 @@ function winnerCrown(head: THREE.Group, style: Style) {
 }
 
 /** The eyes and expressions are drawn once per state change, even at an eight-player table. */
-function portrait(skin: string, style: Style, accentId: typeof ACCENTS[number]['id'], compact: boolean) {
+function portrait(skin: string, style: Style, accentId: typeof ACCENTS[number]['id'], scale: number) {
   const canvas = document.createElement('canvas')
-  // Preserve both blink frames, at the drawing's native resolution on phones.
-  const scale = compact ? 1 : 2
   canvas.width = 400 * scale
   canvas.height = 200 * scale
   const texture = new THREE.CanvasTexture(canvas)
@@ -392,7 +390,10 @@ function portrait(skin: string, style: Style, accentId: typeof ACCENTS[number]['
   return { texture, draw }
 }
 
-export function buildPlayer(scene: THREE.Scene, index: number, outfit: Outfit, compact = false, rankFlex?: RankFlex) {
+export function buildPlayer(
+  scene: THREE.Scene, index: number, outfit: Outfit, compact = false, rankFlex?: RankFlex,
+  faceScale = compact ? 1 : 2,
+) {
   const style = STYLES[outfit.style]
   const accentId = ACCENTS[outfit.accent ?? 0]?.id ?? 'none'
   const colors = { style: style.id, shirt: SHIRTS[outfit.shirt][1], skin: TONES[outfit.tone], hair: hairColorOf(outfit) }
@@ -456,7 +457,7 @@ export function buildPlayer(scene: THREE.Scene, index: number, outfit: Outfit, c
   batchStatic(person)
 
   const head = group(person, [0, 99, 0])
-  const face = portrait(colors.skin, colors.style, accentId, compact)
+  const face = portrait(colors.skin, colors.style, accentId, faceScale)
   const cheeks = paint(0xffffff)
   cheeks.map = face.texture
   part(head, geoms.head, cheeks)

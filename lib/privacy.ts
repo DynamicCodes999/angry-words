@@ -60,7 +60,13 @@ export function syncChoices(store: Store, availability: Availability, patch: Par
   if (!raw && !Object.keys(decisions).length) return decisions
 
   // Drop only data the player has explicitly turned off.
-  if (changes.stats === false && current.stats?.allowed) store.removeItem('angry-words')
+  if (changes.stats === false && current.stats?.allowed) {
+    store.removeItem('angry-words')
+    store.removeItem('angry-goals')
+  }
+  if ((current.stats?.allowed || current.player?.allowed) && !decisions.stats?.allowed && !decisions.player?.allowed) {
+    store.removeItem('angry-shop')
+  }
   if (changes.player === false && current.player?.allowed) {
     store.removeItem('hot-head-name')
     store.removeItem('hot-head-outfit')

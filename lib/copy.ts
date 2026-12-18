@@ -18,28 +18,29 @@ export function normSays(view: View, call?: number): Line {
   if (status === 'won') {
     const lines =
       rows.length <= 3
-        ? [`okay nerd, it was ${word}. who leaked it to you?`, `${word}. chill out tryhard, i wasn't even mad yet.`]
-        : [`ugh fine, ${word}. took you long enough, punk.`, `${word}. pure luck bro. you're still buns.`]
+        ? [`who told you it was ${word}?`, `${word} already? i barely got warm.`]
+        : [`fine. you got ${word}. happy now?`, `${word}. i want a rematch.`]
     return { says: pick(lines, seed), means: 'You won!', look: 'happy' }
   }
   if (status === 'lost') {
+    if (rows.length < 6) return { says: 'who plugged that button back in?', means: 'Rage quit ended this round.', look: 'laughing' }
     const close = rows.findLast(row => row.marks.filter(mark => mark === 'hit').length === 4)
     if (close && word) {
       const at = close.marks.findIndex(mark => mark !== 'hit')
       return {
-        says: `${close.word.toUpperCase()}? one letter off bro, you choked so hard.`,
+        says: `${close.word.toUpperCase()}! one letter. one!`,
         means: `Swap the ${close.word[at].toUpperCase()} for ${word[at]} and you had ${word}.`,
         look: 'smug',
       }
     }
     return {
-      says: pick([`it was ${word}. ur buns dude, want a 7th try?`, `${word}. massive skill issue, punk.`], seed),
+      says: pick([`it was ${word}. want a seventh try?`, `${word}. right under your nose.`], seed),
       means: 'You lost this one.',
     }
   }
   if (rows.length === 0 && !view.daily) {
     return {
-      says: pick(["practice mode? yeah bro, you desperately need it.", "back in practice? certified buns."], seed),
+      says: pick(["practice? you’ll need it.", "another word? there goes my lunch break."], seed),
       means: "Any five-letter word works in practice. Your streak is safe.",
     }
   }
@@ -47,8 +48,8 @@ export function normSays(view: View, call?: number): Line {
   if (rows.length === 0 && event) return { says: event.hello, means: 'Use five-letter words about anger, fights or getting even.' }
   if (rows.length === 0) {
     return {
-      says: pick(["alright punk, i'm norm. drop a guess.", "five letters, something angry. don't embarrass yourself, nerd."], seed),
-      means: 'Try five letters about anger or a fight, like IRATE or PUNCH.',
+      says: pick(["i’m norm. try me.", "come on. what gets under your skin?"], seed),
+      means: 'Try a feeling like IRATE or a fight like BRAWL.',
     }
   }
   if (rows.length === 1) {
@@ -62,12 +63,12 @@ export function normSays(view: View, call?: number): Line {
 
   const left = 6 - rows.length
   const hidden = rows.at(-1)!.hiddenLies
-  if (hidden === 0) return { says: roast(rows, view.id), means: `Every color is real today. You have ${guesses(left)} left.` }
-  if (rows.length === 2) {
+  if (hidden === 0) return { says: roast(rows, view.id), means: `This row is honest. You have ${guesses(left)} left.` }
+  if (rows.length === 2 || !rows.at(-2)?.lies.length) {
     const [count, is] = hidden === 1 ? ['one', 'is'] : ['two', 'are']
     return {
-      says: pick([`oh by the way, i lied about ${count} of those. good luck.`, `psst... ${count} of those colors ${is} totally fake.`], seed),
-      means: 'Tap a fake tile. Catch him on your next guess to block a typing trick.',
+      says: pick([`i lied about ${count} of those colors.`, `look again. ${count} of those colors ${is} fake.`], seed),
+      means: left > 2 ? 'Tap a fake tile. Catch him on your next guess to block a typing trick.' : 'Tap the tile you suspect before your next guess.',
       look: 'smug',
     }
   }
@@ -81,12 +82,12 @@ export function normSays(view: View, call?: number): Line {
   const confession = `${that} ${lie} ${was} fake.`
   const verdict = judgeCall(exposed, call)
   const caught = left > 1
-    ? pick(["ugh, alright nerd, no typing trick this turn.", "okay punk, you caught me. i'll chill for one turn."], seed)
-    : pick(["who snitched?!", "alright nerd, you caught me.", "quit staring at my face, weirdo."], seed)
+    ? pick(["fine. no typing trick this turn.", "caught me. i’ll sit out this typing trick."], seed)
+    : pick(["who snitched?!", "you caught me.", "how did you know?"], seed)
   const reaction = verdict === 'caught'
     ? caught
     : verdict === 'missed'
-      ? pick(["nah bro, i actually told the truth on that one!", "haha fell right for it, ur buns dude.", "wrong tile punk. wanna embarrass yourself again?"], seed)
+      ? pick(["that was the one time i told the truth!", "you fell for it!", "wrong tile. care to try again?"], seed)
       : left === 1 ? confession : `alright, ${confession}`
   return {
     says: left === 1 ? `${reaction} last guess.` : reaction,
@@ -108,12 +109,12 @@ export function roast(rows: Row[], game: string) {
   const { greens, yellows } = colorsOf(rows)
   const dead = deadLetter(rows)
 
-  if (greens === 5) return 'wait, all green? hold up nerd, check again.'
-  if (greens === 4) return pick(["four greens?? chill out nerd, back off.", "bro stop sweating so hard.", "one more green and i'm flipping the table, punk."], seed)
-  if (dead) return pick([`${dead} again? bro wtf was that answer, it was gray.`, `bro ${dead} is literally dead. ur buns dude.`], seed)
-  if (greens + yellows === 0) return pick([`${word.toUpperCase()}?? bro wtf was that answer.`, '0 for 5. ur actually buns dude.', 'not a single hit punk. did you close your eyes?'], seed)
-  if (greens === 0) return pick(['right letters, awful aim bro.', 'zero greens? straight up skill issue.', 'all those yellows and zero greens, nerd.'], seed)
-  return pick([`${greens} green? ur buns dude, that's it?`, `oh wow, ${greens} green. want a medal, nerd?`, `fine, take your ${greens} green, punk.`], seed)
+  if (greens === 5) return 'all green? look again.'
+  if (greens === 4) return pick(['four greens? nobody move.', 'one letter between me and a very bad day.', 'one more green and i flip the table.'], seed)
+  if (dead) return pick([`${dead} again? you two close?`, `you know that ${dead} was gray, right?`], seed)
+  if (greens + yellows === 0) return pick([`${word.toUpperCase()}? five swings, five misses.`, 'a whole row of gray. beautiful.', 'did you aim for the gaps?'], seed)
+  if (greens === 0) return pick(['right letters, awful aim.', 'all that yellow. looks like a parking ticket.', 'close. in all the wrong places.'], seed)
+  return pick([`${greens} green? i can live with that.`, `fine, keep the green. i’m watching you.`, `${word.toUpperCase()}? now you’re getting on my nerves.`], seed)
 }
 
 export function stampFor(rows: Row[]) {
@@ -144,25 +145,25 @@ const pick = (lines: string[], seed: string) =>
 
 // Pranks that begin as soon as the first letter lands.
 export const FIRST_LETTER = {
-  keyboard: { says: 'oops i dropped your keyboard', means: 'The keys on screen are in ABC order until you guess.', look: 'laughing' },
+  keyboard: { says: 'i put your keys in order. you’re welcome.', means: 'The keys on screen are in ABC order until you guess.', look: 'laughing' },
   flip: { says: 'better from down here?', means: 'The board flips back on letter five.', look: 'laughing' },
   gravity: { says: 'butterfingers.', means: 'Your letters fall to the bottom. Letter five pulls them back up.', look: 'smug' },
   spinner: { says: 'keep typing. i love this part.', means: 'Norm turned the board. The full word lands upright.', look: 'laughing' },
-  timer: { says: 'you got 10 seconds hurry up', means: 'Norm started a timer.' },
+  timer: { says: 'ten seconds. tick tock.', means: 'Norm started a timer.' },
   mirror: { says: 'looks fine from my side.', means: 'This row reads right to left. Your word still submits normally.', look: 'smug' },
   ink: { says: 'my pen leaked. keep typing.', means: 'The ink clears when you fill all five boxes.', look: 'smug' },
   blackout: { says: 'argue with the paint department.', means: 'Keyboard colors are off for one guess. Check the board.', look: 'laughing' },
   echo: { says: 'stuck key. key. key. key.', means: 'Only the dark letters count. Keep typing.', look: 'laughing' },
   detour: { says: 'here. no, over here.', means: 'Your row jumped down. Letter five brings it home.', look: 'smug' },
-  wingdings: { says: 'switched your font. good luck reading that.', means: 'Your guessing font is in symbols for one turn. Keys stay in QWERTY order.', look: 'laughing' },
-  quake: { says: 'QUIT POUNDING MY KEYS NERD!!', means: 'Your typing row and keys shake violently until letter five.', look: 'mad' },
-  scramble: { says: 'good luck finding the next key, punk.', means: 'On-screen keys re-shuffle after every letter you type.', look: 'laughing' },
-  blind: { says: 'lights out punk. memorize your own word.', means: 'Typed letters stay invisible until all 5 boxes are full.', look: 'smug' },
-  tiny: { says: 'squint harder nerd, i shrank your letters.', means: 'Your letters and keys shrink to ant size until letter five.', look: 'laughing' },
+  wingdings: { says: 'can you read my handwriting?', means: 'The symbols stand for letters. The keys are still in QWERTY order.', look: 'laughing' },
+  quake: { says: 'stop rattling my desk!', means: 'Fill all five boxes to stop the shaking.', look: 'mad' },
+  scramble: { says: 'you weren’t using that key, were you?', means: 'The keys move after each letter.', look: 'laughing' },
+  blind: { says: 'i’ll let you see it when you’re done.', means: 'Your letters reappear when you type the fifth one.', look: 'smug' },
+  tiny: { says: 'left my glasses at home. you too?', means: 'Your letters and keys grow back when you finish the word.', look: 'laughing' },
 } satisfies Record<string, Line>
 
 export const AUTOCORRECT = 'relax'
-export const AUTOCORRECTING: Line = { says: 'hold up you spelled that wrong', look: 'smug' }
+export const AUTOCORRECTING: Line = { says: 'wait. let me fix that.', look: 'smug' }
 export const AUTOCORRECTED: Line = {
   says: 'fine. have it your way.',
   means: 'Your word is back. Press Enter to submit it.',
@@ -200,20 +201,20 @@ const FINALS: { questions: Line[]; stall: Line[] }[] = [
 
 export const lastGuess = (index: number) => FINALS[((index % FINALS.length) + FINALS.length) % FINALS.length]
 
-/** What happens when you mash the Rage Quit button. It never quits. */
+/** The half of Rage Quit attempts that Norm refuses. */
 export const rageQuit = (times: number): Line => ({
   says: RAGE_QUITS[Math.min(times, RAGE_QUITS.length) - 1],
   means: `You’re still playing. You’ve hit it ${times === 1 ? 'once' : `${times} times`}.`,
   look: 'laughing',
 })
 const RAGE_QUITS = [
-  'nice try punk, i glued that button down.',
-  'go ahead bro, mash it harder.',
-  "it’s not even plugged in, nerd.",
-  "keep clicking maybe you'll stop being buns",
-  'bro you good?',
-  'you STILL clicking it?? actual bot behavior',
-  'cry about it, i can do this all day.',
+  'denied. try spelling QUITS.',
+  'you have to ask nicely.',
+  "still here? me too.",
+  "you’ll wear out my button.",
+  'i should’ve charged per click.',
+  'that’s six. you could’ve played a whole game.',
+  'fine. best of seventeen.',
 ]
 
 // Everything else
@@ -239,14 +240,14 @@ export const realHint = (day: string): Line => ({
   says: "fine. one hint.",
   means: `You'll give up ${wordBonus(day)} Heat if you win.`,
 })
-export const NO_APOLOGY: Line = { says: 'nah say sorry first', means: 'Tap "Sorry, Norm" to play again.', look: 'smug' }
+export const NO_APOLOGY: Line = { says: 'i’m still waiting for an apology.', means: 'Tap "Sorry, Norm" to play again.', look: 'smug' }
 export const lostStreak = (days: number, answer: string): Line => ({
   says: `there goes your ${days}-day streak.`,
   means: `You lost. The word was ${answer.toUpperCase()}, and your streak is back to 0.`,
   look: 'laughing',
 })
 export const wonStreak = (days: number): Line => ({
-  says: `${days} days in a row?? who keeps letting you in`,
+  says: `${days} days in a row? who keeps letting you in?`,
   means: `You won. That's ${days} days in a row.`,
 })
 
@@ -263,16 +264,16 @@ export function welcomeBack(tally: Tally, day: string): string | null {
 
 /** For players who stop typing. */
 export const NAGS = [
-  'helloooo? anybody home, nerd?',
-  'bro you waiting for the letters to type themselves?',
-  'my grandma types faster than this, punk',
-  'quit staring at me and guess already bro',
-  "no rush, i'm literally on fire over here",
-  'BRO JUST GUESS SOMETHING',
-  "hurry up dude, ur cooked anyway.",
-  'did your brain just lag out?',
-  'hello? did your keyboard rage quit before you did?',
-  'all that thinking just to guess something buns.',
+  'i can hear you thinking.',
+  'i’ve finished my coffee. twice.',
+  'how long can five letters take?',
+  'quit staring at my mustache.',
+  'no rush, i’m only on fire over here.',
+  'i could grow my hair back in this time.',
+  'shall i come back tomorrow?',
+  'i can see you counting on your fingers.',
+  'stuck? think of the last thing that made you mad.',
+  'i’ve got a meeting in five minutes.',
 ]
 
 export const guesses = (n: number) => (n === 1 ? '1 guess' : `${n} guesses`)
@@ -292,63 +293,64 @@ export const HECKLES = [
 ] as const
 
 /** Norm in Hot Head, from where one player is sitting. */
-export function partyLine(view: PartyView, me: string): Line {
+export function partyLine(view: PartyView, me: string, shielded = false): Line {
   const name = (id: string | null) => view.players.find((player) => player.id === id)?.name ?? 'someone'
   const holder = name(view.holder)
 
   if (view.status === 'lobby') {
     if (view.settings.rated) {
       if (view.players.length < 2) {
-        return { says: 'Waiting on an opponent…', means: 'Ranked 1v1 is Best of 3. Clock starts at 30s and gets faster as you climb.', look: 'smug' }
+        return { says: 'i’ve got one chair left.', means: 'Waiting for a ranked opponent. First to two wins takes the match.', look: 'smug' }
       }
       return {
-        says: view.host === me ? 'They showed up. Hit start!' : 'Opponent is in. Ready up.',
-        means: 'Higher Ranked Elo means faster clocks and nastier Norm tricks.',
+        says: view.host === me ? 'They showed up. Hit start!' : 'both here? good. i hate waiting.',
+        means: 'The higher your ratings, the less time you get and the more tricks Norm plays.',
         look: 'smug',
       }
     }
     if (view.host === me) {
       if (view.settings.public && view.players.length === 1) {
-        return { says: 'Doors open. Who’s feeling brave?', means: 'Players can find this room in Quickplay or join by code.', look: 'smug' }
+        return { says: 'door’s open. i’ll watch the stairs.', means: 'Players can find this room in Quickplay or join by code.', look: 'smug' }
       }
       return {
-        says: view.players.length === 1 ? 'Just us? Call for backup!' : 'Everyone here? Let’s go!',
-        means: view.players.length === 1 ? 'Send the room link or code to a friend.' : 'Any five-letter word passes me. Angry words mess with the next player’s keys.',
+        says: view.players.length === 1 ? 'just us? call for backup!' : 'everyone here? light the fuse.',
+        means: view.players.length === 1 ? 'Send the room link or code to a friend.' : 'Pass with a new five-letter word. Angry words put the next player’s keys in ABC order.',
         look: 'smug',
       }
     }
-    return { says: 'Take a seat. Mind the fuse!', means: 'Pass with any five-letter word. An angry one scrambles the next player’s keys.', look: 'smug' }
+    return { says: 'pick a spot. mind the fuse.', means: 'Pass with a new five-letter word. Angry words put the next player’s keys in ABC order.', look: 'smug' }
   }
 
   if (view.status === 'over') {
     const last = view.ended ? ` The last word was ${view.ended.answer.toUpperCase()}.` : ''
-    if (view.winner === me) return { says: 'alright punk, you survived me. this time.', means: `You're the last one left. You win.${last}`, look: 'smug' }
-    return { says: 'cooked! run it back, nerd.', means: `${name(view.winner)} is the last one standing.${last}`, look: 'laughing' }
+    if (view.winner === me) return { says: 'you won. best of nineteen?', means: `You're the last one left. You win.${last}`, look: 'smug' }
+    return { says: 'one more round. i’ll get you this time.', means: `${name(view.winner)} is the last one standing.${last}`, look: 'laughing' }
   }
 
   if (view.ended) {
     const { how, who, answer } = view.ended
     const word = answer.toUpperCase()
     if (how === 'solved' && who === me) {
-      return { says: `ugh fine nerd, you got it. ${word}`, means: "You guessed the word, so nobody's out this round. A new word is coming.", look: 'happy' }
+      return { says: `how’d you get ${word} so fast?`, means: "You guessed the word, so nobody's out this round. A new word is coming.", look: 'happy' }
     }
     if (how === 'solved') {
-      return { says: `${name(who)} actually got it. it was ${word}`, means: `${name(who)} guessed the word, so nobody's out this round. A new word is coming.`, look: 'happy' }
+      return { says: `${name(who)} got it. ${word}!`, means: `${name(who)} guessed the word, so nobody's out this round. A new word is coming.`, look: 'happy' }
     }
     const survivor = view.players.find(p => p.id === who && !p.out)
     if (survivor) {
       const left = survivor.lives === 1 ? '1 life' : `${survivor.lives} lives`
       return {
-        says: who === me ? `BOOM. ur buns dude, ${left} left!` : `BOOM. ${survivor.name} got cooked, ${left} left!`,
+        says: who === me ? `BOOM. still standing?` : `BOOM. ${survivor.name}, you’ve got ${left} left.`,
         means: `${who === me ? 'You have' : survivor.name + ' has'} ${left} left. The word was ${word}.`,
       }
     }
-    if (who === me) return { says: 'BOOM. ur COOKED dude, sit down', means: `Norm blew up while you had him, so you're out. The word was ${word}.` }
-    return { says: `BOOM. bye ${name(who)}, skill issue`, means: `${name(who)} had Norm when he blew up, so they're out. The word was ${word}.` }
+    if (who === me) return { says: 'BOOM. save me a seat.', means: `Norm blew up while you had him, so you're out. The word was ${word}.` }
+    return { says: `BOOM. see you next round, ${name(who)}!`, means: `${name(who)} had Norm when he blew up, so they're out. The word was ${word}.` }
   }
 
   const mine = view.holder === me
-  if (view.duck?.phase === 'armed') {
+  // The shield blocks typing tricks. Duck bounces and clock penalties still apply.
+  if (view.duck?.phase === 'armed' && (!shielded || (view.duck.kind ?? 'duck') === 'duck')) {
     const culprit = view.duck.from === me ? 'You' : name(view.duck.from)
     const kind = view.duck.kind ?? 'duck'
     if (kind === 'ink') {
@@ -361,7 +363,7 @@ export function partyLine(view: PartyView, me: string): Line {
     if (kind === 'cipher') {
       return {
         says: `${culprit} cast a cipher hex.`,
-        means: mine ? 'Symbols on your keys. QWERTY spots still work.' : `${holder} is typing through symbols.`,
+        means: mine ? `The symbols stand for letters in ${view.dropped ? 'ABC' : 'QWERTY'} order.` : `${holder} is typing through symbols.`,
         look: 'laughing',
       }
     }
@@ -392,38 +394,45 @@ export function partyLine(view: PartyView, me: string): Line {
       look: 'smug',
     }
   }
-  if (view.duck?.phase === 'spent' && view.duck.kind === 'steal' && view.heckle?.line === 2) {
+  if (view.duck?.phase === 'spent' && view.duck.kind === 'steal' && view.duck.target === view.holder && view.heckle?.line === 2) {
     const culprit = view.duck.from === me ? 'You' : name(view.duck.from)
     return {
-      says: `${culprit} stole 4 seconds! MOVE IT!`,
-      means: mine ? 'Time thief shaved 4 seconds off your clock!' : `${holder} just lost 4 seconds!`,
+      says: `${culprit} used Time thief!`,
+      means: 'It takes up to four seconds off the clock and leaves the last five alone.',
       look: 'laughing',
     }
   }
   if (view.duck?.phase === 'bounced') {
     return {
-      says: mine ? 'Miss me already?' : `Right back to ${holder}!`,
+      says: mine ? 'miss me already?' : `back to you, ${holder}!`,
       means: mine ? 'Guess again! Your clock reset and your keys flipped.' : `${holder} has to guess again with upside-down keys!`,
       look: 'laughing',
     }
   }
-  if (view.faking) return { says: 'BOOM. made you flinch.', means: "False alarm. Keep playing!", look: 'laughing' }
+  if (view.faking) return { says: 'BOOM. made you flinch.', means: "False alarm. The clock is still running.", look: 'laughing' }
 
   const last = view.rows.at(-1)
+  // Letters and clock ticks shouldn't change the line mid-sentence.
+  const beat = view.code + view.round + ':' + view.rows.length + holder + (last?.word ?? '')
   if (mine && view.trick) {
-    const trickLines = {
-      flip: { says: 'upside down turn. good luck.', means: 'Your typing row flips upside down until 5 letters.' },
-      mirror: { says: 'backwards turn. keep up.', means: 'Your letters fill right to left this turn.' },
-      blackout: { says: 'hid your key colors. hope you paid attention.', means: 'Keyboard hint colors are off this turn.' },
-      ink: { says: 'oops, spilled ink on your row.', means: 'Your letters stay covered until all 5 are typed.' },
-      echo: { says: 'echo… echo… echo…', means: 'Your newest letter echoes across the empty boxes.' },
-      wingdings: { says: 'changed your font. figure it out.', means: 'Keys are still in normal QWERTY spots.' },
-      quake: { says: 'QUIT MASHING MY KEYS!!', means: 'Your row and keys shake until all 5 letters are in.' },
-      scramble: { says: 'catch your keys, they’re running.', means: 'On-screen keys scramble after every letter you type.' },
-      blind: { says: 'lights out. type it from memory.', means: 'Typed letters stay hidden until all 5 are filled.' },
-      tiny: { says: 'hope you brought glasses.', means: 'Your letters and keys shrink until 5 letters.' },
-    } as const
-    return { ...trickLines[view.trick], look: 'smug' }
+    if (shielded) return { says: 'who sold you that shield?', means: 'Trick blocked. Keep typing.', look: 'smug' }
+    const trick = FIRST_LETTER[view.trick]
+    const aside = {
+      flip: 'tilt your head. more. keep going.',
+      mirror: 'start at the other end.',
+      blackout: 'what color was that key again?',
+      ink: 'that pen was in my good shirt.',
+      echo: 'do i hear an echo? echo?',
+      wingdings: 'my printer does that too.',
+      quake: 'it’s the desk. my hands are steady.',
+      scramble: 'i swear the E was just there.',
+      blind: 'you were keeping track, right?',
+      tiny: 'that’s what we call fine print.',
+    }
+    const means = view.trick === 'flip' ? 'Your row turns upright on the fifth letter.'
+      : view.trick === 'wingdings' && view.dropped ? 'The symbols stand for letters in ABC order.'
+      : trick.means
+    return { ...trick, says: pick([trick.says, aside[view.trick]], beat), means }
   }
   if (last?.angry && view.dropped) {
     const pass = view.reversed ? 'Reversed!' : 'Hot pass!'
@@ -433,16 +442,23 @@ export function partyLine(view: PartyView, me: string): Line {
     }
   }
   if (mine) {
-    if (view.dropped) return { says: 'oops. i dropped your keyboard.', means: 'Your keys are in ABC order. Type a five-letter word.' }
-    const says = view.rage >= 5 ? "I’M ABOUT TO BLOW!" : view.rage >= 3 ? "smell something burning?" : 'your turn. tick tock.'
-    return { says, means: 'Enter any five-letter word. Angry words mess with the next player’s keys.' }
+    if (view.dropped) return { says: 'i tidied up your keyboard.', means: 'Your keys are in ABC order. Type a five-letter word.' }
+    const lines = view.rage >= 5 ? ['MY TIE’S ON FIRE.', 'WHO TURNED UP THE HEAT?', 'THAT’S MY LAST GOOD SHIRT!']
+      : view.rage >= 3 ? ['is that smoke coming from me?', 'i can feel my ears getting hot.', 'hurry up. i smell burnt hair.']
+      : last ? ['your turn. make it quick.', 'got a better word?', 'go on. pass me back.']
+      : ['you go first. i’m on break.', 'five letters. let’s hear it.', 'go on, light the fuse.']
+    return { says: pick(lines, beat), means: last ? 'Pass with a word nobody’s tried this round.' : 'Type any five-letter word. An angry one puts the next player’s keys in ABC order.' }
   }
-  if (view.reversed) return { says: 'changed my mind.', means: `Direction reversed. ${holder} has Norm.` }
+  if (view.reversed) return { says: 'we’re going the other way.', means: `Direction reversed. ${holder} has Norm.` }
   if (view.players.find((player) => player.id === me)?.out) {
-    return { says: 'still here?', means: 'You’re out, but you can still heckle.' }
+    return { says: 'you in the back. behave.', means: 'You’re out, but you can still heckle.' }
   }
+  const bot = view.players.find(player => player.id === view.holder)?.bot
+  const lines = bot
+    ? [`${holder}, use both hands.`, `easy on the keys, ${holder}.`, 'i can hear the gears turning.', 'how long can five letters take?', 'i miss playing against the toaster.']
+    : [`your move, ${holder}.`, `${holder}, i’m on my lunch break.`, `any day now, ${holder}.`]
   return {
-    says: view.rage >= 5 ? `${holder}, my ears are smoking!` : `your move, ${holder}.`,
+    says: pick(lines, beat),
     means: last
       ? `${last.by === me ? 'You' : name(last.by ?? null)} passed with ${last.word.toUpperCase()}.`
       : 'Watch the letters. Solve the word to save everyone.',
