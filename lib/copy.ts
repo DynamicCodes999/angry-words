@@ -1,4 +1,5 @@
 import { daysBetween } from './days.ts'
+import { rotation } from './trickOrder.ts'
 import { judgeCall } from './calls.ts'
 import { eventOn, wordBonus } from './events.ts'
 import type { Tally } from './tally.ts'
@@ -145,22 +146,54 @@ const pick = (lines: string[], seed: string) =>
 
 // Pranks that begin as soon as the first letter lands.
 export const FIRST_LETTER = {
-  keyboard: { says: 'i put your keys in order. you’re welcome.', means: 'The keys on screen are in ABC order until you guess.', look: 'laughing' },
+  keyboard: { says: 'i alphabetized your keyboard.', means: 'The keys go back on letter five.', look: 'laughing' },
   flip: { says: 'better from down here?', means: 'The board flips back on letter five.', look: 'laughing' },
-  gravity: { says: 'butterfingers.', means: 'Your letters fall to the bottom. Letter five pulls them back up.', look: 'smug' },
-  spinner: { says: 'keep typing. i love this part.', means: 'Norm turned the board. The full word lands upright.', look: 'laughing' },
-  timer: { says: 'ten seconds. tick tock.', means: 'Norm started a timer.' },
-  mirror: { says: 'looks fine from my side.', means: 'This row reads right to left. Your word still submits normally.', look: 'smug' },
+  gravity: { says: 'butterfingers.', means: 'Letter five pulls the letters back up.', look: 'smug' },
+  spinner: { says: 'keep typing. i love this part.', means: 'The full word lands upright.', look: 'laughing' },
+  timer: { says: 'ten seconds. tick tock.', means: 'Keep typing. Watch the clock.' },
+  mirror: { says: 'looks fine from my side.', means: 'Right to left until letter five.', look: 'smug' },
   ink: { says: 'my pen leaked. keep typing.', means: 'The ink clears when you fill all five boxes.', look: 'smug' },
-  blackout: { says: 'argue with the paint department.', means: 'Keyboard colors are off for one guess. Check the board.', look: 'laughing' },
+  blackout: { says: 'ran out of paint.', means: 'Check the board for colors.', look: 'laughing' },
   echo: { says: 'stuck key. key. key. key.', means: 'Only the dark letters count. Keep typing.', look: 'laughing' },
   detour: { says: 'here. no, over here.', means: 'Your row jumped down. Letter five brings it home.', look: 'smug' },
-  wingdings: { says: 'can you read my handwriting?', means: 'The symbols stand for letters. The keys are still in QWERTY order.', look: 'laughing' },
-  quake: { says: 'stop rattling my desk!', means: 'Fill all five boxes to stop the shaking.', look: 'mad' },
+  wingdings: { says: 'can you read my handwriting?', means: 'The keys are still in QWERTY order.', look: 'laughing' },
+  quake: { says: 'stop rattling my desk!', means: 'The letters shake as you type.', look: 'mad' },
   scramble: { says: 'you weren’t using that key, were you?', means: 'The keys move after each letter.', look: 'laughing' },
   blind: { says: 'i’ll let you see it when you’re done.', means: 'Your letters reappear when you type the fifth one.', look: 'smug' },
-  tiny: { says: 'left my glasses at home. you too?', means: 'Your letters and keys grow back when you finish the word.', look: 'laughing' },
+  tiny: { says: 'left my glasses at home. you too?', means: 'Letter five brings it all back to size.', look: 'laughing' },
+  seesaw: { says: 'who cut my desk leg short?', means: 'Letter five levels the board.', look: 'mad' },
+  zipper: { says: 'why start at just one end?', means: 'Fill both ends, then the middle.', look: 'smug' },
+  mustache: { says: 'now we match.', means: 'My mustache hides the vowels.', look: 'smug' },
+  stamp: { says: 'denied. haven’t read it.', means: 'The stamps lift on letter five.', look: 'laughing' },
 } satisfies Record<string, Line>
+
+type TypingPrank = keyof typeof FIRST_LETTER
+const ENCORE: Record<TypingPrank, string> = {
+  keyboard: 'q before a? ridiculous.',
+  flip: 'turn your head. keep going.',
+  gravity: 'there goes another one.',
+  spinner: 'give it another spin.',
+  timer: 'i’ve got a meeting in ten.',
+  mirror: 'backwards? you’re backwards.',
+  ink: 'that pen cost me a dollar.',
+  blackout: 'who turned the colors off?',
+  echo: 'hello? hello? hello?',
+  detour: 'your row needed some space.',
+  wingdings: 'i write in shorthand.',
+  quake: 'i barely touched the desk!',
+  scramble: 'where’d i put the E?',
+  blind: 'no peeking.',
+  tiny: 'read the fine print.',
+  seesaw: 'lean the other way!',
+  zipper: 'meet you in the middle.',
+  mustache: 'took me years to grow those.',
+  stamp: 'finally, a use for this stamp.',
+}
+
+export function prankLine(prank: TypingPrank, index: number): Line {
+  const line = FIRST_LETTER[prank]
+  return Math.floor(index / 5) % 2 ? { ...line, says: ENCORE[prank] } : line
+}
 
 export const AUTOCORRECT = 'relax'
 export const AUTOCORRECTING: Line = { says: 'wait. let me fix that.', look: 'smug' }
@@ -170,7 +203,7 @@ export const AUTOCORRECTED: Line = {
   look: 'smug',
 }
 export const yoink = (letter: string): Line => ({
-  says: `yoink, i'll take that ${letter.toUpperCase()}`,
+  says: `yoink. i’ll take that ${letter.toUpperCase()}.`,
   means: 'Norm took your last letter. Type it again.',
   look: 'smug',
 })
@@ -199,23 +232,27 @@ const FINALS: { questions: Line[]; stall: Line[] }[] = [
   { questions: [], stall: [] },
 ]
 
-export const lastGuess = (index: number) => FINALS[((index % FINALS.length) + FINALS.length) % FINALS.length]
+export const lastGuess = (index: number) => rotation(FINALS, index, 'final:')
 
-/** The half of Rage Quit attempts that Norm refuses. */
-export const rageQuit = (times: number): Line => ({
-  says: RAGE_QUITS[Math.min(times, RAGE_QUITS.length) - 1],
-  means: `You’re still playing. You’ve hit it ${times === 1 ? 'once' : `${times} times`}.`,
-  look: 'laughing',
-})
 const RAGE_QUITS = [
   'denied. try spelling QUITS.',
   'you have to ask nicely.',
   "still here? me too.",
   "you’ll wear out my button.",
   'i should’ve charged per click.',
-  'that’s six. you could’ve played a whole game.',
-  'fine. best of seventeen.',
 ]
+
+/** Start on a different refusal each day. Save the counting jokes for later. */
+export function rageQuit(times: number, index = 0): Line {
+  const first = rotation(RAGE_QUITS, index, 'quit:')
+  const offset = (RAGE_QUITS.indexOf(first) + times - 1) % RAGE_QUITS.length
+  return {
+    says: times === 6 ? 'that’s six. you could’ve played a whole game.'
+      : times > 6 ? 'fine. best of seventeen.' : RAGE_QUITS[offset],
+    means: `You’re still playing. You’ve hit it ${times === 1 ? 'once' : `${times} times`}.`,
+    look: 'laughing',
+  }
+}
 
 // Everything else
 
@@ -230,9 +267,13 @@ const FAKE_HINTS = [
   'i used the english alphabet.',
   'it ends right after the fifth letter.',
   'it’s definitely a word.',
+  'try the keys with letters on them.',
+  'i circled it in my dictionary. at home.',
+  'i wrote it on the back of your screen.',
+  'it’s the one that makes me lose.',
 ]
 export const fakeHint = (index: number): Line => ({
-  says: FAKE_HINTS[Math.abs(index) % FAKE_HINTS.length],
+  says: rotation(FAKE_HINTS, index, 'hint:'),
   means: 'Tap it again for a real hint.',
   look: 'laughing',
 })

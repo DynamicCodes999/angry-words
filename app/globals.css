@@ -295,7 +295,30 @@ body:has(.fire) { background-color: #fffcf5 }
 }
 
 header .game-title { font-size: clamp(22px, 6.45vw, 32px) }
-.game-tools { display: flex; margin-left: -4px }
+.game-tools {
+  display: flex;
+  align-items: center;
+  justify-self: start;
+}
+.round-header .game-tools:last-child {
+  justify-self: end;
+  gap: clamp(0px, 3vw - 10px, 8px);
+  margin-right: -5px;
+}
+.round-header .game-tools button:not(.link) {
+  width: clamp(35px, 10.8vw, 44px);
+  height: 38px;
+}
+.round-header .game-tools button::after { max-width: 100% }
+.round-header .game-tools button svg { width: 22px; height: 22px }
+.round-header .score:not([hidden]) {
+  display: inline-flex;
+  align-items: center;
+  font-size: clamp(14px, 4vw, 17px);
+  font-weight: 800;
+  font-variant-numeric: tabular-nums;
+}
+.round-header .score .mark { margin-right: 1px }
 header button.link,
 header button.link:hover:not(:disabled) {
   display: inline-flex;
@@ -322,6 +345,13 @@ header > span {
   white-space: nowrap;
 }
 
+/* Leave a little breathing room on either side of the playable grid. */
+.game:has(> .daily-keys) {
+  gap: clamp(7px, 1.7svh, 18px);
+}
+@media (max-height: 740px) {
+  .game:has(> .daily-keys) { gap: clamp(6px, 1.25svh, 9px) }
+}
 .norm {
   display: grid;
   grid-template-columns: clamp(82px, 19vw, 102px) 1fr;
@@ -687,12 +717,15 @@ header > span {
   box-shadow: none;
 }
 
-.keyboard[data-dropped] .key {
-  animation: drop 430ms cubic-bezier(.18,.84,.32,1) backwards;
+/* Drop the ink, keeping each key's hit area in place. */
+.keyboard[data-dropped] .key > span {
+  display: inline-block;
+  pointer-events: none;
+  animation: drop 240ms ease-out backwards;
 }
 
-.keyboard[data-dropped] .key:nth-child(3n) { animation-delay: 90ms }
-.keyboard[data-dropped] .key:nth-child(4n + 1) { animation-delay: 160ms }
+.keyboard[data-dropped] .key:nth-child(3n) > span { animation-delay: 40ms }
+.keyboard[data-dropped] .key:nth-child(4n + 1) > span { animation-delay: 80ms }
 
 .game:has(.results) .face { animation: none; filter: none }
 .game:has(.results) .face[data-meltdown] { width: 82%; margin: 24px auto 0 }
@@ -732,69 +765,6 @@ header > span {
   color: var(--paper);
   border: 2px solid var(--ink);
   border-radius: 5px;
-}
-.day-event {
-  align-self: center;
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  width: min(100%, 486px);
-  padding: 4px 11px 4px 6px;
-  background: #fffdf4;
-  border: 2.5px solid var(--ink);
-  border-radius: var(--wobble-small);
-  box-shadow: 2px 3px 0 var(--ink);
-  text-align: left;
-  line-height: 1.2;
-}
-.day-event strong {
-  flex: none;
-  display: inline-flex;
-  align-items: center;
-  gap: 4px;
-  padding: 3px 9px;
-  background: #ffcf43;
-  color: var(--ink);
-  border: 2px solid var(--ink);
-  border-radius: 999px;
-  box-shadow: 0 1.5px 0 var(--ink);
-  font-size: 11.5px;
-  font-weight: 850;
-  letter-spacing: 0.01em;
-  white-space: nowrap;
-}
-.day-event strong svg {
-  width: 12px;
-  height: 12px;
-  flex: none;
-}
-.day-event[data-event='3'] strong {
-  background: #5b2c86;
-  color: #fff6d6;
-}
-.day-event[data-event='5'] strong {
-  background: var(--red);
-  color: #fffdf6;
-}
-.day-event[data-event='6'] strong {
-  background: #ffcb38;
-  color: var(--ink);
-}
-.day-event[data-event='0'] strong {
-  background: var(--hit);
-  color: #fffdf6;
-}
-.day-event span {
-  font-size: clamp(11.5px, 2.7vw, 12.5px);
-  font-weight: 600;
-  color: #36271f;
-  text-wrap: pretty;
-}
-@media (max-width: 460px) {
-  .day-event {
-    gap: 6px;
-    padding: 4px 9px 4px 6px;
-  }
 }
 .row[data-lying] .tile:has(.call-tile) { cursor: pointer; transition: transform 120ms ease-out }
 @media (hover: hover) {
@@ -842,6 +812,7 @@ header > span {
 }
 .answer-tiles b:nth-child(even) { rotate: 3deg; translate: 0 2px }
 .results[data-outcome='won'] .answer-tiles b { color: white; background: var(--hit) }
+.results[data-outcome='neutral'] .answer-tiles b { background: white }
 
 dialog .events strong {
   color: var(--red);
@@ -1046,23 +1017,22 @@ body:has(.fire[data-rage~='4']) { background-color: #ffeadb }
 body:has(.fire[data-rage~='5']) { background-color: #ffdcc2 }
 body:has(.fire[data-rage~='6']) { background-color: #ffc6a3 }
 
-/* Pulsing red screen vignette when Norm starts fuming (rage 4..6). */
+/* Keep the red vignette behind the paper, tiles and keyboard. */
 body::after {
   content: '';
   position: fixed;
   inset: 0;
-  z-index: 4;
+  z-index: -1;
   pointer-events: none;
   opacity: 0;
   transition: opacity 420ms ease-out;
-  background: radial-gradient(ellipse at center, transparent 42%, rgba(220, 30, 14, 0.48) 82%, rgba(160, 8, 4, 0.84) 100%);
-  box-shadow: inset 0 0 110px 22px rgba(200, 16, 8, 0.45);
+  background: radial-gradient(ellipse at center, transparent 50%, rgba(220, 30, 14, 0.32) 85%, rgba(160, 8, 4, 0.58) 100%);
 }
 body:not(:has(.results)):has(.game:not(.party)[data-rage~='4'])::after { opacity: 0.38 }
 body:not(:has(.results)):has(.game:not(.party)[data-rage~='5'])::after { opacity: 0.82 }
 body:not(:has(.results)):has(.game:not(.party)[data-rage~='6'])::after { opacity: 1 }
 
-/* High-rage chaos: burning speech bubble, sizzling title, glowing active row, and screen quake. */
+/* Give high rage a short jolt, then leave the board still for reading. */
 .game[data-rage~='5'] .speech {
   border-color: #b81a10;
   box-shadow: 0 4px #b81a10, 0 0 18px rgba(232, 42, 18, 0.35);
@@ -1072,19 +1042,19 @@ body:not(:has(.results)):has(.game:not(.party)[data-rage~='6'])::after { opacity
   box-shadow: 0 3px #b81a10, 0 0 10px rgba(244, 83, 28, 0.35);
 }
 @media (prefers-reduced-motion: no-preference) {
-  body:not(:has(.results)):has(.game:not(.party)[data-rage~='5'])::after { animation: rage-vignette 0.95s ease-in-out infinite alternate }
-  body:not(:has(.results)):has(.game:not(.party)[data-rage~='6'])::after { animation: rage-vignette-max 0.55s ease-in-out infinite alternate }
+  body:not(:has(.results)):has(.game:not(.party)[data-rage~='5'])::after { animation: rage-vignette 0.95s ease-in-out 2 alternate }
+  body:not(:has(.results)):has(.game:not(.party)[data-rage~='6'])::after { animation: rage-vignette-max 0.55s ease-in-out 2 alternate }
   .game:not(.party)[data-rage~='5']:not(:has(.results)) header .game-title {
-    animation: title-sizzle 220ms steps(2) infinite;
+    animation: title-sizzle 220ms steps(2) 2;
   }
   .game:not(.party)[data-rage~='5']:not(:has(.results)) .speech {
-    animation: speech-quake 160ms infinite;
+    animation: speech-quake 160ms 2;
   }
   .game:not(.party)[data-rage~='5']:not(:has(.results)) .table {
-    animation: screen-quake 240ms infinite;
+    animation: screen-quake 240ms 1;
   }
   .game:not(.party)[data-rage~='6']:not(:has(.results)) .norm {
-    animation: speech-quake 110ms infinite;
+    animation: speech-quake 110ms 3;
   }
   @keyframes rage-vignette { from { opacity: 0.58 } to { opacity: 0.92 } }
   @keyframes rage-vignette-max { from { opacity: 0.78 } to { opacity: 1 } }
@@ -1139,6 +1109,15 @@ body:not(:has(.results)):has(.game:not(.party)[data-rage~='6'])::after { opacity
 /* Norm's pranks. */
 
 /* Only the paper moves. Keep the keys, controls and ads firmly on the desk. */
+.game:is([data-recenter='flip'], [data-prank='spinner']) .table[data-daily] {
+  overflow: clip;
+  overflow-clip-margin: 4px;
+}
+.game[data-recenter] .board {
+  transition: rotate 200ms ease-out, scale 200ms ease-out;
+}
+/* End the spin at one full turn. Don't rewind it on letter five. */
+.game[data-prank='spinner'][data-letters='4'] .board { rotate: 1turn }
 .game:is([data-prank='flip'], [data-prank='spinner']) .board {
   /* The rotated side gutters can extend over the keyboard on short screens. */
   pointer-events: none;
@@ -1150,7 +1129,6 @@ body:not(:has(.results)):has(.game:not(.party)[data-rage~='6'])::after { opacity
 .game[data-prank='spinner'][data-letters='1'] .board { rotate: 90deg }
 .game[data-prank='spinner'][data-letters='2'] .board { rotate: 180deg }
 .game[data-prank='spinner'][data-letters='3'] .board { rotate: 270deg }
-.game[data-prank='spinner']:is([data-letters='4'], [data-letters='5']) .board { rotate: 360deg }
 
 /* A spinning six-row grid needs clearance at its corners. Keep score labels
    out of the path of the keyboard until the letters are upright again. */
@@ -1213,7 +1191,7 @@ body:not(:has(.results)):has(.game:not(.party)[data-rage~='6'])::after { opacity
   100% { translate: 0 var(--fall); scale: 1 }
 }
 
-.game[data-prank='mirror'] .row[data-typing] { direction: rtl }
+.game[data-prank='mirror']:not([data-letters='5']) .row[data-typing] { direction: rtl }
 
 /* Detour uses only vacant rows. Even on turn four there's room for two jumps. */
 .game[data-prank='detour'] .row[data-typing] {
@@ -1268,21 +1246,19 @@ body:not(:has(.results)):has(.game:not(.party)[data-rage~='6'])::after { opacity
   font-size: 0.72em;
 }
 .game[data-prank='tiny']:not([data-letters='0'], [data-letters='5']) .row[data-typing] .tile[data-filled] {
-  font-size: 9px;
+  font-size: 14px;
 }
 .game[data-prank='tiny']:not([data-letters='0'], [data-letters='5']) .keyboard .key:not([data-wide]) span {
-  font-size: 9px;
-  display: inline-block;
-  transform: scale(0.76);
+  font-size: 12px;
 }
 .game[data-prank='quake']:not([data-letters='0'], [data-letters='5']) .row[data-typing] .tile[data-filled] {
-  animation: quake-jitter 140ms linear infinite alternate;
+  animation: quake-jitter 140ms linear 4 alternate;
 }
 .game[data-prank='quake']:not([data-letters='0'], [data-letters='5']) .row[data-typing] .tile[data-filled]:nth-child(even) {
   animation-direction: alternate-reverse;
 }
 .game[data-prank='quake']:not([data-letters='0'], [data-letters='5']) .keyboard .key:not([data-wide]) {
-  animation: quake-key 190ms ease-in-out infinite alternate;
+  animation: quake-key 190ms ease-in-out 2 alternate;
 }
 .game[data-prank='quake']:not([data-letters='0'], [data-letters='5']) .keyboard .key:nth-child(odd) {
   animation-delay: -95ms;
@@ -1295,86 +1271,70 @@ body:not(:has(.results)):has(.game:not(.party)[data-rage~='6'])::after { opacity
   0% { transform: translateY(-2px) rotate(-4deg) }
   100% { transform: translateY(2px) rotate(4deg) }
 }
-.keyboard[data-scrambled] .key:not([data-wide]) {
+.keyboard[data-scrambled] .key:not([data-wide], [data-mark]) {
   background: #fff3c7;
 }
-.game[data-bluff='ban'] .table .board,
-.game[data-bluff='quit'] .table .board,
-.game[data-bluff='spoiler'] .table .board {
-  filter: blur(2px) saturate(0.35);
-  opacity: 0.45;
-  transition: filter 220ms ease, opacity 220ms ease;
+/* Only the fake win swaps the keyboard for the full results screen. */
+.bluff-results { animation: appear 220ms ease-out }
+.bluff-results button:disabled { opacity: 1; cursor: default }
+.table:has(.bluff-note) .board {
+  opacity: .42;
+  transition: opacity 160ms ease;
 }
 .game[data-bluff='quit'] .norm .face {
   animation: norm-walk-off 420ms ease-in forwards;
-}
-.game[data-bluff='quit'] .keyboard,
-.game[data-bluff='ban'] .keyboard,
-.game[data-bluff='spoiler'] .keyboard {
-  opacity: 0.35;
-  transition: opacity 220ms ease;
 }
 @keyframes norm-walk-off {
   0% { transform: translateX(0) rotate(0deg); opacity: 1 }
   35% { transform: translateX(-18px) rotate(-8deg); opacity: 1 }
   100% { transform: translateX(-160%) rotate(-14deg); opacity: 0 }
 }
-.bluff-modal {
+
+.bluff-note {
   position: absolute;
-  inset: 50% auto auto 50%;
-  transform: translate(-50%, -50%);
+  top: 50%;
+  left: 50%;
+  translate: -50% -50%;
+  rotate: -5deg;
   z-index: 4;
-  width: min(94%, 360px);
   display: grid;
   justify-items: center;
-  gap: 8px;
-  padding: 18px 20px;
-  background: #fffdf8;
-  color: var(--ink);
+  gap: 4px;
+  width: min(78%, 290px);
+  padding: clamp(9px, 1.8svh, 18px) 6px;
+  background: #ffed99;
   border: 3px solid var(--ink);
-  border-radius: var(--wobble-small);
-  box-shadow: 4px 6px 0 var(--ink);
-  text-align: center;
-  animation: bluff-pop 200ms cubic-bezier(.22, 1, .36, 1);
+  border-radius: var(--wobble);
+  box-shadow: 3px 5px var(--ink);
+  font-size: clamp(16px, 4vw, 20px);
+  line-height: 1.1;
+  font-weight: 650;
+  animation: bluff-pop 200ms ease-out;
+  pointer-events: none;
 }
-.bluff-modal strong {
-  font-size: 19px;
-  font-weight: 850;
-  line-height: 1.2;
+.bluff-note svg { width: clamp(36px, 6svh, 55px) }
+.bluff-note strong { font-size: 1.6em; font-weight: 850 }
+.game:is([data-bluff='loss'], [data-bluff='ban']) .bluff-note { background: #fff2e6; rotate: 4deg }
+.game:is([data-bluff='loss'], [data-bluff='ban']) .bluff-note strong { color: #aa2018; text-transform: uppercase }
+.game:is([data-bluff='noise'], [data-bluff='spoiler']) .bluff-note span {
+  background: var(--paper);
+  padding: 2px 6px 2px 9px;
+  font-weight: 800;
+  letter-spacing: .15em;
+  text-transform: uppercase;
 }
-.bluff-modal p {
-  font-size: 14px;
-  font-weight: 600;
-  color: #544339;
-  line-height: 1.3;
-}
-.bluff-code {
-  display: inline-block;
-  padding: 3px 9px;
-  border-radius: 999px;
-  border: 2px solid var(--ink);
-  background: #ffd9d4;
-  color: #8f1610;
-  font-size: 11px;
-  font-weight: 900;
-  letter-spacing: 0.05em;
-}
-.bluff-spinner {
-  width: 28px;
-  height: 28px;
-  border: 3.5px solid #e0d5c3;
-  border-top-color: var(--red);
-  border-radius: 50%;
-  animation: bluff-spin 700ms linear infinite;
-}
-@keyframes bluff-spin {
-  to { transform: rotate(360deg) }
+.game[data-bluff='quit'] .bluff-note::before {
+  content: '';
+  position: absolute;
+  width: 35%;
+  height: 20px;
+  top: -12px;
+  rotate: 7deg;
+  background: #ecc38dec;
+  clip-path: polygon(0 0,100% 0,96% 45%,100% 100%,0 100%,3% 50%);
 }
 @keyframes bluff-pop {
-  from { opacity: 0; transform: translate(-50%, -44%) scale(0.94) }
-}
-.bluff-results {
-  animation: appear 220ms ease-out;
+  from { opacity: .5; scale: 1.18; rotate: -12deg }
 }
 .game[data-bluff='wipe'] .table,
 .game[data-bluff='wipe'] .keyboard {
@@ -1385,26 +1345,49 @@ body:not(:has(.results)):has(.game:not(.party)[data-rage~='6'])::after { opacity
   100% { opacity: 1 }
 }
 
-.timer {
-  position: absolute;
-  top: 0;
-  left: 2px;
-  color: var(--red);
-  font: 800 clamp(38px, 11vw, 64px) / 1 var(--handwritten), sans-serif;
-  animation: tick 1000ms;
+/* A warm speech bubble marks the duration of a typing trick. */
+.game:not(.party)[data-prank] .speech,
+.game:not(.party)[data-prank] .speech::before {
+  background: #fff2bb;
 }
-
+.speech:has(.prank-clock) { padding-right: 48px }
+.prank-clock {
+  position: absolute;
+  right: 8px;
+  width: 34px;
+  aspect-ratio: 1;
+  display: grid;
+  place-items: center;
+  border: 2px solid var(--ink);
+  border-radius: 50%;
+  box-shadow: 0 2px var(--ink);
+  background: var(--red);
+  color: white;
+  font-size: 18px;
+  font-weight: 800;
+  animation: tick 200ms ease-out;
+}
+.prank-clock::before {
+  content: '';
+  position: absolute;
+  top: -7px;
+  width: 10px;
+  height: 4px;
+  background: var(--ink);
+  border-radius: 2px;
+}
 /* Things get knocked out of place. */
 .game[data-rage~='3'] .row:nth-child(even) { rotate: 0.8deg }
 .game[data-rage~='4'] .row:nth-child(odd) { rotate: -1deg }
 .game[data-rage~='5'] .row .tile:nth-child(2) { rotate: -5deg }
-.game[data-rage~='5'] .row .tile:nth-child(5) { rotate: 6deg; translate: 0 4px }
+.game[data-rage~='5'] .row .tile:nth-child(5) { rotate: 4deg }
 .game[data-rage~='4'] .key:nth-child(3n) { rotate: -2.5deg }
 .game[data-rage~='5'] .key:nth-child(4n + 2) { rotate: 3deg; translate: 0 1px }
 
 .table {
   position: relative;
 }
+.daily-keys[aria-busy='true'] .keyboard { opacity: .64 }
 
 .stamp {
   position: absolute;
@@ -1422,6 +1405,15 @@ body:not(:has(.results)):has(.game:not(.party)[data-rage~='6'])::after { opacity
   animation: slam 1050ms;
 }
 
+.table[data-daily] .stamp {
+  font-size: clamp(34px, 12vw, 72px);
+  animation-duration: 650ms;
+}
+.table[data-daily] .stamp[data-reveal='win'] { animation-duration: 1050ms }
+.table[data-daily] .stamp[data-long] {
+  font-size: clamp(28px, 8vw, 48px);
+  -webkit-text-stroke-width: 8px;
+}
 .stamp[data-happy] {
   color: var(--hit);
 }
@@ -1633,8 +1625,6 @@ dialog .about p {
   .norm { grid-template-columns: 76px 1fr; gap: 10px }
   .game-tools button.link { min-width: 34px }
   .note { font-size: 12px }
-  header > span.score { text-align: right; line-height: 1.1 }
-  .score span { display: block }
   .results { padding: 14px 12px; font-size: 15px }
   .rage-quit { padding-inline: 9px }
   .results h2 { font-size: 24px }
@@ -1659,6 +1649,11 @@ dialog .about p {
   .keys .key { height: 36px }
   .speech { min-height: 52px; font-size: 14px }
   .means { font-size: 12px }
+}
+
+/* Keep the keyboard under the player's thumbs when Norm changes lines. */
+@media (max-width: 480px) and (max-height: 740px) {
+  .game:has(.daily-keys) .speech { min-height: clamp(84px, 21svh - 32px, 100px) }
 }
 
 @keyframes flip {
@@ -1695,11 +1690,11 @@ dialog .about p {
 }
 
 @keyframes tick {
-  from { transform: scale(1.5) }
+  from { transform: scale(1.14) rotate(8deg) }
 }
 
 @keyframes drop {
-  from { transform: translateY(-140px) rotate(60deg); opacity: 0 }
+  from { transform: translateY(-9px) rotate(15deg); opacity: .65 }
 }
 
 @keyframes rattle {
@@ -1742,6 +1737,7 @@ dialog .about p {
   }
 
   /* One fixed position for the entire draft, including backspaces. */
+  .stamp[data-reveal='win'] { opacity: 1 }
   .game[data-prank='spinner']:not([data-letters='0'], [data-letters='5']) .board {
     rotate: 180deg;
     scale: 1;
@@ -1812,9 +1808,9 @@ dialog .about p {
 .asks button:active:not(:disabled) { transform: translateY(2px) }
 @media (max-height: 605px) {
   .table[data-daily] .board { --tile: 30px; --gap: 4px }
-  .day-event { padding: 1px 0; background: none; box-shadow: none; border: none; justify-content: center }
-  .day-event strong { padding: 2px 8px }
-  .day-event span { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%) }
+  .game:not(.party) .speech { padding: 4px 9px; line-height: 1.14 }
+  .game:not(.party) .speech:has(.prank-clock) { padding-right: 46px }
+  .game:not(.party) .means { line-height: 1.16 }
 }
 
 /* Last resort for the two fitting rooms when the browser has no canvas. */

@@ -4,7 +4,7 @@ import { test } from 'node:test'
 import { callRecord, judgeCall } from '../lib/calls.ts'
 import { FIRST_DAY, addDays } from '../lib/days.ts'
 import { wordBonus } from '../lib/events.ts'
-import { fakeHint, lastGuess, normSays, realHint, totalOf } from '../lib/copy.ts'
+import { fakeHint, lastGuess, normSays, rageQuit, realHint, totalOf } from '../lib/copy.ts'
 import { DICTIONARY } from '../lib/dictionary.ts'
 import { applyMove, dealDaily, mark, toView, type Game } from '../lib/game.ts'
 import { parseMove } from '../lib/guard.ts'
@@ -120,6 +120,24 @@ test('each bluff explains itself and leaves the real rows and score intact', () 
   assert.equal(wipe[0].rage, 0)
   assert.equal(wipe[0].stamp, '')
   assert.equal(wipe[1].stamp, 'SIKE!')
+  const noise = beatsAfter(toView(game('wrath', ['anger', 'irate', 'brawl'])), 'noise')
+  assert.equal(noise[0].effect, 'noise')
+  assert.match(noise[0].says, /BRAWL/)
+  assert.doesNotMatch(JSON.stringify(noise).toLowerCase(), /wrath/)
+  assert.match(noise[1].means!, /no penalty/i)
+})
+
+test('the fake win shows five greens before SIKE! and never interrupts a real win', () => {
+  const miss = after(3)
+  const [win, reveal] = beatsAfter(miss, 'win')
+  assert.equal(win.effect, 'win')
+  assert.deepEqual(win.marks, Array(5).fill('hit'))
+  assert.equal(win.stamp, '')
+  assert.equal(reveal.stamp, 'SIKE!')
+  assert.deepEqual(reveal.marks, miss.rows[2].marks)
+
+  const solved = toView(game('wrath', ['anger', 'irate', 'wrath']))
+  assert.deepEqual(beatsAfter(solved, 'win'), beatsAfter(solved))
 })
 
 test('No Lies Sunday keeps the colors honest even during a fake win or a real win', () => {
@@ -162,8 +180,8 @@ test('Wild Wednesday keeps a per-player secret letter gray on every non-winning 
 })
 
 function family(prank: string) {
-  if (['flip', 'gravity', 'spinner', 'quake'].includes(prank)) return 'board'
-  if (['mirror', 'detour', 'keyboard', 'scramble'].includes(prank)) return 'layout'
+  if (['flip', 'gravity', 'spinner', 'quake', 'seesaw'].includes(prank)) return 'board'
+  if (['mirror', 'detour', 'keyboard', 'scramble', 'zipper'].includes(prank)) return 'layout'
   return 'typing'
 }
 
@@ -171,6 +189,7 @@ function checkPranks({ pranks, bluffs }: ReturnType<typeof dealTricks>) {
   assert.deepEqual(Object.keys(pranks), ['2', '3', '4', '5', '6'])
   const hand = Object.values(pranks)
   assert.equal(new Set(hand).size, 5)
+  assert.ok(!(hand.includes('yoink') && hand.includes('autocorrect')), 'only one trick can change a draft')
   assert.ok(hand.every(prank => prank && PRANKS.includes(prank)))
   const families = hand.map(prank => family(prank!))
   assert.ok(families.includes('board') && families.includes('layout'))
@@ -180,16 +199,20 @@ function checkPranks({ pranks, bluffs }: ReturnType<typeof dealTricks>) {
   assert.ok(Object.keys(bluffs).every(n => +n >= 3 && +n <= 5))
   assert.equal(Object.keys(bluffs).length, 2)
   assert.equal(new Set(Object.values(bluffs)).size, 2)
+  assert.ok(Object.values(bluffs).every(bluff => bluff && BLUFFS.includes(bluff)))
 }
 
-test('daily resets vary all five tricks, the opening family and bluff timing for everyone', () => {
+test('Daily varies each hand and rests every prank and bluff for at least two days, including block boundaries', () => {
   const on = (i: number) => dealTricks(toView(dealDaily(addDays(FIRST_DAY, i))))
+  assert.equal(new Set(REGULAR_PRANKS).size, 20)
+  assert.equal(new Set(BLUFFS).size, 8)
+  let earlier = on(-2)
   let previous = on(-1)
   const regular = new Set<string>()
   const misses = new Set<string>()
   const turns = new Map(PRANKS.map(prank => [prank, new Set<number>()]))
   let wingdingsDays = 0
-  for (let i = 0; i < 3656; i++) {
+  for (let i = 0; i < 3660; i++) {
     const current = on(i)
     const { pranks, bluffs, index } = current
     assert.deepEqual(current, on(i))
@@ -200,18 +223,22 @@ test('daily resets vary all five tricks, the opening family and bluff timing for
     assert.notDeepEqual(Object.keys(bluffs), Object.keys(previous.bluffs))
     for (const [turn, prank] of Object.entries(pranks)) {
       assert.ok(prank && !Object.values(previous.pranks).includes(prank), `repeat on day ${i}: ${prank}`)
+      assert.ok(!Object.values(earlier.pranks).includes(prank), `two-day repeat on day ${i}: ${prank}`)
       turns.get(prank)!.add(+turn)
       if (prank === 'wingdings') wingdingsDays++
       else regular.add(prank)
     }
     for (const bluff of Object.values(bluffs)) {
       assert.ok(bluff && !Object.values(previous.bluffs).includes(bluff))
+      assert.ok(!Object.values(earlier.bluffs).includes(bluff), `two-day repeat on day ${i}: ${bluff}`)
       misses.add(bluff)
     }
-    if (i % 4 === 3) {
+    if (i % 5 === 4) {
       assert.deepEqual(regular, new Set(REGULAR_PRANKS))
-      assert.deepEqual(misses, new Set(BLUFFS))
       regular.clear()
+    }
+    if (i % 4 === 3) {
+      assert.deepEqual(misses, new Set(BLUFFS))
       misses.clear()
     }
     if (i % 10 === 9) {
@@ -220,6 +247,7 @@ test('daily resets vary all five tricks, the opening family and bluff timing for
     }
     assert.notEqual(fakeHint(index).says, fakeHint(previous.index).says)
     assert.notDeepEqual(lastGuess(index), lastGuess(previous.index))
+    earlier = previous
     previous = current
   }
   for (const [prank, seen] of turns) {
@@ -235,6 +263,50 @@ test('daily resets vary all five tricks, the opening family and bluff timing for
     const glyphs = [...'abcdefghijklmnopqrstuvwxyz'].map(ch => cipherGlyph(ch, style))
     assert.equal(new Set(glyphs).size, 26, `style ${style} has 26 distinct glyphs`)
   }
+})
+
+test('winning reactions stay distinct across No Lies Sunday, including both neighbors', () => {
+  let previous = ''
+  for (let i = 0; i < 3660; i++) {
+    const day = addDays(FIRST_DAY, i)
+    const won = toView({ ...game('wrath', ['wrath']), daily: true, id: day, day })
+    const [reaction] = beatsAfter(won)
+    assert.notEqual(reaction.stamp, previous, day)
+    if (new Date(day).getUTCDay() === 0) assert.deepEqual(reaction.marks, won.rows[0].marks)
+    previous = reaction.stamp
+  }
+})
+
+test('Rage Quit rotates refusals each day and keeps count-specific jokes in place', () => {
+  assert.deepEqual(rageQuit(1), rageQuit(1, 0))
+  for (let i = 0; i < 365; i++) {
+    const replies = Array.from({ length: 5 }, (_, n) => rageQuit(n + 1, i).says)
+    assert.equal(new Set(replies).size, 5)
+    assert.notEqual(replies[0], rageQuit(1, i - 1).says)
+    assert.match(rageQuit(6, i).says, /six/)
+    assert.match(rageQuit(7, i).means!, /7 times/)
+  }
+})
+
+test('the final guess and fake hints shuffle independently of the prank packs', () => {
+  const hints = new Set<string>()
+  const endings = new Set<ReturnType<typeof lastGuess>>()
+  const endingsByBluff = new Map(BLUFFS.map(bluff => [bluff, new Set<ReturnType<typeof lastGuess>>()]))
+  for (let i = 0; i < 120; i++) {
+    const { bluffs } = dealTricks({ day: addDays(FIRST_DAY, i), daily: true, id: 'test' })
+    for (const bluff of Object.values(bluffs)) endingsByBluff.get(bluff!)!.add(lastGuess(i))
+    hints.add(fakeHint(i).says)
+    endings.add(lastGuess(i))
+    if (i % 4 === 3) {
+      assert.equal(endings.size, 4)
+      endings.clear()
+    }
+    if (i % 12 === 11) {
+      assert.equal(hints.size, 12)
+      hints.clear()
+    }
+  }
+  for (const [bluff, options] of endingsByBluff) assert.equal(options.size, 4, bluff)
 })
 
 test('practice draws tricks by round ID and keeps them as guesses arrive', () => {

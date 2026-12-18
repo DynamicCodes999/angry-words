@@ -25,7 +25,7 @@ export function WordIdeas({ day, used, disabled, onPick }: Props) {
     <>
       <button type="button" className="word-ideas-trigger" disabled={disabled}
         aria-haspopup="dialog" onClick={() => dialog.current?.showModal()}>
-        Word ideas
+        <Mark name="pencil" /> Word ideas
       </button>
       <dialog ref={dialog} className="word-ideas" aria-labelledby="word-ideas-title" aria-describedby="word-ideas-help">
         <button type="button" className="link close" aria-label="Close word ideas" onClick={() => dialog.current?.close()}>

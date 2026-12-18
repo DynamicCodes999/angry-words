@@ -58,7 +58,8 @@ export function HowToPlay({ menu = false, party = false }: { menu?: boolean; par
           </details>
         </> : <>
           <p>Tap a tile in the dashed row to call Norm’s bluff. Your next valid guess reveals the truth. Catch him on row two or three to block his next typing trick. Friday has two fakes. Sunday has none. A wrong call shakes the board but costs no points.</p>
-          <p>Norm changes his tricks with the daily word at midnight UTC. His fake-outs never cost you extra guesses or points.</p>
+          <p>Norm leaves your first guess alone. If he scrambles the keys or hides your letters, keep typing. You’ll see your word before you send it. His fake-outs never cost a guess or Heat.</p>
+          <p>At midnight UTC, everyone gets a new word and five different tricks. Each trick gets at least two days off.</p>
           <p>Rage quit has a 50% chance of ending your game immediately.</p>
           <details className="rule-extra">
             <summary>Word rarity</summary>

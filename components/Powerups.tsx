@@ -25,7 +25,7 @@ export function Powerups({ inventory, disabled, hiddenLie, prank, serum, actions
     <>
       <button type="button" className="powerups-trigger" aria-haspopup="dialog" disabled={disabled}
         onClick={() => dialog.current?.showModal()}>
-        Power-ups{count > 0 && <b>{count}</b>}
+        <Mark name="bolt" /> Power-ups{count > 0 && <b>{count}</b>}
       </button>
       <dialog ref={dialog} className="round-tools" aria-labelledby="powerups-title">
         <button className="link close" type="button" aria-label="Close power-ups" onClick={() => dialog.current?.close()}>

@@ -210,6 +210,26 @@ export function missed() {
 export function prank(kind: string) {
   const a = audio()
   if (!a) return
+  if (kind === 'stamp') {
+    burst(a.ctx, a.out, a.t, 0.07, 'lowpass', 1800, 360, 0.22, 1)
+    tone(a.ctx, a.out, a.t, 0.11, 'triangle', 190, 65, 0.32)
+    return
+  }
+  if (kind === 'seesaw') {
+    tone(a.ctx, a.out, a.t, 0.12, 'triangle', 280, 505, 0.2)
+    tone(a.ctx, a.out, a.t + 0.14, 0.16, 'triangle', 510, 185, 0.18)
+    return
+  }
+  if (kind === 'zipper') {
+    burst(a.ctx, a.out, a.t, 0.15, 'bandpass', 560, 2800, 0.18, 2)
+    tone(a.ctx, a.out, a.t + 0.14, 0.06, 'sine', 900, 650, 0.18)
+    return
+  }
+  if (kind === 'mustache') {
+    tone(a.ctx, a.out, a.t, 0.09, 'triangle', 675, 200, 0.2)
+    tone(a.ctx, a.out, a.t + 0.08, 0.16, 'sine', 260, 430, 0.22)
+    return
+  }
   if (kind === 'yoink') {
     tone(a.ctx, a.out, a.t, 0.13, 'sine', 320, 1180, 0.26)
     return

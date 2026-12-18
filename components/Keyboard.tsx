@@ -1,12 +1,14 @@
 import { memo, useEffect, useEffectEvent, useMemo } from 'react'
-import { cipherGlyph } from '@/lib/tricks'
+import type { Prank } from '@/lib/tricks'
 import type { Mark, Row } from '@/lib/types'
+import { letterFace } from './Board'
 import { Mark as Icon } from './Menu'
 
 type Props = {
   rows: Row[]
   dropped: boolean
   cipher?: number
+  prank?: Prank
   scramble?: number
   onPress: (key: string) => void
   ready: boolean
@@ -43,7 +45,7 @@ export function useGameKeys(press: (key: string) => void) {
 }
 
 /** Dropping it puts the keys in the wrong order. Real keyboards are not affected. */
-export const Keyboard = memo(function Keyboard({ rows, dropped, cipher, scramble, onPress, ready, disabled }: Props) {
+export const Keyboard = memo(function Keyboard({ rows, dropped, cipher, prank, scramble, onPress, ready, disabled }: Props) {
   const marks = useMemo(() => bestMarks(rows), [rows])
   const layout = useMemo(
     () => (scramble !== undefined ? scrambledLayout(scramble) : dropped ? DROPPED : NORMAL),
@@ -71,7 +73,7 @@ export const Keyboard = memo(function Keyboard({ rows, dropped, cipher, scramble
                 onPointerDown={(event) => event.preventDefault()}
                 onClick={() => onPress(key)}
               >
-                {key === 'delete' ? <Icon name="erase" /> : <span>{scrambled ? cipherGlyph(key, cipher) : key}</span>}
+                {key === 'delete' ? <Icon name="erase" /> : <span>{letterFace(key, scrambled ? cipher : undefined, prank)}</span>}
               </button>
             )
           })}
@@ -82,7 +84,7 @@ export const Keyboard = memo(function Keyboard({ rows, dropped, cipher, scramble
 })
 
 const NORMAL = [[...'qwertyuiop'], [...'asdfghjkl'], ['enter', ...'zxcvbnm', 'delete']]
-const DROPPED = [[...'abcdefghij'], [...'klmnopqrs'], ['delete', ...'tuvwxyz', 'enter']]
+const DROPPED = [[...'abcdefghij'], [...'klmnopqrs'], ['enter', ...'tuvwxyz', 'delete']]
 const LETTERS = [...'abcdefghijklmnopqrstuvwxyz']
 
 function scrambledLayout(seedInput: number): string[][] {

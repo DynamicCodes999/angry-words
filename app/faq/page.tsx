@@ -63,7 +63,7 @@ const FAQS = [
   },
   {
     q: 'When does the daily word reset?',
-    a: 'A new daily Angry Word and fresh set of Norm tricks drop every day at midnight UTC. Once you finish today’s Daily, you can play unlimited Practice words or hop into Hot Head.',
+    a: 'The word and Norm’s tricks change at midnight UTC. You won’t see a typing trick or fake-out from either of the last two Dailies. Want another round today? Each Practice word gets its own mix.',
   },
 ] as const
 

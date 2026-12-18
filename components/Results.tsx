@@ -114,15 +114,6 @@ export function Results({ view, tally, rageQuits, calls, record, onAgain, onNoAp
       <p>{view.clue}</p>
       {view.wild && <p className="wild-reveal">Your wild letter was <strong>{view.wild.toUpperCase()}</strong>.</p>}
       {record && <strong className="bluff-record">{record}</strong>}
-      <ul className="results-challenges" aria-label="Round goals">
-        {challenges.map(item => (
-          <li key={item.id} data-done={item.done || undefined}>
-            <span>{item.done && <Mark name="check" />}{item.goal}</span>
-            <b>{item.done ? `+${item.reward} Heat` : 'Missed'}</b>
-          </li>
-        ))}
-      </ul>
-      {fresh.length > 0 && <p className="goals-shuffled">Next round · {fresh[0].goal}</p>}
       <div className="actions" ref={actions}>
         <button type="button" className="primary" onClick={again} disabled={busy}>
           {owesApology ? 'Sorry, Norm' : view.daily ? 'Play practice' : 'Next word'}
@@ -136,6 +127,37 @@ export function Results({ view, tally, rageQuits, calls, record, onAgain, onNoAp
           <textarea autoFocus readOnly onFocus={(e) => e.target.select()} rows={view.rows.length + 2} value={manual} />
         </label>
       )}
+      <details className="heat-details">
+        <summary>Heat breakdown · {challenges.filter(item => item.done).length}/{challenges.length} goals</summary>
+        <ul className="results-challenges" aria-label="Round goals">
+          {challenges.map(item => (
+            <li key={item.id} data-done={item.done || undefined}>
+              <span>{item.done && <Mark name="check" />}{item.goal}</span>
+              <b>{item.done ? `+${item.reward} Heat` : 'Missed'}</b>
+            </li>
+          ))}
+        </ul>
+        {fresh.length > 0 && <p className="goals-shuffled">Next round · {fresh[0].goal}</p>}
+        <dl>
+          {view.score.map(({ label, points: amount }) => (
+            <div key={label}>
+              <dt>{label}</dt>
+              <dd>{points(amount)}</dd>
+            </div>
+          ))}
+          {challengeBonus > 0 && <div><dt>Goals</dt><dd>+{challengeBonus}</dd></div>}
+          <div className="total">
+            <dt>Heat this game</dt>
+            <dd>{points(totalOf(view) + challengeBonus)}</dd>
+          </div>
+          {tally && (
+            <div>
+              <dt>Lifetime game scores</dt>
+              <dd>{points(tally.total)}</dd>
+            </div>
+          )}
+        </dl>
+      </details>
       <NextWord day={view.day} />
       {tally && (
         <dl className="stats">
@@ -160,28 +182,6 @@ export function Results({ view, tally, rageQuits, calls, record, onAgain, onNoAp
       {view.daily && tally && <DailyReward best={tally.best} streak={streakOn(tally, view.day)} />}
       <RememberChoice kind="stats" />
       {view.daily && <Leaderboard view={view} />}
-      <details className="heat-details">
-        <summary>Heat breakdown</summary>
-        <dl>
-          {view.score.map(({ label, points: amount }) => (
-            <div key={label}>
-              <dt>{label}</dt>
-              <dd>{points(amount)}</dd>
-            </div>
-          ))}
-          {challengeBonus > 0 && <div><dt>Goals</dt><dd>+{challengeBonus}</dd></div>}
-          <div className="total">
-            <dt>Heat this game</dt>
-            <dd>{points(totalOf(view) + challengeBonus)}</dd>
-          </div>
-          {tally && (
-            <div>
-              <dt>Lifetime game scores</dt>
-              <dd>{points(tally.total)}</dd>
-            </div>
-          )}
-        </dl>
-      </details>
       <div className="result-links">
         <a className="results-friends" href="/friends"><Mark name="people" /> Friends</a>
         <ShopButton initialTab="powerups" />

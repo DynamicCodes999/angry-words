@@ -2,7 +2,6 @@ import { useEffect, useState } from 'react'
 import { Goals } from './Goals'
 import { welcomeBack } from '@/lib/copy'
 import { wordNumber } from '@/lib/days'
-import { eventOn } from '@/lib/events'
 import type { Tally } from '@/lib/tally'
 import { HowToPlay } from './HowToPlay'
 import { SettingsButton } from './Privacy'
@@ -14,7 +13,6 @@ type Props = { resume: string | null; day: string; tally: Tally | null; onPlay: 
 
 export function Welcome({ day, tally, onPlay, resume }: Props) {
   const greeting = !resume && tally ? welcomeBack(tally, day) : null
-  const event = eventOn(day)
   return (
     <main className="game welcome cover-menu daily-menu">
       <div className="daily-nav">
@@ -34,13 +32,15 @@ export function Welcome({ day, tally, onPlay, resume }: Props) {
           </a>
           <ShopButton />
         </nav>
-        <SoundButton />
-        <SettingsButton />
+        <div className="daily-options" role="group" aria-label="Sound and settings">
+          <SoundButton />
+          <SettingsButton />
+        </div>
       </div>
       <Cover />
       <div className="choices">
         <GameTitle />
-        <p className="intro">{greeting ?? "Guess the angry word in six tries. Five letters, from a glare to a brawl."}</p>
+        <p className="intro">{greeting ?? 'Six tries to guess an angry five-letter word.'}</p>
         <div className="menu">
           <button type="button" className="primary command" onClick={onPlay}>
             <Mark name="play" />
@@ -54,12 +54,6 @@ export function Welcome({ day, tally, onPlay, resume }: Props) {
             <Mark name="arrow" />
           </a>
         </div>
-        {event && (
-          <p className="event">
-            <strong><Mark name="bolt" />{event.name}</strong>
-            {event.rule}
-          </p>
-        )}
         <div className="menu-extras">
           <HowToPlay menu />
           <Goals day={day} menu />

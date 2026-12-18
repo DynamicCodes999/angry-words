@@ -1,18 +1,24 @@
 import { guesses, normSays, rageOf, roast, stampFor, type Line } from './copy.ts'
+import { hash, rotation, shuffle } from './trickOrder.ts'
 import { wordNumber } from './days.ts'
 import { eventOn } from './events.ts'
 import type { Mark, View } from './types.ts'
 
-const BOARD = ['flip', 'gravity', 'spinner', 'quake'] as const
-const LAYOUT = ['mirror', 'detour', 'keyboard', 'scramble'] as const
-const TYPING = ['yoink', 'timer', 'ink', 'blackout', 'echo', 'autocorrect', 'blind', 'tiny'] as const
-const RARE = ['wingdings'] as const
+// Two disjoint ten-card packs. Each pair of days gets one whole pack.
+// Split the big board moves and put yoink and autocorrect in opposite packs.
+const PACKS = [
+  { board: ['flip', 'gravity', 'seesaw'], layout: ['mirror', 'keyboard'], typing: ['timer', 'ink', 'yoink', 'tiny', 'stamp'] },
+  { board: ['spinner', 'quake'], layout: ['detour', 'scramble', 'zipper'], typing: ['echo', 'blackout', 'autocorrect', 'blind', 'mustache'] },
+] as const
+const BOARD = [...PACKS[0].board, ...PACKS[1].board] as const
+const LAYOUT = [...PACKS[0].layout, ...PACKS[1].layout] as const
+const TYPING = [...PACKS[0].typing, ...PACKS[1].typing] as const
 export const REGULAR_PRANKS = [...BOARD, ...LAYOUT, ...TYPING] as const
-export const PRANKS = [...REGULAR_PRANKS, ...RARE] as const
-export const BLUFFS = ['win', 'loss', 'wipe', 'double', 'quit', 'ban', 'spoiler'] as const
+export const PRANKS = [...REGULAR_PRANKS, 'wingdings'] as const
+export const BLUFFS = ['win', 'wipe', 'ban', 'spoiler', 'loss', 'double', 'quit', 'noise'] as const
 export type Prank = (typeof PRANKS)[number]
 export type Bluff = (typeof BLUFFS)[number]
-const FAMILIES: readonly (readonly Prank[])[] = [BOARD, LAYOUT, TYPING]
+const FAMILIES = [BOARD, LAYOUT, TYPING] as const
 
 /** Three monochrome symbol alphabets for the rare unreadable-font prank.
  * Avoids emoji codepoints so iOS, Android, macOS and Windows all draw crisp ink glyphs. */
@@ -29,81 +35,46 @@ export function cipherGlyph(letter: string, style: number) {
   return set[code]
 }
 
-/** A repeatable shuffle for comic timing only. Never seed it with the answer. */
-function hash(text: string) {
-  let n = 2166136261
-  for (const ch of text) n = Math.imul(n ^ ch.charCodeAt(0), 16777619)
-  return n >>> 0
-}
-
-function shuffle<T>(list: readonly T[], key: string) {
-  const shuffled = [...list]
-  let seed = hash(key)
-  for (let i = list.length - 1; i > 0; i--) {
-    seed = (Math.imul(seed, 1664525) + 1013904223) >>> 0
-    const j = Math.floor((seed / 4294967296) * (i + 1))
-    const item = shuffled[i]
-    shuffled[i] = shuffled[j]
-    shuffled[j] = item
-  }
-  return shuffled
-}
-
-/** Use the whole pool over a block of days. Reserve the last day first so the
- * following pack can avoid it without reconstructing every past puzzle. */
-function rotation<T>(pool: readonly T[], day: number, key: string, days = 4) {
-  const block = Math.floor(day / days)
-  const slot = day - block * days
-  const size = Math.floor(pool.length / days)
-  const pack = (index: number) => shuffle(pool, key + index)
-  const current = pack(block)
-  if (slot === days - 1) return current.slice(0, size)
-  const yesterday = new Set(pack(block - 1).slice(0, size))
-  const rest = current.slice(size)
-  const first = rest.filter((item) => !yesterday.has(item)).slice(0, size)
-  if (slot === 0) return first
-  const leftover = rest.filter((item) => !first.includes(item))
-  return leftover.slice((slot - 1) * size, slot * size)
-}
-
-/** Deal 2 bluffs per day across the 7-bluff pool with zero back-to-back repeats and full 4-day coverage. */
-function bluffRotation(day: number, key: string): [Bluff, Bluff] {
-  const block = Math.floor(day / 4)
-  const slot = day - block * 4
-  const pack = (index: number) => shuffle(BLUFFS, key + index)
-  const current = pack(block)
-  if (slot === 3) return [current[0], current[1]]
-  const yesterday = new Set(pack(block - 1).slice(0, 2))
-  const rest = current.slice(2) // 5 bluffs
-  const s0 = rest.filter((item) => !yesterday.has(item)).slice(0, 2)
-  if (slot === 0) return [s0[0], s0[1]]
-  const leftover = rest.filter((item) => !s0.includes(item)) // 3 bluffs
-  if (slot === 1) return [leftover[0], leftover[1]]
-  return [leftover[2], s0[0]]
-}
-
 type Puzzle = Pick<View, 'day' | 'daily' | 'id'>
 const trickIndex = ({ day, daily, id }: Puzzle) => daily ? wordNumber(day) - 1 : hash(id)
 
+/** Shuffle the halves of each pack together. A card from days 0–1 can
+ * next show up on days 4–5, leaving at least two whole days between uses. */
 function regularDraw(index: number, key: string): Prank[] {
-  return [
-    ...rotation(BOARD, index, key + ':board:'),
-    ...rotation(LAYOUT, index, key + ':layout:'),
-    ...rotation(TYPING, index, key + ':pranks:'),
-  ]
+  const pair = Math.floor(index / 2)
+  const pack = PACKS[pair & 1]
+  const seed = key + ':pair:' + pair
+  const board = shuffle<Prank>(pack.board, seed + ':board')
+  const layout = shuffle<Prank>(pack.layout, seed + ':layout')
+  const typing = shuffle<Prank>(pack.typing, seed + ':typing')
+  // One hand gets the extra board/layout card, the other a third typing trick.
+  return shuffle([false, true], seed + ':split')[index & 1]
+    ? [board[0], layout[0], ...typing.slice(0, 3)]
+    : [...board.slice(1), ...layout.slice(1), ...typing.slice(3)]
 }
 
-function extraPrank(index: number, key: string, draw: Prank[]): Prank {
-  // Reserve one slot per ten games for symbols. Skipping slot zero keeps
-  // adjacent blocks from putting them on consecutive days.
+/** The middle two days of a ten-day run belong to the same pack.
+ * In each five-day half, that pack also appears on a complete pair of
+ * days, so replacing either copy of a typing card keeps full coverage. */
+function prankDraw(index: number, key: string): Prank[] {
+  const draw = regularDraw(index, key)
   const block = Math.floor(index / 10)
-  if (index - block * 10 === 1 + hash(key + ':rare:' + block) % 9) return 'wingdings'
+  const start = block * 10
+  const seed = key + ':symbols:' + block
+  const center = start + shuffle([4, 5], seed)[0]
+  // If day 5 repeats a card on days 8–9, sometimes swap that later
+  // copy instead. Leave days 0–1 clear to protect the cooldown.
+  const useLaterCopy = center === start + 5 && shuffle([false, true], seed + ':copy')[0]
+  if (useLaterCopy ? index < start + 8 : index !== center) return draw
+  const repeated = regularDraw(center, key).find(prank => (TYPING as readonly Prank[]).includes(prank))!
+  return draw.map(prank => prank === repeated ? 'wingdings' : prank)
+}
 
-  // Adjacent extras come from different families. Even after excluding
-  // three days of regular draws, each family has at least a quarter left.
-  const [family] = rotation(FAMILIES, index, key + ':extra:', FAMILIES.length)
-  const used = new Set([...regularDraw(index - 1, key), ...draw, ...regularDraw(index + 1, key)])
-  return shuffle(family.filter(prank => !used.has(prank)), key + ':pick:' + index)[0]
+function bluffRotation(index: number, key: string) {
+  const pair = Math.floor(index / 2)
+  const start = (pair & 1) * 4
+  const pack = shuffle(BLUFFS.slice(start, start + 4), key + ':bluffs:' + pair)
+  return (index & 1) === 0 ? pack.slice(0, 2) : pack.slice(2)
 }
 
 // Gravity and detour need empty rows. Keep the timer and autocorrect clear
@@ -115,12 +86,11 @@ const BEFORE_FINAL = new Set<Prank>(['gravity', 'detour', 'timer', 'autocorrect'
 export function dealTricks(puzzle: Puzzle) {
   const index = trickIndex(puzzle)
   const key = puzzle.daily ? 'daily' : puzzle.id
-  const draw = regularDraw(index, key)
-  const hand = shuffle([...draw, extraPrank(index, key, draw)], key + ':order:' + index)
-  const [opening] = rotation(FAMILIES, index, key + ':opening:', FAMILIES.length)
+  const hand = shuffle(prankDraw(index, key), key + ':order:' + index)
+  const opening = rotation<readonly Prank[]>(FAMILIES, index, key + ':opening:')
   const starters = hand.filter(prank => opening.includes(prank))
-  // Five distinct tricks leave at least one legal finale. If only one
-  // qualifies, the other four include a starter from every family.
+  // Neither pack has more than two restricted cards, so we can
+  // always reserve both a legal finale and the right opening family.
   const last = hand.find(prank => !BEFORE_FINAL.has(prank) && (starters.length > 1 || prank !== starters[0]))!
   const first = starters.find(prank => prank !== last)!
   const middle = hand.filter(prank => prank !== first && prank !== last)
@@ -128,10 +98,10 @@ export function dealTricks(puzzle: Puzzle) {
   const pranks: Partial<Record<number, Prank>> = { 2: first, 3: middle[0], 4: middle[1], 5: middle[2], 6: last }
 
   const bluffs: Partial<Record<number, Bluff>> = {}
-  const turns = [3, 4, 5]
-  const [quiet] = rotation(turns, index, key + ':quiet:', turns.length)
+  const turns = [3, 4, 5] as const
+  const quiet = rotation(turns, index, key + ':quiet:')
   const misses = turns.filter(turn => turn !== quiet)
-  bluffRotation(index, key + ':bluffs:').forEach((bluff, i) => { bluffs[misses[i]] = bluff })
+  bluffRotation(index, key).forEach((bluff, i) => { bluffs[misses[i]] = bluff })
   return { pranks, bluffs, index }
 }
 
@@ -140,19 +110,22 @@ export type Beat = Line & {
   marks: Mark[]
   stamp: string
   rage: number
-  effect?: 'win' | 'loss' | 'wipe' | 'double' | 'quit' | 'ban' | 'spoiler'
+  effect?: Bluff
 }
 type Opening = Line & { stamp: string; effect?: Beat['effect']; marks?: Mark[]; rage?: number }
 
 export function beatsAfter(view: View, bluff?: Bluff): Beat[] {
-  const { marks } = view.rows.at(-1)!
+  const { marks, word } = view.rows.at(-1)!
   const rage = rageOf(view)
   const left = 6 - view.rows.length
   const honest = eventOn(view.day)?.lies?.every((count) => count === 0)
   if (view.status === 'won') {
-    const ending = Math.abs(trickIndex(view)) % 3
-    if (ending === 1) return [{ marks, says: 'fine. you win. don’t tell anyone.', stamp: 'GOT IT', rage: 0, look: 'happy' }]
-    if (ending === 2 || honest) return [{ marks, says: 'i demand a recount.', stamp: 'RECOUNT', rage: 5 }]
+    const ending = rotation(['deny', 'concede', 'recount'], trickIndex(view), 'winner:')
+    if (ending === 'concede') return [{ marks, says: 'fine. you win. don’t tell anyone.', stamp: 'GOT IT', rage: 0, look: 'happy' }]
+    if (ending === 'recount') return [{ marks, says: 'i demand a recount.', stamp: 'RECOUNT', rage: 5 }]
+    // Sunday can't turn a win gray. Give it a distinct reaction so a
+    // Saturday or Monday recount doesn't repeat across the weekend.
+    if (honest) return [{ marks, says: 'of course you win on my day off.', stamp: 'FINE!', rage: 5 }]
     return [{ marks: Array(5).fill('miss'), says: 'nope. definitely wrong.', stamp: 'WRONG', rage: 6 }]
   }
   if (view.status === 'lost') return [{ ...normSays(view), marks, stamp: 'OUT', rage }]
@@ -180,61 +153,61 @@ export function beatsAfter(view: View, bluff?: Bluff): Beat[] {
     case 'loss':
       return fake(
         {
-          says: 'that’s game. out of tries.',
-          means: 'Round over. Come back tomorrow.',
+          says: 'i count six. time to go home.',
+          means: 'Out of guesses.',
           stamp: '',
           effect: 'loss',
           rage: 6,
           look: 'smug',
         },
-        'SIKE!',
-        'haha you should’ve seen your face.',
-        `You didn't lose. You still have ${guesses(left)} left.`,
+        'RECOUNT',
+        'i counted my thumbs again.',
+        `You still have ${guesses(left)} left.`,
       )
     case 'wipe':
       return fake(
         {
-          says: 'oops. deleted your whole game. start over.',
-          means: 'Board cleared. Guess 1 of 6.',
+          says: 'anyone seen a whole board?',
+          means: 'The tiles disappeared.',
           stamp: '',
           effect: 'wipe',
           rage: 0,
         },
         'SIKE!',
         'found it. under my coffee mug.',
-        "Your guesses are fine. Norm just hid the board to mess with you.",
+        'All your guesses are back.',
       )
     case 'double':
       return fake(
         {
-          says: 'heard you hit enter twice. that’s two guesses.',
-          means: 'Counted twice. Two guesses spent.',
+          says: 'i heard two clicks.',
+          means: 'Norm counted your guess twice.',
           stamp: '',
           effect: 'double',
           look: 'smug',
         },
         'JUST ONE',
-        'must’ve been an echo. quit mashing enter.',
-        `That only counted once. You still have ${guesses(left)} left.`,
+        'oh. that was my knee.',
+        `One guess used. You have ${guesses(left)} left.`,
       )
     case 'quit':
       return fake(
         {
-          says: 'yeah i’m done. find another host.',
+          says: 'that’s it. i quit.',
           means: 'Norm walked out.',
           stamp: '',
           effect: 'quit',
           rage: 6,
         },
         'I’M BACK',
-        'forgot my tie. where were we?',
-        'Norm pretended to walk out. Your game never stopped.',
+        'forgot my lunch.',
+        'You can keep playing.',
       )
     case 'ban':
       return fake(
         {
-          says: 'i’m suspending that guess.',
-          means: 'Norm stamps your guess “SUSPENDED”.',
+          says: 'i’m filing a complaint.',
+          means: 'Norm stamped your guess “Suspended”.',
           stamp: '',
           effect: 'ban',
           rage: 6,
@@ -242,20 +215,33 @@ export function beatsAfter(view: View, bluff?: Bluff): Beat[] {
         },
         'OVERRULED',
         'fine. the stamp’s out of ink.',
-        "Your guess counts. Norm put the stamp away.",
+        'Your guess counted as usual.',
       )
     case 'spoiler':
       return fake(
         {
-          says: 'ugh whatever, the word is PIZZA. happy now?',
-          means: 'Word leaked. Closing round.',
+          says: 'it’s PIZZA. there. i said it.',
+          means: 'Norm claims he gave it away.',
           stamp: '',
           effect: 'spoiler',
           rage: 6,
         },
-        'LIED!',
-        'sorry, that was my lunch order.',
-        "It's definitely not PIZZA. Keep guessing.",
+        'MY BAD',
+        'wrong slip. that’s my lunch order.',
+        'Keep guessing. Norm made that up.',
+      )
+    case 'noise':
+      return fake(
+        {
+          says: `“${word.toUpperCase()}”? indoor voice, please.`,
+          means: 'Norm wrote you up for shouting.',
+          stamp: '',
+          effect: 'noise',
+          look: 'smug',
+        },
+        'DISMISSED',
+        'oh. all the tiles are in caps.',
+        'Your guess counted. No penalty.',
       )
   }
   return [{ marks, says: roast(view.rows, view.id), means: "That's not the word.", stamp: stampFor(view.rows), rage }]

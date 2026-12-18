@@ -1,0 +1,92 @@
+/* Only the board tilts. Leave room for the notes at either end of a row
+   and counter-rotate the pivot so it stays planted above the controls. */
+.game[data-prank='seesaw'] .table[data-daily] .board {
+  --lean: -4deg;
+  position: relative;
+  scale: .90;
+  rotate: var(--lean);
+  pointer-events: none;
+}
+.prank-pivot {
+  position: absolute;
+  top: 100%;
+  left: 50%;
+  translate: -50% 0;
+  width: calc(5 * var(--tile) + 4 * var(--gap));
+  transform-origin: top center;
+  rotate: calc(-1 * var(--lean));
+  pointer-events: none;
+}
+
+/* Keep the DOM in typing order. Only the draft's five grid positions
+   change. The pull tab always sits in the next slot. */
+.game[data-prank='zipper'] .row[data-typing] .tile { grid-row: 1 }
+.game[data-prank='zipper'] .row[data-typing] .tile:nth-child(2) { grid-column: 6 }
+.game[data-prank='zipper'] .row[data-typing] .tile:nth-child(3) { grid-column: 3 }
+.game[data-prank='zipper'] .row[data-typing] .tile:nth-child(4) { grid-column: 5 }
+.game[data-prank='zipper'] .row[data-typing] .tile:nth-child(5) { grid-column: 4 }
+.game[data-prank='zipper'] .row[data-typing] .tile[data-next] { background: #ffdc68 }
+.prank-pull {
+  width: 68%;
+  rotate: -11deg;
+  transform-origin: center 24%;
+  pointer-events: none;
+}
+
+.prank-whiskers {
+  display: block;
+  width: 96%;
+  margin-inline: auto;
+  rotate: -6deg;
+  pointer-events: none;
+}
+:is(.tile, .key):nth-child(even) .prank-whiskers { rotate: 7deg }
+
+/* Each tile is keyed by its letter. A stamp lands once when typed and
+   remains just below the letter while Norm stamps the rest of the row. */
+.game[data-prank='stamp'] .row[data-typing] .tile[data-filled] {
+  padding-bottom: calc(var(--tile) * .18);
+}
+.game[data-prank='stamp'] .row[data-typing] .tile[data-filled]::after {
+  content: 'NOPE';
+  position: absolute;
+  bottom: -1px;
+  color: #b71e16;
+  background: #fff0df;
+  font-size: calc(var(--tile) * .225);
+  font-weight: 850;
+  padding: 0 .28em;
+  border: max(1px, .16em) solid currentColor;
+  border-radius: 3px 2px 3px 1px;
+  rotate: -12deg;
+  pointer-events: none;
+}
+.game[data-prank='stamp'] .row[data-typing] .tile[data-filled]:nth-child(even)::after { rotate: 7deg }
+
+/* Reduced motion keeps the board in one position for the entire draft. */
+@media (prefers-reduced-motion: no-preference) {
+  .game[data-prank='seesaw'] .table[data-daily] .board,
+  .prank-pivot {
+    transition: rotate 230ms ease-out, scale 200ms ease-out;
+  }
+  .game[data-prank='seesaw']:is([data-letters='2'], [data-letters='4']) .table[data-daily] .board {
+    --lean: 4deg;
+  }
+  .game:is([data-letters='2'], [data-letters='4']) .prank-pivot { transform: scaleX(-1) }
+  .prank-whiskers { animation: whiskers-in 180ms ease-out }
+  .prank-pull { animation: pull-tab 240ms ease-out }
+  .game[data-prank='stamp'] .row[data-typing] .tile[data-filled]::after {
+    animation: stamp-letter 195ms ease-out;
+  }
+}
+@keyframes whiskers-in {
+  from { opacity: 0; scale: .45; translate: 0 -18% }
+}
+@keyframes pull-tab {
+  from { rotate: 25deg }
+  60% { rotate: -18deg }
+}
+@keyframes stamp-letter {
+  from { opacity: 0; scale: 1.4; translate: 0 -75% }
+  62% { opacity: 1; scale: .96 .82; translate: 0 0 }
+}

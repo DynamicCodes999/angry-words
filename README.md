@@ -44,11 +44,11 @@ Norm is the guy at the top of the screen. He gets angrier with every guess you m
 
 At midnight UTC, everyone gets the same new word and trick schedule. Reloading keeps the schedule. Practice uses a fresh draw for each puzzle.
 
-The first guess is safe. Guesses two through six each get a different trick. Some move the board, others move the keys or change how your letters appear. Keep typing. The word returns to normal when all five letters are in place. The symbols prank changes the key labels but keeps QWERTY positions.
+The first guess is safe. Guesses two through six each get a different trick. Norm can tip the board, zip a word in from both ends, put his mustache on the vowels or stamp each letter NOPE. The symbols prank changes the key labels but keeps QWERTY positions. A full word always reads normally before submission. If he steals a letter, type it again. If he tries to autocorrect, your word comes back and waits for Enter.
 
-The opening type and the two turns for fake-outs change each day. Consecutive days share no tricks or fake-outs. Each four-day block starting from puzzle #1 uses all 16 regular tricks and all seven fake-outs. One puzzle per ten-day block also gets the symbols prank.
+The opening type and the two turns for fake-outs change each day. No typing trick or fake-out repeats from either of the previous two Dailies. Counting from puzzle #1, each five-day block uses all 20 regular tricks, each four-day block uses all eight fake-outs, and one puzzle per ten-day block gets symbols.
 
-On two of turns three through five, Norm can bluff after a miss. He might fake a win, hide the board or claim he counted your guess twice. Your saved guesses and points stay safe.
+On two of turns three through five, Norm can bluff after a miss. He might fake a win, hide the board, write you up for shouting in all caps or claim he counted your guess twice. Your saved guesses and points stay safe.
 
 - The final guess can go straight through, get a second opinion from Norm or get stuck on his fake progress bar.
 - When you win, he might congratulate you, demand a recount or briefly turn the winning row gray. Every color stays real on Sunday.
@@ -63,7 +63,7 @@ Whatever Norm says, the small print under his speech bubble tells you what reall
 
 A win on your first guess is worth 600 points, and each extra guess is worth 100 less, down to 100 on your sixth. Every guess that is itself an angry word earns 50 more, even if it's wrong. Using the real hint costs 50 if you win.
 
-**Today’s goals** shows two ways to earn extra Heat in Daily or Practice. Finished goals are replaced for your next round. The results show what you earned and preview tomorrow’s event or a starting goal. Goal bonuses go to your shop wallet. The Daily leaderboard compares guess counts.
+Open **Goals** above the keyboard for today’s event rules and two ways to earn extra Heat in Daily or Practice. Finished goals are replaced for your next round. Open **Heat breakdown** on the results screen to see which goals you finished and how your score adds up. Goal bonuses go to your shop wallet. The Daily leaderboard compares guess counts.
 
 ## The daily word
 
