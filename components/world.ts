@@ -11,7 +11,8 @@ import { buildNorm } from './normModel'
 import { tableEffects } from './tableEffects'
 import { buildPlayer } from './playerModel'
 import type { Outfit } from '@/lib/outfit'
-import { rooftop, seatAt } from './rooftop'
+import { seatAt } from './rooftop'
+import { createArena } from './arena'
 import { disposeModel, paint as material, part } from './sculpt'
 
 export type Cue = { rage: number; look?: Look; says?: string; view?: PartyView; me?: string; outfit?: Outfit; angle?: number }
@@ -33,7 +34,7 @@ function sameOutfit(a: Outfit, b: Outfit) {
 }
 
 function figure(scene: THREE.Scene, index: number, outfit: Outfit, compact: boolean, distant: boolean, rankFlex?: RankFlex) {
-  // Players across the rooftop need far fewer triangles than the one
+  // Players across the arena need far fewer triangles than the one
   // nearest the camera. Keep the same face texture for both distances.
   const model = buildPlayer(scene, index, outfit, compact || distant, rankFlex, compact ? 1 : 2)
   const tag = label(model.root, 'tag')
@@ -108,7 +109,7 @@ export function createWorld(box: HTMLElement, ready: () => void, fail: () => voi
   rim.position.set(3, 4, -6)
   scene.add(new THREE.HemisphereLight(0xfffaff, 0xffdfda, 1.83), key, rim)
   let sample: ReturnType<typeof buildPlayer> | undefined
-  const roof = solo ? null : rooftop(scene, compact)
+  let arena: ReturnType<typeof createArena> | undefined
   const effects = solo ? null : tableEffects(scene, compact)
   let spin = 0
   const figures = new Map<string, Figure>()
@@ -179,7 +180,7 @@ export function createWorld(box: HTMLElement, ready: () => void, fail: () => voi
       camera.lookAt(0, focus, 0)
     } else {
       // Keep the players in the clear space between the controls. The rest
-      // of the viewport still renders the city and the foreground of the roof.
+      // of the viewport still renders the scenery and the front of the stage.
       const distance = 1150
       const count = figures.size
       const stage = box.getBoundingClientRect()
@@ -204,7 +205,7 @@ export function createWorld(box: HTMLElement, ready: () => void, fail: () => voi
         ceiling: count < 3 ? Infinity : centerY - (count === 3 ? 173 : 214) * scale - 24,
       } : undefined
       camera.setViewOffset(width, height, width / 2 - centerX - offsetX, height / 2 - centerY, width, height)
-      roof?.frame(aspect)
+      arena?.frame(aspect)
       tilt = 0.43
       camera.aspect = aspect
       camera.fov = 2 * Math.atan(span / (2 * distance)) * 180 / Math.PI
@@ -216,6 +217,7 @@ export function createWorld(box: HTMLElement, ready: () => void, fail: () => voi
         const far = model.home.z < -100
         const scale = own ? 1.26 : count < 4 ? 1.37 : count < 6 ? 1.13 : 0.98
         model.root.scale.setScalar(scale)
+        model.tag.element.toggleAttribute('data-compact', count >= 5)
         model.tag.center.set(0.5, far || own ? 1 : 0)
         model.tag.position.set(0, own ? 20 : far ? (cue.view?.winner === id ? 217 : 175) : -3, 0)
         // The small-room seats sit at ~15% and ~85% of the sightline.
@@ -257,6 +259,13 @@ export function createWorld(box: HTMLElement, ready: () => void, fail: () => voi
       if (wardrobe) modal.observe(wardrobe, { attributes: true, attributeFilter: ['open'] })
     }
     cue = next
+    const map = view?.arena ?? 'rooftop'
+    const newMap = !solo && !!view && arena?.name !== map
+    if (newMap) {
+      arena?.dispose()
+      arena = createArena(scene, compact, map)
+      box.dataset.map = map
+    }
     const outfit = next.outfit
     const previous = prev.outfit
     if (outfit) {
@@ -312,7 +321,7 @@ export function createWorld(box: HTMLElement, ready: () => void, fail: () => voi
       if (dress(model, player, view, me, now())) redressed = true
     })
     const old = prev.view
-    const reframe = !width || rebuilt || view?.status !== old?.status || view?.winner !== old?.winner ||
+    const reframe = newMap || !width || rebuilt || view?.status !== old?.status || view?.winner !== old?.winner ||
       view?.players.length !== old?.players.length || (!view && next.rage !== prev.rage)
     // A draft, a clock correction or reconnect can resupply the same room.
     // Only wake the models for visible changes. The quip has its own observer.
@@ -436,7 +445,7 @@ export function createWorld(box: HTMLElement, ready: () => void, fail: () => voi
       sample.root.rotation.y = still ? yaw : turn(sample.root.rotation.y, yaw, dt)
       sample.animate(time, dt, tilt * Math.max(0, Math.cos(sample.root.rotation.y)))
     }
-    roof?.animate(time, cue.rage)
+    arena?.animate(time, cue.rage)
     let seating = false
     for (const [id, model] of figures) {
       if (!model.root.position.equals(model.home)) {
@@ -528,7 +537,7 @@ export function createWorld(box: HTMLElement, ready: () => void, fail: () => voi
         document.removeEventListener('keydown', onInput)
       }
       reduce.removeEventListener('change', invalidate)
-      roof?.dispose()
+      arena?.dispose()
       norm?.dispose()
       disposeModel(scene)
       renderer.dispose()

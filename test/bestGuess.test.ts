@@ -55,6 +55,7 @@ test('exposing a real Hot Head lie ranks the corrected tiles without altering hi
 test('partyLine names the latest pass word while bestVerifiedGuess ranks across the whole group', () => {
   const base = {
     code: 'ABCD',
+    arena: 'rooftop',
     status: 'playing',
     host: 'a',
     settings: { seats: 4, public: false, turnSeconds: 20, lives: 3, heartCap: 3, pointsPerHeart: 300, rated: false },

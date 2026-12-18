@@ -110,7 +110,7 @@
   background: linear-gradient(90deg, #ff6a1a, #ffbf26);
 }
 .turn[data-urgent] .turn-fuse::after {
-  background: #d91b14;
+  background: #ffefaa;
 }
 .turn, .turn strong, .temper { display: flex; align-items: center }
 .turn strong { font-weight: 800; line-height: 1.14; overflow-wrap: anywhere }
@@ -134,7 +134,7 @@
   box-shadow: 0 3px var(--ink), 0 0 0 4px rgba(255, 200, 48, 0.72);
 }
 .turn[data-urgent] {
-  background: #ff5638;
+  background: #bc2419;
   color: #fff;
   border-color: #5e0d08;
   box-shadow: 0 3px #5e0d08, 0 0 0 5px rgba(235, 36, 20, 0.55);
@@ -178,25 +178,6 @@
   backface-visibility: hidden;
   transform: translate3d(-110vw, 0, 0);
 }
-.your-turn-urgent {
-  position: absolute;
-  top: 8px;
-  left: 50%;
-  translate: -50% 0;
-  z-index: 4;
-  margin: 0;
-  padding: 6px 16px;
-  background: #d91e16;
-  color: #fff;
-  border: 3px solid #4f0906;
-  border-radius: var(--wobble-small);
-  box-shadow: 2px 4px #4f0906;
-  font-size: clamp(15px, 2vw, 20px);
-  font-weight: 900;
-  letter-spacing: 0.03em;
-  white-space: nowrap;
-  pointer-events: none;
-}
 .reconnecting {
   position: absolute;
   top: 6px;
@@ -218,7 +199,7 @@
   .turn .temper span { display: none }
 }
 .turn .mark { margin-right: 4px; color: var(--ink) }
-.turn[data-mine] strong { color: #c22117 }
+.turn[data-mine]:not([data-urgent]) > strong { color: #9a190e }
 .temper { flex: none; gap: 3px; font-size: .85em; font-weight: 650 }
 .temper span { margin-right: 4px }
 .temper i {
@@ -630,10 +611,9 @@
   .turn-clock[data-low] { animation: low-pulse .38s ease-in-out infinite alternate }
   .your-turn-sweep span {
     animation:
-      brawl-turn-move 2.2s cubic-bezier(0.06, 0.88, 0.94, 0.12) forwards,
-      brawl-turn-fade 2.2s linear forwards;
+      brawl-turn-move 1.35s cubic-bezier(0.06, 0.88, 0.94, 0.12) forwards,
+      brawl-turn-fade 1.35s linear forwards;
   }
-  .your-turn-urgent { animation: low-pulse .42s ease-in-out infinite alternate }
   .play-area[data-urgent] .keyboard { animation: urgent-keys .45s ease-in-out infinite alternate }
   .final-panel { animation: panel-pop .28s cubic-bezier(.22, 1, .36, 1) }
   .reveal .heat-earned { animation: heat-pop .38s .12s cubic-bezier(.22, 1, .36, 1) backwards }

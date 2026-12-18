@@ -22,30 +22,38 @@ export function HowToPlay({ menu = false, party = false }: { menu?: boolean; par
         <h2 id="how-to-play">{party ? 'How Hot Head works' : 'How to play'}</h2>
         {party ? (
           <ol className="rules">
-            <li>Quickplay finds a public room. If nobody joins your new Casual room in 10 seconds, bots fill in.</li>
-            <li>For a private game, create a room and share its code. The host can change the clock, lives and visibility inside the lobby.</li>
-            <li>Type a new five-letter word to pass Norm. Casual turns start at 75 seconds by default. Invalid guesses don’t reset the clock.</li>
-            <li>An angry word like WRATH scrambles the next player’s keys and reverses direction with three or more players.</li>
-            <li>Watch Best for the strongest verified guess. Last can still have a fake tile. Your own guesses stay on your board.</li>
-            <li>Run out of time and you lose a heart. Lose the last one and you’re out. The last player standing wins.</li>
+            <li>Everyone is trying to find the same angry word.</li>
+            <li>On your turn, pass Norm with <b>any five-letter word</b> nobody has used this round.</li>
+            <li>Run out of time and you lose a heart. The last player left wins.</li>
           </ol>
         ) : <>
-          <p>Guess the five-letter word in six tries. Think about a feeling (IRATE), a fight (BRAWL) or an insult (TAUNT).</p>
-          <p>Stuck? Open <b>Word ideas</b> above the keyboard. Pick an opener, then press Enter to play it. Rejected words cost no tries.</p>
-          <p>Practice accepts any five-letter dictionary word. Daily only accepts words about anger or conflict.</p>
+          <p>Find the five-letter word in six tries. Every Daily guess has to fit the theme. Try a feeling like <b>IRATE</b> or a fight like <b>BRAWL</b>.</p>
+          <p>In Daily, open <b>Word ideas</b> above the keyboard for examples. Rejected guesses cost nothing.</p>
         </>}
         <ul>
           <li><span className="tile" data-mark="hit">R</span> Right letter, right spot</li>
           <li><span className="tile" data-mark="near">A</span> Right letter, wrong spot</li>
           <li><span className="tile" data-mark="miss">G</span> Not in the word</li>
         </ul>
-        <h3>Catch Norm lying</h3>
-        <p>Watch the dashed row. Norm fakes a tile color until your next guess reveals the truth.</p>
+        <h3>When Norm lies</h3>
+        <p>{party
+          ? <>The <b>Last</b> guess can have a fake color. After two guesses, <b>Best</b> shows the earlier guess with the most verified greens.</>
+          : <>A dashed row means a color is wrong. Tap the tile you suspect before you guess again.</>}</p>
         <ul>
-          <li><span className="tile" data-mark="miss" data-lied="">E</span> Circled tiles show the corrected color.</li>
+          <li><span className="tile" data-mark="miss" data-lied="">E</span> A red circle marks a corrected tile.</li>
         </ul>
         {party ? <>
-          <p>Norm stops lying after five guesses in a round.</p>
+          <details className="rule-extra">
+            <summary>Rooms and turn times</summary>
+            <p>Quickplay finds a public room. If it opens a new room and nobody joins in 10 seconds, bots fill in.</p>
+            <p>For a private game, create a room and share the code. The host can change the map, timer, lives and visibility in Room settings.</p>
+            <p>Casual turns start at 75 seconds by default. Rejected guesses leave the clock running.</p>
+          </details>
+          <details className="rule-extra">
+            <summary>Angry words and fake colors</summary>
+            <p>Pass with an angry word like WRATH to put the next player’s keys in alphabetical order. With three or more players, you can also reverse the passing order.</p>
+            <p>The next guess reveals the true colors. Norm stops lying after five guesses in a round.</p>
+          </details>
           <details className="rule-extra">
             <summary>Traps, clues and hearts</summary>
             <p>Throw a trap at another player once per round. An angry word or a solve dodges the Duck trap. In Casual, spend 75 Heat on a clue or use a power-up.</p>
@@ -57,10 +65,15 @@ export function HowToPlay({ menu = false, party = false }: { menu?: boolean; par
             <p>Unlock the Halo at 1250 Elo, Gold Tie at 1450 and Orbiting Sparks at 1700. Win three in a row to light up your name tag.</p>
           </details>
         </> : <>
-          <p>Tap a tile in the dashed row to call Norm’s bluff. Your next valid guess reveals the truth. Catch him on row two or three to block his next typing trick. Friday has two fakes. Sunday has none. A wrong call shakes the board but costs no points.</p>
-          <p>Norm leaves your first guess alone. If he scrambles the keys or hides your letters, keep typing. You’ll see your word before you send it. His fake-outs never cost a guess or Heat.</p>
-          <p>At midnight UTC, everyone gets a new word and five different tricks. Each trick gets at least two days off.</p>
-          <p>Rage quit has a 50% chance of ending your game immediately.</p>
+          <details className="rule-extra">
+            <summary>Calling a bluff</summary>
+            <p>Your next valid guess reveals the truth. Catch Norm on row two or three to block his next typing trick. A wrong call costs nothing.</p>
+            <p>Keep typing through his tricks. You’ll see all five letters before you submit. Rage quit has a 50% chance of ending the game.</p>
+          </details>
+          <details className="rule-extra">
+            <summary>Daily and Practice</summary>
+            <p>Daily changes at midnight UTC. Everyone gets the same word and the same five tricks. Practice accepts any five-letter word in the dictionary and leaves your streak alone.</p>
+          </details>
           <details className="rule-extra">
             <summary>Word rarity</summary>
             <p>Each Daily guess gets a gem. Words heard less often in English subtitles earn rarer gems. Your score stays the same.</p>

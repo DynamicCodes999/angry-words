@@ -3,6 +3,7 @@ import { randomInt, randomUUID } from 'node:crypto'
 import { today } from './days.ts'
 import { DICTIONARY } from './dictionary.ts'
 import { eventOn, WORD_VALUE } from './events.ts'
+import { guessSuggestion } from './guessSuggestion.ts'
 import { rarityOf } from './rarity.ts'
 import { roll } from './secret.ts'
 import type { Lie, Mark, Move, Row, ScoreLine, View } from './types.ts'
@@ -37,6 +38,15 @@ export type Game = {
 
 /** A move the rules do not allow. The message is shown to the player. */
 export class Nope extends Error {}
+
+export class OffTheme extends Nope {
+  readonly suggestion: string
+
+  constructor(word: string, used: readonly string[]) {
+    super('Daily needs anger or conflict.')
+    this.suggestion = guessSuggestion(word, used)
+  }
+}
 
 function pickWild(day: string) {
   return eventOn(day)?.wild ? ALPHABET[randomInt(ALPHABET.length)] : undefined
@@ -84,7 +94,7 @@ export function applyMove(game: Game, move: Move): Game {
   }
   if (!DICTIONARY.has(move.word)) throw new Nope("that's not a word. try another.")
   if (game.daily && !ANGRY_WORDS.has(move.word)) {
-    throw new Nope("Give me a word about anger or conflict.")
+    throw new OffTheme(move.word, game.guesses)
   }
   if (game.guesses.includes(move.word)) throw new Nope('you already tried that one.')
   const nextIndex = game.guesses.length

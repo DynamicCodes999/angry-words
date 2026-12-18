@@ -24,7 +24,7 @@ export function seatAt(seat: number, count: number) {
   return new THREE.Vector3(x, 0, z)
 }
 
-function texture(width: number, height: number, scale: number, draw: (c: CanvasRenderingContext2D) => void) {
+export function texture(width: number, height: number, scale: number, draw: (c: CanvasRenderingContext2D) => void) {
   const canvas = document.createElement('canvas')
   canvas.width = width * scale
   canvas.height = height * scale
@@ -159,12 +159,11 @@ function deckPaint(scale: number) {
   })
 }
 
-export function rooftop(scene: THREE.Scene, compact = false) {
+export function rooftop(root: THREE.Group, compact: boolean) {
   const scale = compact ? 0.5 : 1
   const sky = sunset(scale)
-  scene.background = sky
   const deck = new THREE.MeshBasicMaterial({ map: deckPaint(scale) })
-  const platform = group(scene, [0, 0, -16])
+  const platform = group(root, [0, 0, -16])
   const floor = part(platform, new THREE.PlaneGeometry(880, 1056), deck, [0, 0, 0], [-Math.PI/2, 0, 0])
   floor.userData.staticBackdrop = true
   floor.userData.staticTint = true
@@ -355,7 +354,7 @@ export function rooftop(scene: THREE.Scene, compact = false) {
   bandMats[0].userData.outline = bandMats[1].userData.outline = true
   const rimMat = new THREE.MeshLambertMaterial({ color: chimneyRim })
   rimMat.userData.outline = true
-  const chimneys = group(scene)
+  const chimneys = group(root)
   for (const side of [-1, 1]) {
     // Steel lip with an orange running light, and railings at the back.
     box([20, 23, 1066], INK, [side * 444, 5, 0])
@@ -390,7 +389,7 @@ export function rooftop(scene: THREE.Scene, compact = false) {
   const steamGeom = new THREE.SphereGeometry(1, compact ? 7 : 10, compact ? 6 : 8)
   const steamCount = compact ? 4 : 8
   const steam = Array.from({ length: steamCount }, (_, i) => {
-    const puff = part(scene, steamGeom, new THREE.MeshBasicMaterial({
+    const puff = part(root, steamGeom, new THREE.MeshBasicMaterial({
       color: '#fff7dc', transparent: true, depthWrite: false,
     }))
     return { puff, side: i % 2 ? 1 : -1 }
@@ -400,7 +399,7 @@ export function rooftop(scene: THREE.Scene, compact = false) {
   const emberHot = basic('#ff5219'), emberGold = basic('#ffdc54')
   const emberCount = compact ? 10 : 20
   const embers = Array.from({ length: emberCount }, (_, i) =>
-    part(scene, emberGeom, i % 3 ? emberGold : emberHot))
+    part(root, emberGeom, i % 3 ? emberGold : emberHot))
   function animate(t: number, heat: number) {
     deck.color.setRGB(1, 1 - heat * 0.085, 1 - heat * 0.109)
     for (const [i, { puff, side }] of steam.entries()) {
@@ -419,10 +418,5 @@ export function rooftop(scene: THREE.Scene, compact = false) {
       bit.scale.set(width, width * 2, width)
     }
   }
-  function frame(aspect: number) {
-    // Crop instead of stretching the painted sun into an oval.
-    sky.repeat.set(Math.min(1, aspect / 1.5), Math.min(1, 1.5 / aspect))
-    sky.offset.set((1 - sky.repeat.x) / 2, (1 - sky.repeat.y) * .75)
-  }
-  return { animate, frame, dispose: () => sky.dispose() }
+  return { sky, animate }
 }

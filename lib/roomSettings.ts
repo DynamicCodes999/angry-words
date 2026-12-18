@@ -1,6 +1,14 @@
+export const MAPS = ['rooftop', 'volcano', 'boardroom'] as const
+export type Arena = typeof MAPS[number]
+export const MAP_NAMES: Record<Arena, string> = {
+  rooftop: 'Rooftop', volcano: 'Volcano', boardroom: 'Boardroom',
+}
+
 export type RoomSettings = {
   public: boolean
   rated?: boolean
+  /** Leave unset to rotate through all three locations, including in older rooms. */
+  map?: Arena
   seats: number
   turnSeconds: number
   lives: number
@@ -49,11 +57,13 @@ export function readRoomSettings(input: unknown): RoomSettings | null {
   if (!input || typeof input !== 'object' || Array.isArray(input)) return null
   const keys = Object.keys(input)
   for (const key of keys) {
-    if (!BASE_KEYS.has(key) && key !== 'rated') return null
+    if (!BASE_KEYS.has(key) && key !== 'rated' && key !== 'map') return null
   }
   const settings = input as RoomSettings
   if (!Object.hasOwn(settings, 'public') || typeof settings.public !== 'boolean') return null
   if (Object.hasOwn(settings, 'rated') && typeof settings.rated !== 'boolean') return null
+  const map = Object.hasOwn(settings, 'map') ? settings.map : undefined
+  if (Object.hasOwn(settings, 'map') && (!map || !MAPS.includes(map) || settings.rated)) return null
   for (const key of Object.keys(OPTIONS) as (keyof typeof OPTIONS)[]) {
     const choices: readonly number[] = OPTIONS[key]
     if (!Object.hasOwn(settings, key) || !choices.includes(settings[key])) return null
@@ -79,6 +89,7 @@ export function readRoomSettings(input: unknown): RoomSettings | null {
   }
   return {
     public: settings.public,
+    ...(map ? { map } : {}),
     seats: settings.seats,
     turnSeconds: settings.turnSeconds,
     lives: settings.lives,

@@ -4,7 +4,8 @@ import { test } from 'node:test'
 import { Nope } from '../lib/game.ts'
 import { parsePartyMove } from '../lib/guard.ts'
 import { STYLES } from '../lib/outfit.ts'
-import { act, applyMove, catchUp, isChange, listen, toPartyView, wakeAt, type Player, type Room } from '../lib/party.ts'
+import { act, applyMove, catchUp, isChange, listen, lookAt, toPartyView, wakeAt, type Player, type Room } from '../lib/party.ts'
+import { MAPS } from '../lib/roomSettings.ts'
 
 const player = (id: string): Player => ({ id, token: id.repeat(32), name: id, out: false, left: false, solves: 0 })
 
@@ -160,6 +161,48 @@ test('rooms can be made, joined and started', async () => {
   assert.equal(started.view.status, 'playing')
   assert.ok(started.view.holder)
   assert.ok(!('token' in started.view.players[0]), 'tokens never leave the server')
+})
+
+test('the lobby previews round one for both players and rematches continue the map rotation', async () => {
+  const now = Date.now()
+  const made = await act({ type: 'create', name: 'Kim' }, now)
+  const host = made.seat!
+  const guest = await act({ type: 'join', code: host.code, name: 'Sam' }, now)
+  assert.equal(guest.view.arena, made.view.arena)
+  const first = await act({ type: 'start', ...host }, now)
+  assert.equal(first.view.round, 1)
+  assert.equal(first.view.arena, made.view.arena)
+  const end = now + first.view.turnMs!
+  const final = await lookAt(host.code, end)
+  assert.equal(final?.view.status, 'over')
+  assert.equal(final.view.arena, first.view.arena)
+
+  const next = await act({ type: 'again', ...host }, end)
+  const expected = MAPS[(MAPS.indexOf(first.view.arena) + 1) % MAPS.length]
+  assert.equal(next.view.arena, expected)
+  const rematch = await act({ type: 'start', ...host }, end)
+  assert.equal(rematch.view.arena, expected)
+  const reconnected = await lookAt(host.code, end + 1000, { id: guest.seat!.id, proofs: new Set([guest.seat!.token]) })
+  assert.equal(reconnected?.authorized, true)
+  assert.equal(reconnected.view.arena, expected)
+})
+
+test('older rooms rotate through every map once per cycle, only when the next round starts', () => {
+  const r = room()
+  const first = toPartyView(r, 0).arena
+  const seen = new Set()
+  for (let i = 0; i < MAPS.length; i++) {
+    const now = r.fuseLit + 1000
+    const current = toPartyView(r, now).arena
+    seen.add(current)
+    guess(r, r.holder!, r.answer, now)
+    const pause = toPartyView(catchUp(r, now + 5999), now + 5999)
+    assert.equal(pause.arena, current)
+    catchUp(r, now + 6000)
+    assert.equal(r.round, i + 2)
+  }
+  assert.deepEqual(seen, new Set(MAPS))
+  assert.equal(toPartyView(r, r.fuseLit).arena, first)
 })
 
 test('party moves from the browser are checked', () => {

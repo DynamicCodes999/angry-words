@@ -20,6 +20,7 @@ export function canvas3d() {
   const textures = new WeakMap<THREE.Texture, { version: number; image: ImageData }>()
   let width = 0, height = 0
   let frame: ImageData, background: ImageData | undefined
+  let backdrop: THREE.Scene['background'] = null
   let depth = new Float32Array(), outlined = new Uint8Array(), vertices = new Float32Array()
   // Cached static rooftop layer (sky + deck + rails + chimneys + baked outlines).
   let staticRgba = new Uint8ClampedArray()
@@ -361,6 +362,12 @@ export function canvas3d() {
     camera.updateMatrixWorld()
     scene.updateMatrixWorld()
     const sky = scene.background
+    // A map change can leave the frame size, camera and number of static meshes unchanged.
+    if (sky !== backdrop) {
+      backdrop = sky
+      background = undefined
+      staticValid = false
+    }
     if (!background && sky instanceof THREE.Texture) {
       const image = sky.image as HTMLCanvasElement
       ctx.drawImage(image, image.width * sky.offset.x, image.height * (1 - sky.repeat.y - sky.offset.y),

@@ -2,7 +2,7 @@ import { after } from 'next/server'
 import { getAccount } from '@/lib/auth'
 import { recordSolo } from '@/lib/activity'
 import { saveFinish } from '@/lib/social'
-import { applyMove, Nope, toView } from '@/lib/game'
+import { applyMove, Nope, OffTheme, toView } from '@/lib/game'
 import { ipOf, isFlooding, isSameOrigin, parseMove } from '@/lib/guard'
 import { countFinish, leaderboardOn } from '@/lib/leaderboard'
 import { loadGame, saveGame } from '@/lib/session'
@@ -50,6 +50,7 @@ export async function POST(request: Request) {
     }
     return reply(200, view)
   } catch (error) {
+    if (error instanceof OffTheme) return reply(422, { error: error.message, suggestion: error.suggestion })
     if (error instanceof Nope) return refuse(422, error.message)
     throw error
   }

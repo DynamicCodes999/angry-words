@@ -22,7 +22,7 @@ export default function HotHeadGuide() {
         <span>Play Hot Head <span aria-hidden="true">→</span></span>
       </a>
       <section>
-        <h2>Get your friends on the rooftop</h2>
+        <h2>Start a room</h2>
         <p>
           Each player needs a phone or computer. Enter a nickname, choose <strong>Create room</strong>,
           then tap <strong>Send the link</strong> or share the four-letter code. Friends with a code
@@ -31,6 +31,7 @@ export default function HotHeadGuide() {
         <p>
           Rooms start private. Before hitting <strong>Start game</strong>, the host can open{' '}
           <strong>Room settings</strong> to go public, set the seat count or change the clock and hearts.
+          Maps rotate each round. To stay on Rooftop, Volcano or Boardroom, select it under <strong>Map</strong>.
           For a first game, try two lives and keep the full 75 seconds per turn.
         </p>
         <p>

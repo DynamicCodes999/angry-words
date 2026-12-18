@@ -5,8 +5,8 @@ import { partyLine } from '../lib/copy.ts'
 import { candidates } from '../lib/directory.ts'
 import { Nope } from '../lib/game.ts'
 import { parsePartyMove } from '../lib/guard.ts'
-import { act, applyMove, catchUp, toPartyView, wakeAt, type Room } from '../lib/party.ts'
-import { DEFAULT_SETTINGS, OPTIONS, readRoomSettings } from '../lib/roomSettings.ts'
+import { act, applyMove, catchUp, lookAt, toPartyView, wakeAt, type Room } from '../lib/party.ts'
+import { DEFAULT_SETTINGS, MAPS, OPTIONS, ratedSettings, readRoomSettings } from '../lib/roomSettings.ts'
 import { STYLES } from '../lib/outfit.ts'
 
 const rules = { public: false, seats: 3, turnSeconds: 8, lives: 2, heartCap: 4, pointsPerHeart: 300 }
@@ -39,9 +39,28 @@ test('settings require the full set of supported choices and valid host credenti
   assert.equal(parse({ type: 'join', name: 'Kim', code, settings: rules }), null)
 })
 
+test('casual lobbies can pin a known map, while Ranked always rotates', () => {
+  const ranked = ratedSettings()
+  assert.deepEqual(parse(edit(ranked)), edit(ranked))
+  for (const map of MAPS) {
+    const settings = { ...rules, map }
+    assert.deepEqual(parse(edit(settings)), edit(settings))
+    assert.equal(parse(edit({ ...ranked, map })), null)
+  }
+  for (const map of ['auto', '', 'Volcano', 'unknown', null, 1, true, ['rooftop'], {}]) {
+    assert.equal(parse(edit({ ...rules, map })), null)
+  }
+  const room = playing()
+  room.status = 'lobby'
+  room.settings = ranked
+  assert.throws(() => applyMove(room, room.players[0], {
+    type: 'settings', code, token, settings: { ...rules, map: 'boardroom' },
+  }, 0), /Ranked/)
+})
+
 test('legacy create requests keep the outfit but cannot publish a room or choose rules', async () => {
   const create = { type: 'create', name: 'Kim', outfit: { style: 3, tone: 3, shirt: 2 } }
-  const settings = { ...rules, public: true }
+  const settings = { ...rules, public: true, map: 'boardroom' as const }
   const move = parse({ ...create, settings })
   assert.ok(move)
   assert.deepEqual(move, create)
@@ -56,7 +75,34 @@ test('legacy create requests keep the outfit but cannot publish a room or choose
   assert.deepEqual(await candidates(Date.now()), [])
   const updated = await act({ type: 'settings', ...seat, settings })
   assert.deepEqual(updated.view.settings, settings)
+  assert.equal(updated.view.arena, settings.map)
   assert.deepEqual((await candidates(Date.now())).map(room => room.code), [seat.code])
+})
+
+test('only the lobby host can pin or unpin a map and the choice survives rounds and rematches', async () => {
+  const now = Date.now()
+  const host = (await act({ type: 'create', name: 'Kim' }, now)).seat!
+  const guest = (await act({ type: 'join', code: host.code, name: 'Sam' }, now)).seat!
+  const settings = { ...rules, map: 'volcano' as const }
+  await assert.rejects(act({ type: 'settings', ...guest, settings }, now), /host/)
+  const lobby = await act({ type: 'settings', ...host, settings }, now)
+  assert.equal(lobby.view.arena, settings.map)
+  const started = await act({ type: 'start', ...host }, now)
+  assert.equal(started.view.arena, settings.map)
+  await assert.rejects(act({ type: 'settings', ...host, settings: rules }, now), /between games/)
+  const second = await lookAt(host.code, now + rules.turnSeconds * 1000 + 6000)
+  assert.equal(second?.view.round, 2)
+  assert.equal(second.view.arena, settings.map)
+
+  // Two lives each. Let three turns time out, with two intervening breaks.
+  const over = now + 3 * rules.turnSeconds * 1000 + 2 * 6000
+  const again = await act({ type: 'again', ...host }, over)
+  assert.equal(again.view.status, 'lobby')
+  assert.equal(again.view.arena, settings.map)
+  assert.deepEqual(again.view.settings, settings)
+  const auto = await act({ type: 'settings', ...host, settings: rules }, over)
+  assert.equal(auto.view.settings.map, undefined)
+  assert.notEqual(auto.view.arena, settings.map)
 })
 
 test('public joins require an opaque listing and use the same name and outfit validation as Quickplay', () => {

@@ -1,6 +1,6 @@
 import type { Outfit } from './outfit.ts'
 import type { PartyTrick, RatedSummary, RankFlex } from './rankTiers.ts'
-import type { RoomSettings } from './roomSettings.ts'
+import type { Arena, RoomSettings } from './roomSettings.ts'
 import type { TrapId } from './shop.ts'
 
 /** The faces Norm makes. */
@@ -80,6 +80,7 @@ export type PartyPlayer = {
 /** Everything a player in a Hot Head room is allowed to know. The word stays hidden until the round is over. */
 export type PartyView = {
   code: string
+  arena: Arena
   settings: RoomSettings
   status: 'lobby' | 'playing' | 'over'
   host: string

@@ -16,7 +16,7 @@ See [Firebase, Neon, Stripe and admin setup](ACCOUNTS.md). Guest games work with
 
 ## How to play
 
-You have six tries. In Daily, every guess has to fit the theme. Try WRATH, BRAWL or TAUNT. If Norm rejects a word, you keep the try. Type to replace it or use Backspace to fix a letter. Practice accepts any five-letter word in the dictionary.
+You have six tries. In Daily, every guess has to fit the theme. Try WRATH, BRAWL or TAUNT. If a real word misses the theme, Norm suggests an unused example, favoring a one-letter edit. Suggestions never use the secret answer or tile colors. Rejections cost no tries. Type to replace it or use Backspace to fix a letter. Practice accepts any five-letter word in the dictionary.
 
 **Word ideas** offers six examples from three groups each day. Pick an opener to fill the first row, edit it if you like, then press Enter. Later examples are read-only. They skip guesses you already made and never use the answer or your tile colors to choose words.
 
@@ -54,7 +54,7 @@ On two of turns three through five, Norm can bluff after a miss. He might fake a
 - When you win, he might congratulate you, demand a recount or briefly turn the winning row gray. Every color stays real on Sunday.
 - The first hint is a different useless tip each day. Ask again for a real one.
 - Rage quit has a 50% chance of forfeiting the round immediately. Otherwise the board shakes and you keep playing.
-- If you lose, you have to say sorry to Norm before you can play again.
+- After a loss, you can go straight into Practice or start the next practice word.
 - If you take too long, he nags you.
 
 Whatever Norm says, the small print under his speech bubble tells you what really happened.
@@ -88,11 +88,11 @@ Anyone can pick a listed room or choose **Quickplay** to join a waiting group. Q
 
 **Play vs. Bots** starts a casual game right away. Bots use confirmed tile colors, skip words already played and sometimes backspace mid-guess. Most turns take three to five seconds. If a bot gets stuck it runs out of time after at most eight seconds. Human turns still use the room clock. Ranked matches are always between people.
 
-You see the rooftop from behind your own character. The other players line the edges in passing order. The server checks nicknames for common profanity when players create or join a room. With **Remember my player** enabled, only an accepted nickname gets saved.
+Rooms rotate through Rooftop, Volcano and Boardroom each round, starting with the map shown in the lobby. Rematches continue the rotation. Casual hosts can pin a map in **Room settings**. The camera stays behind your character. The other players line the edges in passing order. The server checks nicknames for common profanity when players create or join a room. With **Remember my player** enabled, only an accepted nickname gets saved.
 
 Choose **Locker** beside your name or in the lobby to try eight styles, six skin tones and eight jersey colors. You can turn around in the preview. Turn on **Remember my player** in Settings to keep your pick on this device. Without it, your custom look lasts for this visit. If you skip customization, the room assigns an available style. Looks lock when play starts.
 
-Phones use smaller textures and pause the rooftop while the wardrobe is open. If WebGL2 is unavailable or the graphics context drops, the game draws the same 3D models through Canvas 2D at a lower frame rate. The player keeps their seat and can still rotate the preview. Portrait lobbies zoom in while waiting for the first friend.
+Phones use smaller textures and pause the scene while the wardrobe is open. If WebGL2 is unavailable or the graphics context drops, the game draws the same 3D models through Canvas 2D at a lower frame rate. The player keeps their seat and can still rotate the preview. Portrait lobbies zoom in while waiting for the first friend.
 
 - Everyone shares one board and one secret angry word.
 - Whoever has Norm can pass him with any five-letter word in the dictionary that nobody has tried this round. The whole room sees each letter as it's typed.

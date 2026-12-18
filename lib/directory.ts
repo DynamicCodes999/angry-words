@@ -19,10 +19,10 @@ function card(room: Room) {
   if (!listing || !settings?.public || room.status !== 'lobby' || players.length >= settings.seats) return ''
   const host = players.find(p => p.id === room.host && !p.left)
   if (!host) return ''
-  const { seats, turnSeconds, lives, heartCap, pointsPerHeart, rated } = settings
+  const { seats, turnSeconds, lives, heartCap, pointsPerHeart, rated, map } = settings
   return JSON.stringify({
     listing, code, host: host.name, count: players.length,
-    settings: { public: true, ...(rated ? { rated: true } : {}), seats, turnSeconds, lives, heartCap, pointsPerHeart },
+    settings: { public: true, ...(rated ? { rated: true } : {}), ...(map ? { map } : {}), seats, turnSeconds, lives, heartCap, pointsPerHeart },
     ...(rated ? { rating: matchRating(players) } : {}),
   } satisfies Candidate)
 }

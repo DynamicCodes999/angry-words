@@ -30,14 +30,12 @@ type Props = {
   calls: Calls
   record: string
   onAgain: () => void
-  onNoApology: () => void
   busy: boolean
 }
 
-export function Results({ view, tally, rageQuits, calls, record, onAgain, onNoApology, busy }: Props) {
+export function Results({ view, tally, rageQuits, calls, record, onAgain, busy }: Props) {
   const [copied, setCopied] = useState(false)
   const [manual, setManual] = useState('')
-  const [owesApology, setOwesApology] = useState(false)
   const actions = useRef<HTMLDivElement>(null)
   const persistShop = useShopPersistence()
   const { progress, persist } = useGoalProgress(view.day)
@@ -96,13 +94,6 @@ export function Results({ view, tally, rageQuits, calls, record, onAgain, onNoAp
     }
   }
 
-  /** Losers have to say sorry before they get another word. */
-  function again() {
-    if (view.status === 'won' || owesApology) return onAgain()
-    setOwesApology(true)
-    onNoApology()
-  }
-
   return (
     <section className="results" aria-label="Results" data-outcome={view.status}>
       <div className="receipt">
@@ -115,8 +106,8 @@ export function Results({ view, tally, rageQuits, calls, record, onAgain, onNoAp
       {view.wild && <p className="wild-reveal">Your wild letter was <strong>{view.wild.toUpperCase()}</strong>.</p>}
       {record && <strong className="bluff-record">{record}</strong>}
       <div className="actions" ref={actions}>
-        <button type="button" className="primary" onClick={again} disabled={busy}>
-          {owesApology ? 'Sorry, Norm' : view.daily ? 'Play practice' : 'Next word'}
+        <button type="button" className="primary" onClick={onAgain} disabled={busy}>
+          {view.daily ? 'Play practice' : 'Next word'}
         </button>
         <button type="button" onClick={share} aria-live="polite">
           <Mark name={copied ? 'check' : 'share'} />{copied ? 'Copied!' : 'Share'}
@@ -238,7 +229,6 @@ function resultText(view: View, calls: Calls, rageQuits: number, record: string,
   const grid = view.rows.map(({ marks, lies }) => marks.map((m, i) => SQUARES[lies.some(({ at }) => at === i) ? 'lie' : m]).join(''))
   const tail: string[] = []
   if (!drama && record) tail.push(record)
-  if (view.status === 'lost') tail.push('I had to say sorry to Norm.')
   return [
     `${name} ${tries}/6 · ${points(heat)} Heat${event ? ` (${event.name})` : ''}`,
     ...(drama ? [drama] : []),

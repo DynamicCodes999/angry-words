@@ -1,7 +1,7 @@
 'use client'
 
 import { useId, useRef, useState } from 'react'
-import { formatTurnTime, HEART_POINTS, OPTIONS, type RoomSettings } from '@/lib/roomSettings'
+import { formatTurnTime, HEART_POINTS, MAP_NAMES, MAPS, OPTIONS, type RoomSettings } from '@/lib/roomSettings'
 import { Mark } from './Menu'
 
 type Props = {
@@ -17,7 +17,7 @@ const rules = [
   ['turnSeconds', 'Turn time'],
   ['seats', 'Seats'],
   ['heartCap', 'Heart cap'],
-  ['pointsPerHeart', 'Heat per heart'],
+  ['pointsPerHeart', 'Points per heart'],
 ] as const
 
 function Sliders() {
@@ -62,6 +62,28 @@ export function RoomSettingsButton({ settings, count, onSave, busy, error }: Pro
     else setFailed(true)
   }
 
+  const fields = rules.map(([key, label]) => {
+    const value = current[key]
+    const options: readonly number[] = OPTIONS[key]
+    const allowed = key === 'seats' ? options.filter(n => n >= count) : options
+    const lower = allowed.findLast(n => n < value)
+    const higher = allowed.find(n => n > value)
+    return (
+      <div className="rule-row" key={key}>
+        <dt>{label}</dt>
+        <dd>
+          {onSave && <button type="button" aria-label={`Decrease ${label.toLowerCase()}`} disabled={busy || lower === undefined}
+            onClick={() => lower !== undefined && change({ ...current, [key]: lower })}><Mark name="back" /></button>}
+          <strong aria-live="polite" aria-atomic="true">
+            <span className="sr-only">{label} </span>{key === 'turnSeconds' ? formatTurnTime(value) : value}
+          </strong>
+          {onSave && <button type="button" aria-label={`Increase ${label.toLowerCase()}`} disabled={busy || higher === undefined}
+            onClick={() => higher !== undefined && change({ ...current, [key]: higher })}><Mark name="arrow" /></button>}
+        </dd>
+      </div>
+    )
+  })
+
   return (
     <>
       <button type="button" className="link room-settings-trigger" disabled={busy} onClick={open} aria-haspopup="dialog">
@@ -86,37 +108,33 @@ export function RoomSettingsButton({ settings, count, onSave, busy, error }: Pro
           {current.public ? 'Public rooms show the host’s nickname and rules. Anyone can join.' : 'Only players with the code or link can join.'}
         </p>
         <dl>
-          {rules.map(([key, label]) => {
-            const value = current[key]
-            const options: readonly number[] = OPTIONS[key]
-            const allowed = key === 'seats' ? options.filter(n => n >= count) : options
-            const lower = allowed.findLast(n => n < value)
-            const higher = allowed.find(n => n > value)
-            return (
-              <div className="rule-row" key={key}>
-                <dt>{label}</dt>
-                <dd>
-                  {onSave && <button type="button" aria-label={`Decrease ${label.toLowerCase()}`} disabled={busy || lower === undefined}
-                    onClick={() => lower !== undefined && change({ ...current, [key]: lower })}><Mark name="back" /></button>}
-                  <strong aria-live="polite" aria-atomic="true">
-                    <span className="sr-only">{label} </span>{key === 'turnSeconds' ? formatTurnTime(value) : value}
-                  </strong>
-                  {onSave && <button type="button" aria-label={`Increase ${label.toLowerCase()}`} disabled={busy || higher === undefined}
-                    onClick={() => higher !== undefined && change({ ...current, [key]: higher })}><Mark name="arrow" /></button>}
-                </dd>
-              </div>
-            )
-          })}
+          <div className="rule-row">
+            <dt>Map</dt>
+            <dd>
+              {onSave ? (
+                <select aria-label="Map" value={current.map ?? ''} disabled={busy}
+                  onChange={e => change({ ...current, map: MAPS.find(map => map === e.target.value) })}>
+                  <option value="">Rotate each round</option>
+                  {MAPS.map(map => <option key={map} value={map}>{MAP_NAMES[map]}</option>)}
+                </select>
+              ) : (current.map ? MAP_NAMES[current.map] : 'Rotate each round')}
+            </dd>
+          </div>
+          {fields.slice(0, 3)}
         </dl>
-        <p className="heart-info">
-          <svg aria-hidden="true" viewBox="0 0 26 24"><path d="M13 22Q1 14 1 8C1 1 9-1 13 6C18-1 25 2 25 8Q25 14 13 22Z" stroke="currentColor" strokeWidth="2" fill="#ef4533" /><path d="M5 8Q5 5 8 5" stroke="white" strokeWidth="2" fill="none" strokeLinecap="round" /></svg>
-          <span>
-            {HEART_POINTS.pass} Heat for a pass, {HEART_POINTS.angry} for an angry pass or {HEART_POINTS.solve} for a solve.
-            {' '}{current.heartCap === 1
-              ? 'A one‑heart cap turns off extra lives.'
-              : 'You only earn Heat below the heart cap.'}
-          </span>
-        </p>
+        <details className="extra-lives">
+          <summary>Extra lives</summary>
+          <dl>{fields.slice(3)}</dl>
+          <p className="heart-info">
+            <svg aria-hidden="true" viewBox="0 0 26 24"><path d="M13 22Q1 14 1 8C1 1 9-1 13 6C18-1 25 2 25 8Q25 14 13 22Z" stroke="currentColor" strokeWidth="2" fill="#ef4533" /><path d="M5 8Q5 5 8 5" stroke="white" strokeWidth="2" fill="none" strokeLinecap="round" /></svg>
+            <span>
+              {HEART_POINTS.pass} points for a pass, {HEART_POINTS.angry} for an angry pass or {HEART_POINTS.solve} for a solve.
+              {' '}{current.heartCap === 1
+                ? 'A one‑heart cap turns off extra lives.'
+                : 'You only earn points below the heart cap.'}
+            </span>
+          </p>
+        </details>
         {crowded && <p role="alert">You need at least {count} seats for everyone here.</p>}
         {failed && <p role="alert">{error || 'Couldn’t save the room settings. Try again.'}</p>}
         <button type="button" className="primary" disabled={!!onSave && (busy || crowded)}

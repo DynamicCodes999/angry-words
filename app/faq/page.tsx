@@ -36,7 +36,7 @@ const FAQS = [
   },
   {
     q: 'What can I spend Heat on?',
-    a: 'Spend Heat on outfits, rooftop traps and power-ups. A Truth Lens exposes a hidden lie. Truth Serum keeps Norm honest for two guesses in Daily or Practice, or three turns in Casual Hot Head. A Prank Shield cancels a typing trick.',
+    a: 'Spend Heat on outfits, Hot Head traps and power-ups. A Truth Lens exposes a hidden lie. Truth Serum keeps Norm honest for two guesses in Daily or Practice, or three turns in Casual Hot Head. A Prank Shield cancels a typing trick.',
   },
   {
     q: 'How do I play Angry Words with friends?',

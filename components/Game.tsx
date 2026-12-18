@@ -306,7 +306,11 @@ export function Game({ start, initialMenu }: { start: View; initialMenu?: boolea
         setInvalid((n) => n + 1)
       }
       const ideas = view.daily && move.type === 'guess' && response.status === 422
-      complain({ says: result.error, means: ideas ? 'No try lost. Tap Word ideas if you’re stuck.' : "That didn't use up a guess." })
+      if (ideas && result.suggestion) {
+        complain({ says: result.suggestion, means: `${result.error} No try lost.` })
+      } else {
+        complain({ says: result.error, means: ideas ? 'No try lost. Tap Word ideas if you’re stuck.' : "That didn't use up a guess." })
+      }
     } catch {
       complain(copy.NO_WIFI)
     } finally {
@@ -498,7 +502,7 @@ export function Game({ start, initialMenu }: { start: View; initialMenu?: boolea
     sound.caught()
     setView(next)
     setSpotlight('lie')
-    setLine({ says: 'hey! no peeking under my tiles!!', means: 'Truth lens exposed Norm’s hidden lie.', look: 'mad' })
+    setLine({ says: 'that was a good lie, too.', means: 'Truth lens exposed Norm’s hidden lie.', look: 'mad' })
   }
 
   async function useTruthSerum() {
@@ -508,7 +512,7 @@ export function Game({ start, initialMenu }: { start: View; initialMenu?: boolea
     consumePowerup('serum', persistShop)
     sound.caught()
     setView(next)
-    setLine({ says: 'blegh! okay fine, no lies for 2 guesses!!', means: 'Truth serum turned off Norm’s lies for your next 2 guesses.', look: 'mad' })
+    setLine({ says: 'two honest guesses. that’s all you get.', means: 'Truth Serum is active for two guesses.', look: 'mad' })
   }
 
   function usePrankShield() {
@@ -616,7 +620,6 @@ export function Game({ start, initialMenu }: { start: View; initialMenu?: boolea
             calls={calls}
             record={callRecord(view.rows, calls)}
             onAgain={playAgain}
-            onNoApology={() => { sound.nope(); setLine(copy.NO_APOLOGY) }}
             busy={busy}
           />
         ) : scene?.effect === 'win' ? (

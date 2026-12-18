@@ -405,6 +405,7 @@
 }
 
 .party .tag[data-hearts]::before { content: attr(data-hearts) ' ' }
+.party .tag[data-compact][data-hearts]::before { display: block; text-align: center; line-height: 1 }
 .party .tag[data-streak] { border-color: #d43818; box-shadow: 0 2px #d43818 }
 .party .tag[data-rating]::after {
   content: ' · ' attr(data-rating);

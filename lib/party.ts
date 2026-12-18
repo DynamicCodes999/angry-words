@@ -11,7 +11,7 @@ import { preset, type Outfit } from './outfit.ts'
 import { getRankSnapshot, prepareRatedSettlement, type RankSnapshot } from './ranking.ts'
 import { matchRating, rankedTurnSeconds, STARTING_RATING, trickTierFor, type PartyTrick, type RatedSummary, type RankFlex } from './rankTiers.ts'
 import { hasRedis, redis, redisOrDev, subscribe } from './redis.ts'
-import { DEFAULT_SETTINGS, HEART_POINTS, ratedSettings, type RoomSettings } from './roomSettings.ts'
+import { DEFAULT_SETTINGS, HEART_POINTS, MAPS, ratedSettings, type RoomSettings } from './roomSettings.ts'
 import { roll } from './secret.ts'
 import { RANKED_TRAPS, type TrapId } from './shop.ts'
 import { BOT_CLOCK, DUCK, type Draft, type PartyMove, type PartyView, type Seat } from './types.ts'
@@ -66,6 +66,7 @@ export type RatingContext = {
 /** A room as the server keeps it. Anything random comes from `seed`, so every request works out the same fuse. */
 export type Room = {
   code: string
+  mapStart?: number
   settings?: RoomSettings
   listing?: string
   seed: string
@@ -482,6 +483,8 @@ export function applyMove(room: Room, player: Player, move: Exclude<PartyMove, {
       room.players = room.players.filter((p) => !p.left).map((p) => ({
         ...p, out: false, solves: 0, passes: 0, lives: settings.lives, points: 0, outOrder: undefined,
       }))
+      // Continue the rotation on a rematch even though the round number resets.
+      room.mapStart = (MAPS.indexOf(arenaFor(room)) + 1) % MAPS.length
       // A new seed deals new words and new fuses, so the next game starts over at round 1.
       Object.assign(room, { status: 'lobby', seed: randomUUID(), round: 0, guesses: [], holder: null, ended: null, heckle: null, winner: null })
       return
@@ -872,6 +875,7 @@ export function toPartyView(room: Room, now: number): PartyView {
 
   return {
     code: room.code,
+    arena: arenaFor(room),
     settings: effectiveSettings,
     status: room.status,
     host: room.host,
@@ -912,6 +916,12 @@ export function toPartyView(room: Room, now: number): PartyView {
     ...(room.ratedResult ? { ratedResult: room.ratedResult } : {}),
     ...(room.status === 'lobby' && room.botFillAt ? { botFillInMs: Math.max(0, room.botFillAt - now) } : {}),
   }
+}
+
+/** The lobby previews the first round. Corrections and reconnects never reroll a map. */
+function arenaFor(room: Room) {
+  const start = room.mapStart ?? parseInt(room.code, 36)
+  return room.settings?.map ?? MAPS[(start + Math.max(0, room.round - 1)) % MAPS.length]
 }
 
 function newRoom(code: string, host: Player, settings: RoomSettings = { ...DEFAULT_SETTINGS }): Room {

@@ -36,7 +36,7 @@ export const pages = {
   },
   '/shop': {
     title: 'Conrad’s Legit Shop – Gear, Traps & Power-Ups | Angry Words',
-    description: 'Spend the Heat you earn in Angry Words on Hot Head outfits, traps for the rooftop and Daily power-ups like Truth Lens and Prank Shield.',
+    description: 'Spend the Heat you earn in Angry Words on Hot Head outfits, traps for your next match and Daily power-ups like Truth Lens and Prank Shield.',
   },
   '/locker': {
     title: 'Player Locker – Hot Head Outfits & Streak Rewards | Angry Words',

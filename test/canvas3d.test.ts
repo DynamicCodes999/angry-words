@@ -212,3 +212,25 @@ test('batchStatic merges matching static sibling meshes and keeps mirrored meshe
   assert.equal(merged.material, mat)
   assert.equal(merged.layers.mask, mirrored.layers.mask)
 })
+
+test('a new map replaces the software sky and deck even with the same camera and mesh count', t => {
+  const output = surface(t)
+  const scene = new THREE.Scene()
+  const camera = new THREE.OrthographicCamera(-1, 1, 1, -1, 0.1, 20)
+  camera.position.z = 3
+  output.resize(8, 8)
+  for (const channel of [0, 2]) {
+    const sky = new Uint8ClampedArray(8 * 8 * 4)
+    for (let i = 0; i < sky.length; i += 4) {
+      sky[i + channel] = 255
+      sky[i + 3] = 255
+    }
+    scene.background = new THREE.Texture({ width: 8, height: 8, data: sky } as ImageData)
+    const deck = new THREE.Mesh(new THREE.PlaneGeometry(), new THREE.MeshBasicMaterial({ color: channel ? 'white' : 'black' }))
+    deck.userData.staticBackdrop = true
+    scene.clear().add(deck)
+    output.render(scene, camera)
+    assert.deepEqual(output.pixel(0, 0), [...sky.slice(0, 4)])
+    assert.deepEqual(output.pixel(4, 4), channel ? [255, 255, 255, 255] : [0, 0, 0, 255])
+  }
+})

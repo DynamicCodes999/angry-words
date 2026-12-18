@@ -126,3 +126,22 @@ dialog.room-settings {
   .room-settings dl { margin-top: 5px }
   .room-settings .rule-row { padding: 5px 0 8px }
 }
+
+.room-settings select {
+  color: var(--ink);
+  font: 700 1em var(--handwritten), sans-serif;
+  background-color: #fff;
+  border: 2px solid var(--ink);
+  border-radius: var(--wobble-small);
+  padding: 0 8px;
+  min-height: 44px;
+  max-width: 61vw;
+  cursor: pointer;
+}
+
+.room-settings .extra-lives summary {
+  padding-block: 12px;
+  min-height: 44px;
+  font-weight: 700;
+  cursor: pointer;
+}
