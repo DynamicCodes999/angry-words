@@ -1,0 +1,91 @@
+.game-guide .policy-tools { flex-wrap: nowrap }
+.game-guide .policy-tools nav {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 0 9px;
+  font-size: clamp(13px, 3.2vw, 16px);
+  font-weight: 600;
+  color: #775c45;
+}
+.game-guide .policy-tools nav a {
+  display: inline-flex;
+  align-items: center;
+  min-height: 38px;
+  font-weight: 800;
+  color: var(--ink);
+  text-underline-offset: 3px;
+}
+.game-guide a:hover { color: #a32116 }
+.game-guide .instagram-button { flex-shrink: 0; width: 40px; height: 40px; justify-content: center }
+.game-guide header {
+  display: grid;
+  grid-template-columns: 1fr auto;
+  gap: 14px;
+  align-items: center;
+  margin-block: clamp(20px, 4vw, 34px);
+}
+.game-guide header img { width: clamp(59px, 14vw, 88px); height: auto; rotate: 7deg }
+.game-guide header h1 {
+  font-size: clamp(28px, 6.5vw, 49px);
+  text-wrap: balance;
+  letter-spacing: -.035em;
+  line-height: 1.12;
+  rotate: -1deg;
+}
+.game-guide header p { grid-column: 1 / -1; text-wrap: pretty }
+.game-guide article p { text-wrap: pretty }
+.guide-rooftop {
+  display: block;
+  position: relative;
+}
+.guide-rooftop img {
+  display: block;
+  width: 100%;
+  height: auto;
+  border: 2px solid var(--ink);
+  border-radius: var(--wobble-small);
+}
+.guide-rooftop > span {
+  position: absolute;
+  right: 3%;
+  bottom: 5%;
+  padding: 6px 12px;
+  color: var(--ink);
+  background: #ffd34b;
+  border: 2px solid var(--ink);
+  border-radius: var(--wobble-small);
+  box-shadow: 1px 3px var(--ink);
+  font-weight: 800;
+  font-size: clamp(14px, 3vw, 19px);
+}
+.guide-rooftop:hover > span { background: #ffe797 }
+.game-guide article section + section { border-top: 2px dashed #e0cdb2; padding-top: 1.4em }
+.game-guide .guide-links {
+  margin-top: 2em;
+  padding-top: 1.4em;
+  border-top: 2px dashed #dacdb6;
+  display: flex;
+  align-items: center;
+  gap: 10px 24px;
+  flex-wrap: wrap;
+}
+.guide-links a { display: inline-flex; align-items: center; min-height: 42px; text-underline-offset: 4px; font-weight: 700 }
+.guide-links .guide-play {
+  gap: 16px;
+  padding: 7px 18px;
+  text-decoration: none;
+  color: white;
+  background: var(--red);
+  border: 2px solid var(--ink);
+  border-radius: var(--wobble-small);
+  box-shadow: 1px 4px var(--ink);
+  font-size: 19px;
+  font-weight: 800;
+}
+.guide-links .guide-play:hover { background: #b92318; color: white }
+.guide-links .guide-play:active { translate: 0 2px; box-shadow: 1px 2px var(--ink) }
+@media (max-width: 550px) {
+  .game-guide .guide-links { justify-content: center; font-size: 15px; column-gap: 18px }
+  .guide-links .guide-play { width: 100%; justify-content: center; min-height: 50px }
+}

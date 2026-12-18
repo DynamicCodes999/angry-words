@@ -1,16 +1,10 @@
-import type { Metadata } from 'next'
+import { pageMetadata } from '@/lib/seo'
 import { headers } from 'next/headers'
 import { InstagramButton } from '@/components/InstagramButton'
 import { PrivacyButton } from '@/components/Privacy'
 import './privacy.css'
 
-export const metadata: Metadata = {
-  title: 'Privacy Policy',
-  description: 'What Angry Words saves, what other players can see in Hot Head, and how to change your privacy settings.',
-  alternates: {
-    canonical: '/privacy',
-  },
-}
+export const metadata = pageMetadata('/privacy')
 
 // Only publish a single mailbox. Exclude URL parameters and encoded mail headers.
 function contactEmail() {

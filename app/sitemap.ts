@@ -1,42 +1,7 @@
 import type { MetadataRoute } from 'next'
-
-const origin = process.env.APP_ORIGIN?.trim()
-const site = origin && URL.canParse(origin) && new URL(origin).protocol === 'https:'
-  ? new URL(origin).origin
-  : 'https://angrywords.io'
+import { publicPaths, site } from '../lib/seo.ts'
 
 export default function sitemap(): MetadataRoute.Sitemap {
-  const lastModified = new Date()
-  return [
-    {
-      url: site,
-      lastModified,
-      changeFrequency: 'daily',
-      priority: 1.0,
-    },
-    {
-      url: `${site}/party`,
-      lastModified,
-      changeFrequency: 'daily',
-      priority: 0.9,
-    },
-    {
-      url: `${site}/shop`,
-      lastModified,
-      changeFrequency: 'weekly',
-      priority: 0.8,
-    },
-    {
-      url: `${site}/faq`,
-      lastModified,
-      changeFrequency: 'weekly',
-      priority: 0.85,
-    },
-    {
-      url: `${site}/privacy`,
-      lastModified,
-      changeFrequency: 'monthly',
-      priority: 0.3,
-    },
-  ]
+  // A build is not a content change. Omit lastmod until we track revisions by page.
+  return publicPaths.map(path => ({ url: site + path }))
 }

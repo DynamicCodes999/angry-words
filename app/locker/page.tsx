@@ -1,14 +1,8 @@
-import type { Metadata } from 'next'
+import { pageMetadata } from '@/lib/seo'
 import { LockerPage, type LockerTab } from '@/components/LockerPage'
 import './locker-page.css'
 
-export const metadata: Metadata = {
-  title: 'Player Locker · Customize Your 3D Character',
-  description: 'Customize your 3D Hot Head character, pick your 3-trap loadout, and equip Daily streak rewards and Conrad’s Legit Shop cosmetics.',
-  alternates: {
-    canonical: '/locker',
-  },
-}
+export const metadata = pageMetadata('/locker')
 
 type Props = { searchParams: Promise<{ from?: string | string[]; tab?: string | string[] }> }
 

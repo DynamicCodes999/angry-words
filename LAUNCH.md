@@ -116,3 +116,11 @@ Use the unit names in AdSense Reports to compare each position. The desktop rail
 | [48–59s](https://www.youtube.com/watch?v=eC195V8nkiQ&t=48s) | The developer allegedly tests the loss timing to increase acceptance of the offer. |
 
 A fair experiment for Angry Words is to vary **where an ad appears** while holding the puzzle, scoring, tricks and fuse rules constant. If the account later qualifies for [Google's HTML5 Ad Placement API](https://developers.google.com/ad-placement), one optional experiment would be a player-requested video for a cosmetic item after a match. Keep practice, rematches and the next Daily free to start.
+
+## Search visibility
+
+The eight public URLs come from `lib/seo.ts`. Keep `APP_ORIGIN` pointed at the public HTTPS domain. After changing domains, confirm that the canonical links, share images and [sitemap](https://angrywords.io/sitemap.xml) all use the same host. Leave menu, invitation and tab parameters out of the sitemap. Keep personal pages out of search with `noindex`. [Google needs to fetch those pages to see that directive](https://developers.google.com/search/docs/crawling-indexing/block-indexing).
+
+After publishing a new public page, check it in a signed-out browser and confirm its links work. In [Google Search Console](https://search.google.com/search-console), select the Angry Words property. In **Sitemaps**, submit `sitemap.xml` if it isn't already listed. Use [URL Inspection](https://developers.google.com/search/docs/crawling-indexing/ask-google-to-recrawl) to test the live page, then compare Google's selected canonical with the one the page declares after Google crawls it. [Bing Webmaster Tools](https://www.bing.com/webmasters/) accepts the same sitemap.
+
+In **Performance → Search results**, filter by page. Compare clicks, impressions and click-through rates for the Daily game, Hot Head and each guide over full weeks. Check queries that don't include the brand name separately. If people find the word finder but can't find a useful example, improve the examples on that page. Keep the playable board clear.

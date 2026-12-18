@@ -45,6 +45,9 @@ export function WordIdeas({ day, used, disabled, onPick }: Props) {
             </div>
           </section>
         ))}
+        <p><a href="/five-letter-angry-words" target="_blank" rel="noreferrer">
+          Browse all 45 word ideas<span className="sr-only"> (opens in a new tab)</span>
+        </a></p>
         {!firstRow && <form method="dialog"><button type="submit" className="primary">Back to board</button></form>}
       </dialog>
     </>

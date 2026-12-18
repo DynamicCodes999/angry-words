@@ -40,7 +40,7 @@ export function Welcome({ day, tally, onPlay, resume }: Props) {
       <Cover />
       <div className="choices">
         <GameTitle />
-        <p className="intro">{greeting ?? 'Six tries to guess an angry five-letter word.'}</p>
+        <p className="intro">{greeting ?? 'Guess the angry five-letter word in six tries. Watch for Norm’s lies.'}</p>
         <div className="menu">
           <button type="button" className="primary command" onClick={onPlay}>
             <Mark name="play" />

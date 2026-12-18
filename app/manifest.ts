@@ -5,7 +5,9 @@ export default function manifest(): MetadataRoute.Manifest {
   return {
     name: 'Angry Words',
     short_name: 'Angry Words',
-    description: 'Guess the angry word in six tries. Norm lies to you the whole time.',
+    description: 'Play the daily five-letter word puzzle or pass Norm to friends in Hot Head.',
+    lang: 'en',
+    categories: ['games'],
     start_url: '/',
     display: 'standalone',
     background_color: '#ffffff',

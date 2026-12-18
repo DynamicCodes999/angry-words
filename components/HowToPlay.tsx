@@ -83,6 +83,12 @@ export function HowToPlay({ menu = false, party = false }: { menu?: boolean; par
             </ul>
           </details>
         </>}
+        <p>
+          <a href={party ? '/hot-head-guide' : '/five-letter-angry-words'} target="_blank" rel="noreferrer">
+            {party ? 'Hot Head rules and strategy' : 'Find a five-letter angry word'}
+            <span className="sr-only"> (opens in a new tab)</span>
+          </a>
+        </p>
         <form method="dialog"><button className="primary">Got it</button></form>
         {!party && <details className="about">
           <summary>Where this came from</summary>
