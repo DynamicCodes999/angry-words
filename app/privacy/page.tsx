@@ -37,7 +37,7 @@ export default async function PrivacyPage() {
         <article>
           <div className="policy-title">
             <h1>Privacy policy</h1>
-            <p>Effective <time dateTime="2026-12-12">December 12, 2026</time></p>
+            <p>Updated <time dateTime="2026-12-18">December 18, 2026</time></p>
             <Lock />
           </div>
           <p className="policy-intro">
@@ -49,13 +49,19 @@ export default async function PrivacyPage() {
             <h2>Daily and practice</h2>
             <p>
               Our server checks your guesses and handles hints. To restore your board, we keep the puzzle,
-              guesses and hint status in an essential encrypted cookie called <code>__Host-angry</code>.
+              guesses, hint status and number of correct Daily bluff calls in an essential encrypted cookie called <code>__Host-angry</code>.
               It expires <strong>24 hours after your last saved move</strong>. The daily puzzle changes at midnight UTC.
             </p>
             <p>
-              The daily leaderboard counts wins by number of guesses and shows how many players lost.
+              The Daily leaderboard counts wins by number of guesses and losses on completed boards.
               To count one result per IP address per day, we keep a daily hash of that address for two days.
-              We keep the totals for 30 days. The leaderboard shows no names.
+              We keep win and loss totals for 30 days. The leaderboard shows no names.
+            </p>
+            <p>
+              When you reveal a row, we check any tile you picked against Norm’s bluff.
+              We count how many finished Daily games used each word and how many caught a lie on every bluff row.
+              We store these totals separately from the daily hash for up to 48 hours.
+              After 10 games, you can compare your own guesses with today’s results.
             </p>
           </section>
 

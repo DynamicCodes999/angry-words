@@ -1,5 +1,5 @@
-import { memo } from 'react'
-import { HECKLES } from '@/lib/copy'
+import { memo, useState } from 'react'
+import { HAZARDS, HECKLES } from '@/lib/copy'
 import { effectiveLoadout, RANKED_TRAPS, trapById, type TrapId } from '@/lib/shop'
 import { DUCK, type PartyView } from '@/lib/types'
 
@@ -79,6 +79,7 @@ type Props = {
   equippedTrap: TrapId
   trapLoadout?: TrapId[]
   onThrow: (line: number, trap?: TrapId) => void
+  onMapAction: () => void
   out: boolean
 }
 
@@ -91,65 +92,66 @@ type Slot =
   | { kind: 'throw'; index: number; label: string; help: string }
   | { kind: 'trap'; id: TrapId; label: string; help: string }
 
-export const Heckles = memo(function Heckles({ view, me, busy, equippedTrap, trapLoadout, onThrow, out }: Props) {
+export const Heckles = memo(function Heckles({ view, me, busy, equippedTrap, trapLoadout, onThrow, onMapAction, out }: Props) {
+  const [helpFor, setHelpFor] = useState<string>()
   const rated = !!view.settings.rated
   const rawLoadout = trapLoadout && trapLoadout.length > 0 ? trapLoadout : [equippedTrap]
   const activeTraps = effectiveLoadout(rawLoadout, rated)
   const hadBannedTrap = rated && rawLoadout.some(id => !RANKED_TRAPS.has(id))
-  const armed = view.duck?.phase === 'armed'
+  const armed = view.duck?.phase === 'armed' || !!view.mapAction
   const usedMine = Boolean(view.usedTraps?.includes(me))
+  const mapReady = !rated && !armed && (out ? !view.usedRevenge?.includes(me) : !usedMine)
+  const hazard = HAZARDS[view.arena]
+  const cooling = busy || !!view.heckle || view.mapCooldown
   const period = rated ? 'round' : 'word'
 
   const slots: Slot[] = []
-  if (!usedMine && activeTraps.length >= 3) {
-    for (const id of activeTraps.slice(0, 3)) {
-      const meta = trapById(id)
-      slots.push({
-        kind: 'trap',
-        id,
-        label: armed ? 'Trap set' : meta.name,
-        help: `${meta.blurb} (Pick 1 trap per ${period}.)`,
-      })
-    }
-  } else if (!usedMine && activeTraps.length === 2) {
-    slots.push({ kind: 'throw', index: 0, label: HECKLES[0].item, help: THROW_HELP[0] })
-    for (const id of activeTraps) {
-      const meta = trapById(id)
-      slots.push({
-        kind: 'trap',
-        id,
-        label: armed ? 'Trap set' : meta.name,
-        help: `${meta.blurb} (Pick 1 trap per ${period}.)`,
-      })
-    }
-  } else {
-    slots.push({ kind: 'throw', index: 0, label: HECKLES[0].item, help: THROW_HELP[0] })
-    slots.push({ kind: 'throw', index: 1, label: HECKLES[1].item, help: THROW_HELP[1] })
-    const primary = activeTraps[0]
-    const meta = trapById(primary)
+  // Keep the harmless throws available while the room is already trapped.
+  const choices = armed || usedMine ? activeTraps.slice(0, 1) : activeTraps.slice(0, 3)
+  for (let i = 0; i < 3 - choices.length; i++) {
+    slots.push({ kind: 'throw', index: i, label: HECKLES[i].item, help: THROW_HELP[i] })
+  }
+  for (const id of choices) {
+    const meta = trapById(id)
     slots.push({
       kind: 'trap',
-      id: primary,
+      id,
       label: usedMine ? 'Trap used' : armed ? 'Trap set' : meta.name,
       help: hadBannedTrap
-        ? `Casual-only traps are off in Ranked, so ${meta.name} is active: ${meta.blurb}`
+        ? `Casual-only traps are off in Ranked. ${meta.name} is available. ${meta.blurb}`
         : `${meta.blurb} (1 trap per ${period}.)`,
     })
   }
 
-  const prompt = armed
-    ? `${trapById(view.duck?.kind ?? 'duck').name} set!`
-    : view.heckle
-      ? 'Let him catch his breath…'
-      : !usedMine
-        ? (activeTraps.length > 1 ? `Pick a trap to drop! (1 per ${period})` : `Drop your ${trapById(activeTraps[0]).name.toLowerCase()}!`)
-        : out
-          ? 'You’re out. Get even!'
-          : 'Throw something at Norm!'
+  let prompt = 'Throw something at Norm!'
+  if (view.heckle || view.mapCooldown) prompt = 'Let him catch his breath…'
+  else if (view.duck?.phase === 'armed') prompt = `${trapById(view.duck.kind ?? 'duck').name} set!`
+  else if (!view.mapAction && !usedMine) {
+    prompt = activeTraps.length > 1 ? `Pick a trap to drop! (1 per ${period})` : `Drop your ${trapById(activeTraps[0]).name.toLowerCase()}!`
+  } else if (out && !view.mapAction) prompt = 'You’re out. Get even!'
 
   return (
     <div className="heckles" role="group" aria-label="Throws and traps">
-      <p>{prompt}</p>
+      {mapReady ? (
+        <button
+          type="button"
+          className="hazard"
+          data-revenge={out || undefined}
+          disabled={cooling}
+          onClick={onMapAction}
+        >
+          <svg aria-hidden="true" viewBox="0 0 32 32" fill="none" stroke="currentColor" strokeWidth="2.6" strokeLinejoin="round" strokeLinecap="round">
+            {view.arena === 'rooftop'
+              ? <path d="M3 14h15c7 0 7-12 0-10q-3 1-3 4M2 19h24c5 0 5-8 0-8M8 24h10q6 1 3 5-3 2-5-1" />
+              : view.arena === 'volcano'
+                ? <path d="m2 28 9-16h10l9 16ZM5 23l7-4 4 3 4-5 6 4M16 7V2m6 6 4-4M9 8 5 4" />
+                : <path d="M6 21H2V10h28v11h-4M8 10V3h16v7M8 17h16v12H8zM13 22h6m-6 3h6" />}
+          </svg>
+          {out ? 'Revenge' : hazard.name}
+          <span>{hazard.effect}</span>
+          <span className="sr-only">{out ? 'Once per match' : 'Uses your trap for this word'}</span>
+        </button>
+      ) : <p>{prompt}</p>}
       {slots.map((slot) => {
         const isTrap = slot.kind === 'trap'
         const key = isTrap ? `trap:${slot.id}` : `throw:${slot.index}`
@@ -158,18 +160,29 @@ export const Heckles = memo(function Heckles({ view, me, busy, equippedTrap, tra
             <button
               type="button"
               onClick={() => onThrow(isTrap ? DUCK : slot.index, isTrap ? slot.id : undefined)}
-              className={isTrap ? 'duck-trap' : undefined}
-              disabled={busy || !!view.heckle || (isTrap && (usedMine || armed))}
+              className={isTrap ? 'throw-item duck-trap' : 'throw-item'}
+              disabled={cooling || (isTrap && (usedMine || armed))}
             >
               <svg aria-hidden="true" viewBox="0 0 64 64" fill="none" stroke="currentColor" strokeWidth="3.2" strokeLinejoin="round" strokeLinecap="round">
                 {isTrap ? trapIcons[slot.id] : drawings[slot.index]}
               </svg>
               {slot.label}
             </button>
-            <span className="throw-help" tabIndex={0} role="note" aria-label={`About ${slot.label}: ${slot.help}`}>
+            <button
+              type="button"
+              className="throw-help"
+              aria-label={`About ${slot.label}: ${slot.help}`}
+              aria-expanded={helpFor === key}
+              onClick={event => {
+                event.currentTarget.focus({ preventScroll: true })
+                setHelpFor(helpFor === key ? undefined : key)
+              }}
+              onBlur={() => setHelpFor(undefined)}
+              onKeyDown={e => { if (e.key === 'Escape') setHelpFor(undefined) }}
+            >
               ?
               <span className="throw-tip" role="tooltip">{slot.help}</span>
-            </span>
+            </button>
           </div>
         )
       })}

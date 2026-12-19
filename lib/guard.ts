@@ -36,9 +36,14 @@ export function isSameOrigin(request: Request) {
 export function parseMove(text: string): Move | null {
   if (text.length > 100) return null
   try {
-    const { type, word } = JSON.parse(text)
-    if (type === 'hint' || type === 'truth' || type === 'serum' || type === 'forfeit' || type === 'new') return { type }
-    if (type === 'guess' && typeof word === 'string' && /^[a-z]{5}$/.test(word)) return { type, word }
+    const { type, word, call } = JSON.parse(text)
+    if (call !== undefined && (!Number.isInteger(call?.row) || call.row < 0 || call.row >= 6 ||
+      !Number.isInteger(call.at) || call.at < 0 || call.at > 4 ||
+      typeof call.word !== 'string' || !/^[a-z]{5}$/.test(call.word))) return null
+    const pick = call === undefined ? {} : { call: { row: call.row, at: call.at, word: call.word } }
+    if (type === 'hint' || type === 'forfeit' || type === 'new') return { type }
+    if (type === 'truth' || type === 'serum') return { type, ...pick }
+    if (type === 'guess' && typeof word === 'string' && /^[a-z]{5}$/.test(word)) return { type, word, ...pick }
   } catch {
     // Not JSON, so not a move.
   }
@@ -50,7 +55,7 @@ export const isRoomCode = (code: unknown): code is string => typeof code === 'st
 export function parsePartyMove(text: string): PartyMove | null {
   if (text.length > 512) return null
   try {
-    const { type, code, token, name, word, line, trap, letters, auto, outfit: raw, settings: rules, listing, target, round, row } = JSON.parse(text)
+    const { type, code, token, name, word, line, trap, letters, auto, outfit: raw, settings: rules, listing, target, round, row, matchId } = JSON.parse(text)
     const outfit = readOutfit(raw)
     if (raw !== undefined && !outfit) return null
     if (auto !== undefined && typeof auto !== 'boolean') return null
@@ -73,23 +78,33 @@ export function parsePartyMove(text: string): PartyMove | null {
     }
     if (!isRoomCode(code)) return null
     if (typeof token !== 'string' || !/^[0-9a-f]{32}$/.test(token)) return null
-    if (type === 'settings' && settings) return { type, code, token, settings }
-    if (type === 'outfit' && outfit) return { type, code, token, outfit }
-    if (type === 'start' || type === 'again' || type === 'leave' || type === 'truth' || type === 'serum' || type === 'clue' || type === 'addBot' || type === 'fillBots') return { type, code, token }
-    // Legacy clients omit both fields. A partial turn identifier is never valid.
+    if (type === 'leave') return { type, code, token }
+    if (matchId !== undefined && (typeof matchId !== 'string' || !/^[a-f0-9]{16}$/.test(matchId))) return null
+    const seat = { code, token, ...(matchId !== undefined && { matchId }) }
+    if (type === 'settings' && settings) return { type, ...seat, settings }
+    if (type === 'outfit' && outfit) return { type, ...seat, outfit }
+    if (type === 'start' || type === 'again' || type === 'addBot' || type === 'fillBots') return { type, ...seat }
+    // Clients that send a match ID must include the full turn on gameplay moves.
     const timed = round !== undefined || row !== undefined
+    if (!timed && matchId !== undefined) return null
     if (timed && (!Number.isSafeInteger(round) || round < 1 || !Number.isSafeInteger(row) || row < 0)) return null
+    const turn = { ...seat, ...(timed && { round, row }) }
+    if (type === 'truth' || type === 'serum' || type === 'clue') return { type, ...turn }
+    if (type === 'mapAction') {
+      if (matchId === undefined || typeof target !== 'string' || !/^[a-f0-9]{8}$/.test(target)) return null
+      return { type, code, token, matchId, target, round, row }
+    }
     if (type === 'guess' && typeof word === 'string' && /^[a-z]{5}$/.test(word)) {
-      return { type, code, token, word, ...(timed && { round, row }) }
+      return { type, ...turn, word }
     }
     if (type === 'heckle' && Number.isInteger(line) && line >= 0 && line < HECKLES.length) {
       if (trap !== undefined && !isTrapId(trap)) return null
       if (!timed && target === undefined) return { type, code, token, line }
       if (!timed || typeof target !== 'string' || !/^[a-f0-9]{8}$/.test(target)) return null
-      return { type, code, token, line, ...(trap && trap !== 'duck' ? { trap } : {}), target, round, row }
+      return { type, ...turn, line, ...(trap && trap !== 'duck' ? { trap } : {}), target }
     }
     if (type === 'draft' && typeof letters === 'string' && /^[a-z]{0,5}$/.test(letters)) {
-      return { type, code, token, letters, ...(timed && { round, row }) }
+      return { type, ...turn, letters }
     }
   } catch {
     // Not JSON, so not a move.

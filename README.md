@@ -71,6 +71,10 @@ Open **Goals** above the keyboard for today’s event rules and two ways to earn
 
 Everyone gets the same word each day, and a new one comes out at midnight UTC. When you finish it you see your streak, a countdown to the next word, and today's leaderboard, which shows how many guesses everyone needed and what share of players you beat. After that you can keep playing practice words, which don't touch your streak.
 
+Once 10 eligible games finish, the leaderboard compares your guesses with other completed Daily games. English rarity still comes from word frequency. The new percentage measures how many finished boards used that word at least once. The server checks each bluff call when the row is revealed. Catching one lie on every bluff row counts as perfect, even on Friday. This comparison needs 10 games with bluffs and stays hidden on days without them.
+
+Only a finished Daily board can request its own word counts. The leaderboard counts one finish per IP address per UTC day, so shared connections can undercount players. Practice and forfeits are excluded. Redis keeps the daily address hash for two days, anonymous word and bluff totals for up to two days, and win and loss totals for 30 days.
+
 Weekly events change the rules:
 
 | Day | What changes |
@@ -101,10 +105,13 @@ Phones use smaller textures and pause the scene while the wardrobe is open. If W
 - An angry guess that misses sends a hot pass. The next player’s on-screen keyboard switches to ABC order for one turn. With three or more players left, Norm also reverses direction.
 - Casual turns last 75 seconds by default. Hosts can set them to 8, 10, 15, 20, 30, 45, 60 or 75 seconds. The clock resets on a pass, a new round or a handoff when the holder leaves. Heat builds across the round, independently of the clock. If Norm blows up while you have him, you lose one heart. At zero you’re out.
 - Hosts choose 2–8 seats and 1–5 starting lives. The default is one life with a one-heart cap. Raise the cap to let players earn hearts. Below the cap, a pass earns 50 points, an angry pass 100 and a solve 250. A heart costs 600 by default. Extra points carry over until the cap.
-- If someone guesses the secret word, nobody goes out that round.
+- In Casual, a solve normally ends the round with everyone safe. From round 3 on, when two players remain, heart points stop and a solve takes one heart from the opponent. A timeout still costs the holder one heart. Ranked uses these rules from the first round, so a 1v1 always ends within three rounds.
 - Tiles still lie, one per row after the first. Once Norm is mad enough, he lets the meaning slip.
 - He also fakes blowing up, sometimes turns around and goes the other way, and now and then drops your keyboard into ABC order.
 - After the second guess, the star pins the best earlier guess above the scrolling history. Only corrected rows count. The most greens wins, then the most yellows, then the earliest guess. Each new word starts fresh.
 - While you wait or after you're out, you can throw a tomato, cream pie or rubber duck at Norm. The room shares a three-second cooldown.
 - Each player can use one trap per round. With the **Duck trap**, the next ordinary pass still counts, but Norm bounces back to the same player with a fresh turn and upside-down letter keys. The keys stay in their usual positions. Play an angry word or solve the puzzle to dodge the trap.
-- Between rounds, the countdown names the next player. The last one standing wins. The scoreboard shows passes and solves for the whole match.
+- In Casual you can use the map in place of your trap for the word. Rooftop steam flips the row, a Volcano eruption shakes the keys and a Boardroom paper jam inks the letters. Filling the fifth tile clears the effect. Knocked-out players get one extra **Revenge** map action per match.
+- The scenery builds in intensity as players pass Norm, finish rounds and get knocked out. Two players on their last hearts trigger the final duel. In rooms that start with two players, this happens after at least two passes.
+- Between rounds, the countdown names the next player. The last one standing wins. The scoreboard shows the last word, passes, solves and awards based on how you played.
+- After 20 seconds the same room returns to the lobby. Players keep their seats, outfits and bots. The host can return the room early in Casual. A Ranked match settles before the room becomes a private Casual lobby. Leave to find a new Ranked opponent. The host starts the next game.

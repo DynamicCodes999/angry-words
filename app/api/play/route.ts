@@ -2,9 +2,9 @@ import { after } from 'next/server'
 import { getAccount } from '@/lib/auth'
 import { recordSolo } from '@/lib/activity'
 import { saveFinish } from '@/lib/social'
-import { applyMove, Nope, OffTheme, toView } from '@/lib/game'
+import { applyMove, caughtBluff, Nope, OffTheme, toView } from '@/lib/game'
 import { ipOf, isFlooding, isSameOrigin, parseMove } from '@/lib/guard'
-import { countFinish, leaderboardOn } from '@/lib/leaderboard'
+import { countFinish, dailyResult, leaderboardOn } from '@/lib/leaderboard'
 import { loadGame, saveGame } from '@/lib/session'
 
 export async function POST(request: Request) {
@@ -27,8 +27,9 @@ export async function POST(request: Request) {
       return reply(409, { error: 'this round is over.', view: currentView })
     }
     const game = applyMove(current, move)
-    await saveGame(game)
     const view = toView(game)
+    if (caughtBluff(currentView, view, move)) game.caught = (current.caught ?? 0) + 1
+    await saveGame(game)
 
     if (move.type === 'guess') {
       const acceptedAt = Date.now()
@@ -43,10 +44,10 @@ export async function POST(request: Request) {
       } catch { console.warn('Daily account result could not be saved.') }
     }
 
-    // Only a guess can end a game, so this runs once per finished daily word.
+    // Only completed boards count. Practice and forfeits are excluded.
     if (move.type === 'guess' && game.daily && view.status !== 'playing' && leaderboardOn) {
       const finish = view.status === 'won' ? view.rows.length - 1 : 6
-      await countFinish(game.day, ipOf(request), finish).catch((error) => console.error('Leaderboard not updated:', error))
+      await countFinish(game.day, ipOf(request), finish, dailyResult(game, view)).catch(() => console.warn('Leaderboard not updated.'))
     }
     return reply(200, view)
   } catch (error) {

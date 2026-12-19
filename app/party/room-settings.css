@@ -23,7 +23,7 @@
 
 dialog.room-settings {
   width: 440px;
-  max-height: calc(100dvh - 26px);
+  max-height: calc(100dvh - 2 * max(13px, env(safe-area-inset-bottom), env(safe-area-inset-top)));
   overflow: auto;
   overscroll-behavior: contain;
   padding: clamp(14px, 4.5vw, 24px);
@@ -102,9 +102,10 @@ dialog.room-settings {
 }
 
 .room-settings dd strong {
-  width: clamp(54px, 16.3vw, 74px);
+  width: clamp(66px, 18vw, 78px);
   text-align: center;
-  font-size: 1.17em;
+  font-size: clamp(15px, 4.2vw, 18px);
+  white-space: nowrap;
   font-weight: 800;
   font-variant-numeric: tabular-nums;
 }
@@ -129,7 +130,7 @@ dialog.room-settings {
 
 .room-settings select {
   color: var(--ink);
-  font: 700 1em var(--handwritten), sans-serif;
+  font: 700 max(16px, 1em) var(--handwritten), sans-serif;
   background-color: #fff;
   border: 2px solid var(--ink);
   border-radius: var(--wobble-small);

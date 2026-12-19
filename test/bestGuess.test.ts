@@ -58,6 +58,7 @@ test('partyLine names the latest pass word while bestVerifiedGuess ranks across 
     arena: 'rooftop',
     status: 'playing',
     host: 'a',
+    matchId: '0123456789abcdef',
     settings: { seats: 4, public: false, turnSeconds: 20, lives: 3, heartCap: 3, pointsPerHeart: 300, rated: false },
     players: [
       { id: 'a', name: 'Ava', out: false, left: false, lives: 3, points: 0, passes: 1, solves: 0, outfit: preset(0) },

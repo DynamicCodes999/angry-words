@@ -48,6 +48,7 @@ export function HowToPlay({ menu = false, party = false }: { menu?: boolean; par
             <p>Quickplay finds a public room. If it opens a new room and nobody joins in 10 seconds, bots fill in.</p>
             <p>New rooms are public. For a game with friends, choose Private in Room settings and save before sharing your code. The host can also set the map, timer and lives there.</p>
             <p>Casual turns start at 75 seconds by default. Rejected guesses leave the clock running.</p>
+            <p>After the awards, everyone returns to the same lobby. The host can start another game.</p>
           </details>
           <details className="rule-extra">
             <summary>Angry words and fake colors</summary>
@@ -56,12 +57,16 @@ export function HowToPlay({ menu = false, party = false }: { menu?: boolean; par
           </details>
           <details className="rule-extra">
             <summary>Traps, clues and hearts</summary>
-            <p>Throw a trap at another player once per round. An angry word or a solve dodges the Duck trap. In Casual, spend 75 Heat on a clue or use a power-up.</p>
-            <p>Below the heart cap, earn 50 points per pass, 100 for an angry word or 250 for a solve. A solve ends the Casual round.</p>
+            <p>Use one trap per round. An angry word or a solve dodges the Duck trap.</p>
+            <p>In Casual, use the map instead of a trap to flip a row, shake the keys or cover letters in ink. Knocked out? You get one extra shot at Revenge.</p>
+            <p>Spend 75 Heat on a Casual clue or use a power-up.</p>
+            <p>In Casual, earn 50 points per pass, 100 for an angry pass or 250 for a solve while below the heart cap.</p>
+            <p>From round 3 on, when only two players remain, hearts stop refilling. Solve the word to take a heart from your opponent.</p>
           </details>
           <details className="rule-extra">
             <summary>Ranked 1v1</summary>
-            <p>Best of three. A solve costs your opponent a heart. The clock starts at 30 seconds and drops to 25, 20 and 15 as ratings climb.</p>
+            <p>Best of three. You each get two hearts and no refills. A solve costs your opponent a heart. The clock starts at 30 seconds and drops to 25, 20 and 15 as ratings climb.</p>
+            <p>Stay together for a private Casual rematch, or leave to find another Ranked opponent.</p>
             <p>Unlock the Halo at 1250 Elo, Gold Tie at 1450 and Orbiting Sparks at 1700. Win three in a row to light up your name tag.</p>
           </details>
         </> : <>

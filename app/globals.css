@@ -412,6 +412,19 @@ header > span {
   margin-block: 5px 0;
 }
 
+.serum-status {
+  flex: none;
+  padding: 4px 7px;
+  color: #124e27;
+  background: #d8f5dc;
+  border-radius: var(--wobble-small);
+  font-size: 13px;
+  font-weight: 750;
+}
+
+.norm > div:has(.serum-status) { display: contents }
+.asks:has(.serum-status) { grid-column: 1 / -1; margin-top: 0 }
+
 .hint {
   color: var(--soft);
   font-size: 15px;
@@ -861,8 +874,9 @@ dl.stats {
 /* Today's leaderboard: one bar per number of guesses, like a drawn bar chart. */
 .leaderboard {
   display: grid;
+  grid-template-columns: minmax(0, 1fr);
   gap: 8px;
-  width: min(300px, 100%);
+  width: min(340px, 100%);
   margin: 8px auto 0;
 }
 
@@ -871,6 +885,34 @@ dl.stats {
   font-size: 15px;
   text-wrap: balance;
 }
+
+.word-comparison {
+  padding: 0 8px;
+  background: #fff5cc;
+  border: 2px solid var(--ink);
+  border-radius: var(--wobble-small);
+  font-size: 15px;
+  font-variant-numeric: tabular-nums;
+}
+.word-comparison summary {
+  cursor: pointer;
+  padding: 12px 0;
+  font-weight: 700;
+  text-wrap: balance;
+}
+.word-comparison b {
+  background: linear-gradient(transparent 48%, var(--gem) 48% 94%, transparent 94%);
+}
+.word-comparison table {
+  width: 100%;
+  border-collapse: collapse;
+  margin-bottom: 8px;
+}
+.word-comparison caption { color: var(--soft); text-wrap: balance; padding-bottom: 6px }
+.word-comparison :is(th, td) { padding: 4px 0; border-top: 1px dashed #cfb996 }
+.word-comparison tr > :first-child { text-align: left }
+.word-comparison tr > :last-child { text-align: right }
+.word-comparison thead { font-size: 13px }
 
 .leaderboard ol {
   display: grid;
@@ -889,6 +931,7 @@ dl.stats {
 
 .bar {
   width: calc(30px + (100% - 30px) * var(--share));
+  min-width: max-content;
   padding: 1px 8px;
   border-radius: var(--wobble-small);
   background: var(--miss);
@@ -1651,11 +1694,6 @@ dialog .about p {
   .means { font-size: 12px }
 }
 
-/* Keep the keyboard under the player's thumbs when Norm changes lines. */
-@media (max-width: 480px) and (max-height: 740px) {
-  .game:has(.daily-keys) .speech { min-height: clamp(84px, 21svh - 32px, 100px) }
-}
-
 @keyframes flip {
   0% { border-color: var(--soft); background: var(--paper); color: var(--ink) }
   49% { border-color: var(--soft); background: var(--paper); color: var(--ink); transform: rotateX(90deg) }
@@ -1811,6 +1849,141 @@ dialog .about p {
   .game:not(.party) .speech { padding: 4px 9px; line-height: 1.14 }
   .game:not(.party) .speech:has(.prank-clock) { padding-right: 46px }
   .game:not(.party) .means { line-height: 1.16 }
+}
+
+/* A phone round gets the visible screen. Links and the optional ad still
+   follow it in document order. Long copy can grow the page at large zoom. */
+@media (max-width: 600px), (max-width: 1050px) and (max-height: 510px) {
+  .page.solo-page:has(> .game[data-rage]) {
+    padding-inline: max(8px, env(safe-area-inset-left)) max(8px, env(safe-area-inset-right));
+    row-gap: 0;
+  }
+  .solo-page > .game[data-rage] {
+    padding-block: max(6px, env(safe-area-inset-top)) max(10px, env(safe-area-inset-bottom));
+  }
+  .solo-page > .game[data-rage]:has(> .daily-keys) {
+    display: grid;
+    min-height: 100dvh;
+    grid-template: 'header' auto 'norm' auto 'board' 1fr 'keys' auto / minmax(0, 1fr);
+    gap: clamp(6px, 3svh - 11px, 16px);
+  }
+  .round-header { grid-area: header; container: daily-header / inline-size }
+  .solo-page .round-header .game-title { font-size: clamp(18px, 8cqw - 7px, 31px) }
+  .round-header .game-tools > button:not(.link) { height: 40px; width: clamp(34px, 11.5cqw, 44px) }
+  .round-header .game-tools > button.link { min-height: 44px; min-width: clamp(34px, 11.5cqw, 44px) }
+  .round-header .score:not([hidden]) { font-size: clamp(13px, 4.3cqw, 17px) }
+  .solo-page .norm {
+    grid-area: norm;
+    container: daily-host / inline-size;
+    grid-template-columns: clamp(65px, min(23vw, 12svh), 100px) minmax(0, 1fr);
+    gap: 4px 12px;
+  }
+  .solo-page .norm .speech { min-height: clamp(76px, 13svh, 108px) }
+  .solo-page .asks { gap: 6px; margin-block: 3px 1px }
+  .solo-page button.hint, .solo-page p.hint {
+    display: flex;
+    align-items: center;
+    min-height: clamp(34px, 6svh, 44px);
+    color: #534335;
+    font-weight: 600;
+    white-space: normal;
+  }
+  .solo-page .rage-quit { min-height: clamp(32px, 5.6svh, 40px); padding-inline: 10px }
+  .solo-page .game:has(> .daily-keys) .table[data-daily] {
+    grid-area: board;
+    container: daily-board / size;
+    min-height: 170px;
+    display: grid;
+    align-items: center;
+    grid-template-columns: minmax(0, 1fr);
+  }
+  /* Reserve both gutters for rarity and lie notes. Fit all six rows in
+     the space left after Norm speaks, even with a hint or a timer. */
+  .solo-page .game:has(> .daily-keys) .board {
+    --gap: clamp(4px, 1.85cqh, 7px);
+    --tile: clamp(25px, min((100cqw - 124px - 6 * var(--gap)) / 5, (100cqh - 5 * var(--gap)) / 6), 52px);
+  }
+  .solo-page .daily-keys {
+    grid-area: keys;
+    container: daily-keys / inline-size;
+    width: auto;
+    margin-inline: -4px;
+    padding: 0 4px 8px;
+    gap: 2px;
+    background: #fff9eb;
+    border: 2px solid var(--ink);
+    border-radius: 15px 12px 13px 11px;
+    box-shadow: 0 3px var(--ink);
+  }
+  .daily-keys .round-actions { width: 100%; padding: 0; background: none }
+  .daily-keys .round-actions > button {
+    flex: auto;
+    padding-inline: 3px;
+    font-size: clamp(13px, 3.85cqw, 16px);
+    min-height: clamp(35px, 6svh, 46px);
+  }
+  .daily-keys .keys { gap: clamp(3px, 1cqw, 5px) }
+  .daily-keys .keys .key { height: clamp(37px, 6.6svh, 56px) }
+  .daily-keys .key[data-wide] { font-size: clamp(10px, 3.15cqw, 13px) }
+  .solo-page:has(.daily-keys) > .privacy-links { margin-block: 12px }
+}
+
+@media (max-width: 539px) and (max-height: 545px) {
+  .solo-page > .game[data-rage]:has(> .daily-keys) {
+    gap: 4px;
+    padding-block: max(3px, env(safe-area-inset-top)) max(7px, env(safe-area-inset-bottom));
+  }
+  .solo-page .norm .speech { min-height: 56px }
+  .daily-keys .keys .key { height: 34px }
+  .daily-keys .round-actions > button { min-height: 32px }
+}
+@media (max-width: 539px) and (max-height: 520px) {
+  /* Some browser bars leave less than 500px. Keep Enter in reach first,
+     letting the secondary tools scroll just past the bottom if needed. */
+  .solo-page .daily-keys { padding-block: 5px 0 }
+  .daily-keys .round-actions { grid-row: 2 }
+}
+
+/* A short phone held sideways has room for both hands side by side. */
+@media (min-width: 540px) and (max-width: 1050px) and (max-height: 510px) {
+  .page.solo-page:has(.daily-keys) { grid-template-columns: 0 minmax(0, 940px) 0 }
+  .solo-page > .game[data-rage]:has(> .daily-keys) {
+    grid-template: 'header norm' auto 'board norm' 1fr 'board keys' auto / minmax(0, .92fr) minmax(0, 1.08fr);
+    gap: 6px 16px;
+  }
+  .solo-page .norm { align-self: center; grid-template-columns: clamp(56px, 19svh, 90px) minmax(0, 1fr) }
+  .solo-page .norm .speech { min-height: 62px }
+  .solo-page .norm > div:has(p.hint) { display: contents }
+  .solo-page .asks:has(p.hint) { grid-column: 1 / -1 }
+  .solo-page .daily-keys .keys .key { height: clamp(36px, 12svh, 52px) }
+  .solo-page .daily-keys .round-actions > button { min-height: clamp(34px, 10svh, 44px) }
+  .solo-page .game:has(.daily-keys) .stamp { font-size: 11cqw }
+  .solo-page .game:has(.daily-keys) .stamp[data-long] { font-size: 8cqw }
+}
+@container daily-keys (max-width: 345px) {
+  .daily-keys .round-actions > button .mark { display: none }
+}
+@container daily-host (max-width: 315px) {
+  .solo-page :is(.hint, button.hint, p.hint, .rage-quit) { font-size: 13px; line-height: 1.15 }
+  .solo-page .rage-quit { padding-inline: 6px }
+  .serum-status { padding: 3px 4px; font-size: 12px }
+}
+@container daily-board (max-width: 395px) {
+  .solo-page .table[data-daily] .rarity { font-size: 10px }
+  .solo-page .table[data-daily] .note { font-size: 12px }
+}
+@container daily-header (max-width: 299px) {
+  .solo-page .round-header .game-title { font-size: 5.65cqw }
+  .round-header .game-tools:last-child { gap: 0 }
+  .round-header .game-tools > button:not(.link) { width: 31px }
+  .round-header .score:not([hidden]) { flex-direction: column; line-height: 1 }
+}
+@container daily-board (max-width: 299px) {
+  .solo-page .table[data-daily] .rarity b { position: absolute; clip-path: inset(50%) }
+  .solo-page .game:has(> .daily-keys) .board { --tile: clamp(25px, 20cqw - 25px, 33px); --gap: 4px }
+}
+@container daily-board (max-height: 212px) {
+  .solo-page .table[data-daily] .note { font-size: 11px; line-height: 1.05 }
 }
 
 /* Last resort for the two fitting rooms when the browser has no canvas. */

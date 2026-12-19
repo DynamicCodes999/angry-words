@@ -601,11 +601,17 @@ body:has(.locker-page) {
   .locker-head h1 { font-size: 20px }
   .locker-head p { display: none }
   .locker-tabs { padding: 6px 7px 8px; gap: 4px }
-  .locker-scroll { padding: 9px }
+  .locker-scroll { padding: 9px; container: locker-controls / inline-size }
   .locker-card { padding: 8px; gap: 7px }
   .locker-action, .locker-buy-link { padding-inline: 7px; font-size: 12.5px }
   .locker-label, .locker-flip { padding: 4px 8px; font-size: 12px }
   .locker-preview-banner { padding: 3px 8px; gap: 6px; font-size: 12px }
+  .locker-action, .locker-buy-link, .locker-accents button, .locker-flip { min-height: 44px }
+  .locker-look { gap: 10px }
+  .style-stepper { padding: 6px 8px }
+  .style-stepper button, .locker-palette label { width: 44px; height: 44px }
+  .locker-palette > div { gap: 2px 0 }
+  .locker-palette label input { width: 100%; height: 100%; margin: 0 }
   .trap-loadout-box { padding: 8px }
   .trap-loadout-grid { gap: 5px }
 }
@@ -621,9 +627,25 @@ body:has(.locker-page) {
   .locker-world { bottom: auto; height: calc(48dvh + 72px + env(safe-area-inset-top)) }
 }
 
-@media (max-height: 480px) {
+@media (max-height: 480px), (max-width: 549px) and (max-height: 740px) {
   .locker-head { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%) }
   .locker-tabs { border: none; padding-bottom: 4px }
+}
+
+@media (max-width: 430px) {
+  .locker-tabs button { flex-direction: column; font-size: 13px }
+  .locker-scroll { padding-inline: 6px }
+}
+
+/* Balance rows of swatches using the panel width, also when beside the 3D view. */
+@container locker-controls (width < 352px) {
+  .locker-accents > div { grid-template-columns: 1fr 1fr }
+  .locker-palette > div:has(label:nth-child(8)) { display: grid; grid-template-columns: repeat(4, 1fr) }
+  .locker-palette > div:has(label:nth-child(8)) label { width: 100% }
+}
+@container locker-controls (width < 264px) {
+  .locker-palette > div { display: grid; grid-template-columns: repeat(3, 1fr) }
+  .locker-palette label { width: 100% }
 }
 
 @media (min-width: 500px) and (max-width: 620px) and (max-height: 480px) {

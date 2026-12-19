@@ -1,6 +1,6 @@
 import type { Row } from './types.ts'
 
-/** One optional tile prediction per row, kept in this game tab only. */
+/** The tab keeps each pick. Daily sends the pending pick with the revealing move. */
 export type Calls = Partial<Record<number, number>>
 
 export function judgeCall(row: Row, at?: number) {

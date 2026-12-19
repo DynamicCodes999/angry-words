@@ -1,5 +1,6 @@
 import 'server-only'
 import { randomInt, randomUUID } from 'node:crypto'
+import { judgeCall } from './calls.ts'
 import { today } from './days.ts'
 import { DICTIONARY } from './dictionary.ts'
 import { eventOn, WORD_VALUE } from './events.ts'
@@ -24,6 +25,8 @@ export type Game = {
   answer: string
   guesses: string[]
   hinted: boolean
+  /** Daily only. Number of bluff rows correctly called before the reveal. */
+  caught?: number
   /** Row indices exposed early by a Daily Truth Lens power-up. */
   exposed?: number[]
   /** Row indices kept 100% honest by a Truth Serum power-up. */
@@ -107,6 +110,17 @@ export function applyMove(game: Game, move: Move): Game {
       honestRows: [...(game.honestRows ?? []), nextIndex],
     } : {}),
   }
+}
+
+/** Only the move that reveals a hidden row can earn credit for it. A stale tab
+ * may be calling a different word on the same row. Never accept a client score. */
+export function caughtBluff(before: View, after: View, move: Move): boolean {
+  const call = move.call
+  if (!before.daily || !call || (move.type !== 'guess' && move.type !== 'truth' && move.type !== 'serum')) return false
+  const row = before.rows.at(-1)
+  if (!row?.hiddenLies || call.row !== before.rows.length - 1 || call.word !== row.word) return false
+  const revealed = after.rows[call.row]
+  return revealed?.word === row.word && judgeCall(revealed, call.at) === 'caught'
 }
 
 function maskWild(word: string, marks: Mark[], wild?: string): Mark[] {

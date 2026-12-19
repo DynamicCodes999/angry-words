@@ -77,12 +77,13 @@ export async function GET(request: Request) {
         // The room clock still owns the submission. Stream only the prefix
         // that's due, without reading Redis or replaying old keys on reconnect.
         const typing = seen.typing
+        const matchId = seen.view.matchId
         function typeNext() {
           if (!typing || mine !== asked || done.signal.aborted) return
           const step = typing(Date.now())
           if (!step) return
           if (step.draft) {
-            const payload = JSON.stringify(step.draft)
+            const payload = JSON.stringify({ ...step.draft, matchId })
             if (payload !== lastBotDraft) write(`event: draft\ndata: ${payload}\n\n`)
             lastBotDraft = payload
           }

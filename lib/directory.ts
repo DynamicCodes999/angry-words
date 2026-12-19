@@ -79,14 +79,17 @@ export async function findListing(listing: string, now: number) {
 }
 
 /** A private room becoming public gets a new handle. A full lobby keeps its handle and lease. */
-export function save(code: string, before: string | null, room: Room, now: number, requireFresh = false) {
+export function save(code: string, before: string | null, room: Room, now: number, requireFresh = false, hostMove = false) {
   const previous: Room | null = before ? JSON.parse(before) : null
   if (room.settings?.public && room.status === 'lobby' && room.players.length) {
     room.listing = previous?.host === room.host && previous.listing ? previous.listing : randomBytes(16).toString('hex')
   } else {
     delete room.listing
   }
-  const renew = !!room.listing && (!previous?.listing || previous.host !== room.host)
+  // A visitor can advance the results timer. Only a host move or their next
+  // verified heartbeat may advertise the returning lobby to strangers.
+  const reopening = previous && previous.status !== 'lobby'
+  const renew = !!room.listing && (!previous?.listing || previous.host !== room.host) && (!reopening || hostMove)
   return swap(code, before, room, now, previous ? card(previous) : '', renew, requireFresh)
 }
 
@@ -110,7 +113,7 @@ async function swap(code: string, before: string | null, room: Room, now: number
     if ((entry?.saved ?? null) !== before) return false
     const last = entry?.pulse ?? -Infinity
     if (requireFresh && last <= now - LEASE) return false
-    const pulse = renew ? Math.max(last, now) : last
+    const pulse = !room.listing ? -Infinity : renew ? Math.max(last, now) : last
     // A heartbeat only updates discovery. It must not extend room retention.
     if (entry && before === after) {
       entry.pulse = pulse
@@ -120,7 +123,9 @@ async function swap(code: string, before: string | null, room: Room, now: number
     rooms.set(code, { saved: after, expires: Date.now() + ROOM_LASTS * 1000, card: next, pulse })
     return true
   }
-  const keys = [`room:${code}`, INDEX, `hothead:host:${code}`]
+  // A quick match can finish before the previous 60s lease expires. Scope it
+  // to its listing, so a rematch cannot reuse that earlier host heartbeat.
+  const keys = [`room:${code}`, INDEX, `hothead:host:${room.listing ?? code}`]
   if (renew) keys.push(`hothead:listing:${room.listing}`)
   const [saved] = await redis(['EVAL', SWAP, keys.length, ...keys,
     before ?? '', after, ROOM_LASTS, oldCard, next, now, now - LEASE, LEASE, Number(renew), Number(requireFresh), `party:${code}`, CHANGED, code])

@@ -218,13 +218,17 @@ export function createWorld(box: HTMLElement, ready: () => void, fail: () => voi
         const scale = own ? 1.26 : count < 4 ? 1.37 : count < 6 ? 1.13 : 0.98
         model.root.scale.setScalar(scale)
         model.tag.element.toggleAttribute('data-compact', count >= 5)
-        model.tag.center.set(0.5, far || own ? 1 : 0)
         model.tag.position.set(0, own ? 20 : far ? (cue.view?.winner === id ? 217 : 175) : -3, 0)
         // The small-room seats sit at ~15% and ~85% of the sightline.
         // Keep names legible when a taller HUD reduces the model scale.
         const slot = Math.floor((count < 4 ? 220 : count < 6 ? 162 : 135) * height / span)
+        // In tight rooms keep two-line names clear of the back row on
+        // the right, and lower "You" below the neighbour on the left.
+        const rightFlank = count === 8 && far && model.home.z > -300 && slot < 52
+        const lowerSelf = own && count >= 5 && slot < 48
+        model.tag.center.set(rightFlank ? 0 : 0.5, lowerSelf ? 0.5 : far || own ? 1 : 0)
         // An ellipsis with no room for a single letter just obscures the
-        // player. The turn banner still names the holder in full.
+        // player. The turn banner still identifies the holder.
         model.tag.element.style.clipPath = !own && count >= 4 && slot < 34 ? 'inset(50%)' : ''
         model.tag.element.style.maxWidth = own ? 'none' : count < 4
           ? `min(max(8.5em, ${slot}px), ${Math.floor(safeWidth * 0.29)}px)`
@@ -321,17 +325,24 @@ export function createWorld(box: HTMLElement, ready: () => void, fail: () => voi
       if (dress(model, player, view, me, now())) redressed = true
     })
     const old = prev.view
+    const actionChanged = view?.mapAction?.from !== old?.mapAction?.from ||
+      view?.mapAction?.target !== old?.mapAction?.target
     const reframe = newMap || !width || rebuilt || view?.status !== old?.status || view?.winner !== old?.winner ||
       view?.players.length !== old?.players.length || (!view && next.rage !== prev.rage)
     // A draft, a clock correction or reconnect can resupply the same room.
     // Only wake the models for visible changes. The quip has its own observer.
-    if (!reframe && !redressed && next.rage === prev.rage && next.look === prev.look &&
+    if (!reframe && !redressed && !actionChanged && view?.rows.length === old?.rows.length &&
+        next.rage === prev.rage && next.look === prev.look &&
         (!solo || next.says === prev.says) && me === prev.me && view?.holder === old?.holder &&
         view?.round === old?.round && view?.ended?.how === old?.ended?.how && view?.faking === old?.faking &&
         view?.duck?.phase === old?.duck?.phase && view?.heckle?.at === old?.heckle?.at) return
     changed = now()
     invalidate()
     if (reframe) fit()
+    if (view) {
+      arena?.update(view, figures, changed)
+      if (actionChanged && view.mapAction && !reduce.matches) figures.get(view.mapAction.from)?.toss(changed)
+    }
 
     const target = view?.holder
     const seat = target && figures.get(target)

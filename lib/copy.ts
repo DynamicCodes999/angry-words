@@ -2,6 +2,7 @@ import { daysBetween } from './days.ts'
 import { rotation } from './trickOrder.ts'
 import { judgeCall } from './calls.ts'
 import { eventOn, wordBonus } from './events.ts'
+import { isKnockout } from './pressure.ts'
 import type { Tally } from './tally.ts'
 import type { Look, Mark, PartyView, Row, View } from './types.ts'
 
@@ -332,6 +333,12 @@ export const HECKLES = [
   { item: 'Rubber duck', shout: 'DUCK!' },
 ] as const
 
+export const HAZARDS = {
+  rooftop: { name: 'Steam blast', effect: 'Flip row', says: 'opened the vents!' },
+  volcano: { name: 'Eruption', effect: 'Shake keys', says: 'woke the volcano!' },
+  boardroom: { name: 'Paper jam', effect: 'Ink row', says: 'broke the printer!' },
+} as const
+
 /** Norm in Hot Head, from where one player is sitting. */
 export function partyLine(view: PartyView, me: string, shielded = false): Line {
   const name = (id: string | null) => view.players.find((player) => player.id === id)?.name ?? 'someone'
@@ -368,13 +375,16 @@ export function partyLine(view: PartyView, me: string, shielded = false): Line {
   }
 
   if (view.ended) {
-    const { how, who, answer } = view.ended
+    const { how, who, answer, lostHeart } = view.ended
     const word = answer.toUpperCase()
-    if (how === 'solved' && who === me) {
-      return { says: `how’d you get ${word} so fast?`, means: "You guessed the word, so nobody's out this round. A new word is coming.", look: 'happy' }
-    }
     if (how === 'solved') {
-      return { says: `${name(who)} got it. ${word}!`, means: `${name(who)} guessed the word, so nobody's out this round. A new word is coming.`, look: 'happy' }
+      const outcome = lostHeart ? `${lostHeart === me ? 'You' : name(lostHeart)} lost a heart.`
+        : view.settings.rated ? 'Each opponent lost a heart.' : 'Everyone keeps their hearts.'
+      return {
+        says: who === me ? `how’d you get ${word} so fast?` : `${name(who)} got it. ${word}!`,
+        means: `${who === me ? 'You' : name(who)} solved it. ${outcome}`,
+        look: 'happy',
+      }
     }
     const survivor = view.players.find(p => p.id === who && !p.out)
     if (survivor) {
@@ -389,6 +399,19 @@ export function partyLine(view: PartyView, me: string, shielded = false): Line {
   }
 
   const mine = view.holder === me
+  if (view.mapAction && !shielded) {
+    const { arena, from, revenge } = view.mapAction
+    const culprit = from === me ? 'You' : name(from)
+    const hazard = HAZARDS[arena]
+    return {
+      says: `${revenge ? 'Revenge! ' : ''}${culprit} ${hazard.says}`,
+      means: mine
+        ? arena === 'rooftop' ? 'Your row flips back at five letters.'
+          : arena === 'volcano' ? 'Five letters stop the shaking.' : 'Fill all five tiles to clear the ink.'
+        : `${hazard.name} on ${holder} until the fifth letter.`,
+      look: 'laughing',
+    }
+  }
   // The shield blocks typing tricks. Duck bounces and clock penalties still apply.
   if (view.duck?.phase === 'armed' && (!shielded || (view.duck.kind ?? 'duck') === 'duck')) {
     const culprit = view.duck.from === me ? 'You' : name(view.duck.from)
@@ -481,13 +504,14 @@ export function partyLine(view: PartyView, me: string, shielded = false): Line {
       means: mine ? 'Your keys are in ABC order. Enter any new five-letter word.' : `${holder}’s keys are in ABC order this turn.`,
     }
   }
+  const knockoutTip = !last && isKnockout(view) ? 'Solve to take a heart. No refills.' : null
   if (mine) {
     if (view.dropped) return { says: 'i tidied up your keyboard.', means: 'Your keys are in ABC order. Type a five-letter word.' }
     const lines = view.rage >= 5 ? ['MY TIE’S ON FIRE.', 'WHO TURNED UP THE HEAT?', 'THAT’S MY LAST GOOD SHIRT!']
       : view.rage >= 3 ? ['is that smoke coming from me?', 'i can feel my ears getting hot.', 'hurry up. i smell burnt hair.']
       : last ? ['your turn. make it quick.', 'got a better word?', 'go on. pass me back.']
       : ['you go first. i’m on break.', 'five letters. let’s hear it.', 'go on, light the fuse.']
-    return { says: pick(lines, beat), means: last ? 'Pass with a word nobody’s tried this round.' : 'Type any five-letter word. An angry one puts the next player’s keys in ABC order.' }
+    return { says: pick(lines, beat), means: knockoutTip ?? (last ? 'Pass with a word nobody’s tried this round.' : 'Type any five-letter word. An angry one puts the next player’s keys in ABC order.') }
   }
   if (view.reversed) return { says: 'we’re going the other way.', means: `Direction reversed. ${holder} has Norm.` }
   if (view.players.find((player) => player.id === me)?.out) {
@@ -501,6 +525,6 @@ export function partyLine(view: PartyView, me: string, shielded = false): Line {
     says: pick(lines, beat),
     means: last
       ? `${last.by === me ? 'You' : name(last.by ?? null)} passed with ${last.word.toUpperCase()}.`
-      : 'Watch the letters. Solve the word to save everyone.',
+      : knockoutTip ?? 'Watch the letters. Solve the word to save everyone.',
   }
 }

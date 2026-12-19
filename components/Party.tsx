@@ -16,6 +16,8 @@ import { formatTurnTime, type RoomSettings } from '@/lib/roomSettings'
 import { RoomSettingsButton } from './RoomSettings'
 import { PublicRooms } from './PublicRooms'
 import { Board } from './Board'
+import { matchAwards } from '@/lib/awards'
+import { isKnockout, isShowdown } from '@/lib/pressure'
 import { bestVerifiedGuess } from '@/lib/bestGuess'
 import { BestGuess, LastGuess, LiveTyping } from './BestGuess'
 import { Heckles } from './Heckles'
@@ -73,7 +75,8 @@ export function Party({ code }: { code: string | null }) {
   // Letters someone typed belong to their turn, so a pass or a new row wipes them.
   const shown = useRef<PartyView | null>(null)
   function show(next: PartyView) {
-    if (shown.current?.holder !== next.holder || shown.current.round !== next.round || shown.current.rows.length !== next.rows.length) setTyping('')
+    if (!shown.current || shown.current.matchId !== next.matchId || shown.current.holder !== next.holder ||
+        shown.current.round !== next.round || shown.current.rows.length !== next.rows.length) setTyping('')
     shown.current = next
     setView(next)
   }
@@ -98,7 +101,8 @@ export function Party({ code }: { code: string | null }) {
       const draft: Draft = JSON.parse(event.data)
       if (draft.by === seat.id) return
       const current = shown.current
-      if (current && draft.by === current.holder && draft.round === current.round && draft.row === current.rows.length) setTyping(draft.letters)
+      if (!current || (draft.matchId && draft.matchId !== current.matchId)) return
+      if (draft.by === current.holder && draft.round === current.round && draft.row === current.rows.length) setTyping(draft.letters)
     })
     room.addEventListener('gone', () => leaveSeat({ says: "that room's gone. start a new one", means: 'Rooms close two hours after the last saved change.' }))
     // The browser reconnects by itself after a dropped stream, but not after an error status like 429.
@@ -144,6 +148,7 @@ export function Party({ code }: { code: string | null }) {
         return false
       }
       if (!response.ok) {
+        if ('matchId' in move && move.matchId !== shown.current?.matchId) return false
         if (response.status === 403 && result.field === 'turnstile' && TURNSTILE_ENABLED) {
           const label = move.type === 'ratedQuickplay' ? 'Ranked 1v1' : 'the room'
           setOops(null)
@@ -156,9 +161,9 @@ export function Party({ code }: { code: string | null }) {
       // The stream can deliver a rebound or another pass before the HTTP reply.
       // Never rewind a turn or restart its countdown with an older snapshot.
       const current = shown.current
-      const advanced = current?.round !== sentFrom?.round || current?.rows.length !== sentFrom?.rows.length ||
+      const advanced = current?.matchId !== sentFrom?.matchId || current?.round !== sentFrom?.round || current?.rows.length !== sentFrom?.rows.length ||
         current?.holder !== sentFrom?.holder || current?.status !== sentFrom?.status
-      if (result.seat || (move.type === 'heckle' ? current === sentFrom : !advanced)) show(result.view)
+      if (result.seat || (move.type === 'heckle' || move.type === 'mapAction' ? current === sentFrom : !advanced)) show(result.view)
       setOops(null)
       if (result.seat) {
         const joined = (result.view as PartyView).players.find(p => p.id === result.seat.id)
@@ -176,11 +181,11 @@ export function Party({ code }: { code: string | null }) {
   }
 
   async function changeOutfit(outfit: Outfit) {
-    if (seat && await send({ type: 'outfit', code: seat.code, token: seat.token, outfit })) player.setOutfit(outfit)
+    if (seat && view && await send({ type: 'outfit', code: seat.code, token: seat.token, matchId: view.matchId, outfit })) player.setOutfit(outfit)
   }
 
   // Coalesce rapid mobile taps so at most one draft POST is in flight at a time.
-  const draftQueue = useRef<{ inFlight: boolean; next: { round: number; row: number; letters: string } | null; timer?: ReturnType<typeof setTimeout> }>({
+  const draftQueue = useRef<{ inFlight: boolean; next: Omit<Draft, 'by'> | null; timer?: ReturnType<typeof setTimeout> }>({
     inFlight: false, next: null,
   })
   const cancelDraft = useCallback(() => {
@@ -188,19 +193,20 @@ export function Party({ code }: { code: string | null }) {
     draftQueue.current.timer = undefined
     draftQueue.current.next = null
   }, [])
-  useEffect(() => cancelDraft, [cancelDraft, seat?.code, view?.round, view?.rows.length, view?.holder])
+  useEffect(() => cancelDraft, [cancelDraft, seat?.code, view?.matchId, view?.round, view?.rows.length, view?.holder])
 
   const onType = useCallback((letters: string) => {
     const current = shown.current
     if (!seat || !current) return
-    draftQueue.current.next = { round: current.round, row: current.rows.length, letters }
+    draftQueue.current.next = { matchId: current.matchId, round: current.round, row: current.rows.length, letters }
     const flush = () => {
       const state = draftQueue.current
       if (state.inFlight || !state.next) return
       const payload = state.next
       state.next = null
       const live = shown.current
-      if (!live || live.round !== payload.round || live.rows.length !== payload.row || live.holder !== seat.id) return
+      if (!live || live.matchId !== payload.matchId || live.round !== payload.round ||
+          live.rows.length !== payload.row || live.holder !== seat.id) return
       state.inFlight = true
       fetch('/api/party', {
         method: 'POST',
@@ -245,7 +251,7 @@ export function Party({ code }: { code: string | null }) {
     const key = `${seat.code}:${JSON.stringify(target)}`
     if (syncedOutfitKey.current === key) return
     syncedOutfitKey.current = key
-    void sendRef.current({ type: 'outfit', code: seat.code, token: seat.token, outfit: target })
+    void sendRef.current({ type: 'outfit', code: seat.code, token: seat.token, matchId: view.matchId, outfit: target })
       .then((ok) => { if (ok) player.setOutfit(target) })
   }, [seat, view, player.auto, player.outfit, player.setOutfit, shop.equippedGear, shop.gear])
   const onHeckle = useCallback((line: number, trap?: TrapId) => {
@@ -255,11 +261,21 @@ export function Party({ code }: { code: string | null }) {
       type: 'heckle',
       code: seat.code,
       token: seat.token,
+      matchId: current.matchId,
       round: current.round,
       row: current.rows.length,
       target: current.holder,
       line,
       ...(trap && trap !== 'duck' ? { trap } : {}),
+    })
+  }, [seat])
+
+  const onMapAction = useCallback(() => {
+    const current = shown.current
+    if (!seat || !current?.holder) return
+    void sendRef.current({
+      type: 'mapAction', code: seat.code, token: seat.token, matchId: current.matchId,
+      round: current.round, row: current.rows.length, target: current.holder,
     })
   }, [seat])
 
@@ -293,7 +309,7 @@ export function Party({ code }: { code: string | null }) {
     )
   }
 
-  const signed = { code: seat.code, token: seat.token }
+  const signed = { code: seat.code, token: seat.token, matchId: view.matchId }
   const turn = { round: view.round, row: view.rows.length }
   const leave = async () => {
     cancelDraft()
@@ -326,10 +342,11 @@ export function Party({ code }: { code: string | null }) {
         typing={typing}
         onType={onType}
         onGuess={(word) => { cancelDraft(); return send({ type: 'guess', ...signed, ...turn, word }) }}
-        onTruth={() => send({ type: 'truth', ...signed })}
-        onSerum={() => send({ type: 'serum', ...signed })}
-        onBuyClue={() => send({ type: 'clue', ...signed })}
+        onTruth={() => send({ type: 'truth', ...signed, ...turn })}
+        onSerum={() => send({ type: 'serum', ...signed, ...turn })}
+        onBuyClue={() => send({ type: 'clue', ...signed, ...turn })}
         onHeckle={onHeckle}
+        onMapAction={onMapAction}
         onAgain={() => send({ type: 'again', ...signed })}
         onNextRanked={nextRanked}
         onLeave={leave}
@@ -484,7 +501,7 @@ function Door({ player, clearError, code, oops, busy, send }: DoorProps) {
           setJoining('')
           if (code) router.replace('/party')
         }} />
-        <p className="intro">Pass Norm with any new five-letter word before time runs out.</p>
+        <p className="intro">Beat the clock. Pass Norm with a new five-letter word.</p>
       </div>
 
       <Cover party complaint={oops?.says} />
@@ -508,6 +525,9 @@ function Door({ player, clearError, code, oops, busy, send }: DoorProps) {
                   onChange={(e) => { setEditedName(e.target.value); setMissing(false); clearError() }}
                   maxLength={12}
                   autoComplete="nickname"
+                  autoCorrect="off"
+                  spellCheck={false}
+                  enterKeyHint={code || joining.length === 4 ? 'go' : 'done'}
                   placeholder="Nickname"
                   aria-invalid={nameProblem}
                   aria-describedby={nameProblem ? 'room-error' : undefined}
@@ -570,7 +590,7 @@ function Door({ player, clearError, code, oops, busy, send }: DoorProps) {
                   </button>
                 </div>
                 <p className="door-visibility" id="room-visibility">
-                  <strong>Create room</strong> lists your nickname publicly. You can switch to Private in the lobby.
+                  <strong>Create room</strong> lists your nickname publicly. Switch to Private in the lobby.
                 </p>
                 <form className="join" onSubmit={(e) => go(e, { type: 'join', code: joining, name })}>
                   <input
@@ -585,6 +605,8 @@ function Door({ player, clearError, code, oops, busy, send }: DoorProps) {
                     placeholder="CODE"
                     autoCapitalize="characters"
                     autoComplete="off"
+                    autoCorrect="off"
+                    enterKeyHint="go"
                     spellCheck={false}
                   />
                   <button disabled={busy || joining.length !== 4}>{busy && usingCode ? 'Joining…' : <>Join <Mark name="arrow" /></>}</button>
@@ -652,7 +674,7 @@ function LobbyControls({ onCustomize, view, me, busy, onStart, onAddBot, onFillB
   return (
     <div className="room-actions">
       <div className="ticket">
-        <p>Room code</p>
+        <p>Room code <span className="phone-count">{view.players.length} of {view.settings.seats} players</span></p>
         <button type="button" className="code-copy" onClick={copyCode} aria-label={`Copy room code ${view.code}`}>
           <span className="code" aria-hidden="true">{[...view.code].map((letter, i) => <span key={i}>{letter}</span>)}</span>
         </button>
@@ -747,6 +769,7 @@ type TableProps = {
   onSerum: () => Promise<boolean>
   onBuyClue: () => Promise<boolean>
   onHeckle: (line: number, trap?: TrapId) => void
+  onMapAction: () => void
   onAgain: () => void
   onNextRanked: () => void
   onLeave: () => void
@@ -754,12 +777,13 @@ type TableProps = {
 }
 
 /** The game itself, from one player's seat. */
-function Table({ view, me, onStart, onAddBot, onFillBots, onSettings, onCustomize, oops, setOops, busy, typing, onType, onGuess, onTruth, onSerum, onBuyClue, onHeckle, onAgain, onNextRanked, onLeave, reconnecting }: TableProps) {
+function Table({ view, me, onStart, onAddBot, onFillBots, onSettings, onCustomize, oops, setOops, busy, typing, onType, onGuess, onTruth, onSerum, onBuyClue, onHeckle, onMapAction, onAgain, onNextRanked, onLeave, reconnecting }: TableProps) {
   const [menu, setMenu] = useState(false)
   const seconds = useCountdown(view.nextRound?.inMs, view.round)
   const [draft, setDraft] = useState('')
   const [invalid, setInvalid] = useState(0)
   const [shieldedTurn, setShieldedTurn] = useState<string>()
+  const [duelTurn, setDuelTurn] = useState<string>()
   const [stamp, setStamp] = useState<Stamp | null>(null)
   const screen = useRef<HTMLElement>(null)
   const seen = useRef(view)
@@ -789,8 +813,8 @@ function Table({ view, me, onStart, onAddBot, onFillBots, onSettings, onCustomiz
 
   useEffect(() => {
     if (view.status !== 'over' || matchHeat <= 0) return
-    creditRage(`party:${view.code}:${view.round}:${view.winner ?? 'none'}`, matchHeat, persistShop)
-  }, [view.status, view.code, view.round, view.winner, matchHeat, persistShop])
+    creditRage(`party:${view.code}:${view.matchId}`, matchHeat, persistShop)
+  }, [view.status, view.code, view.matchId, matchHeat, persistShop])
 
   const over = view.status === 'over'
   const lobby = view.status === 'lobby'
@@ -819,7 +843,9 @@ function Table({ view, me, onStart, onAddBot, onFillBots, onSettings, onCustomiz
     return list
   }, [myRows, groupBest, lastOtherRow])
   const justExposedMine = view.rows.length >= 2 && view.rows.at(-2)?.by === me ? myRows.length - 1 : -1
-  const turnKey = `${view.round}:${view.rows.length}:${view.holder}`
+  const showdown = isShowdown(view)
+  const turnKey = `${view.matchId}:${view.round}:${view.rows.length}:${view.holder}`
+  const duelIntro = showdown && turnKey === duelTurn
   const shielded = mine && shieldedTurn === turnKey
   const commentary = useMemo(() => partyLine(view, me, shielded), [view, me, shielded])
   const line = oops ?? commentary
@@ -845,7 +871,7 @@ function Table({ view, me, onStart, onAddBot, onFillBots, onSettings, onCustomiz
   useEffect(() => {
     const was = seen.current
     seen.current = view
-    if (was.holder !== view.holder || was.round !== view.round || was.rows.length !== view.rows.length || (view.ended && !was.ended)) {
+    if (was.matchId !== view.matchId || was.status !== view.status || was.holder !== view.holder || was.round !== view.round || was.rows.length !== view.rows.length || (view.ended && !was.ended)) {
       setInvalid(0)
       setDraft('')
       setShieldedTurn(undefined)
@@ -863,6 +889,13 @@ function Table({ view, me, onStart, onAddBot, onFillBots, onSettings, onCustomiz
     const passedNow = view.status === 'playing' && !view.ended &&
       (was.status !== 'playing' || was.round !== view.round || was.holder !== view.holder || was.rows.length !== view.rows.length)
 
+    // Announce the duel once per match, even when a solve starts a new word.
+    const opening = showdown && !isShowdown(was) && !duelTurn?.startsWith(view.matchId + ':')
+    if (opening) {
+      setDuelTurn(turnKey)
+      sound.showdown()
+    }
+    if (view.mapAction && !was.mapAction && view.trick) sound.prank(view.trick)
     if (endedNow && view.ended) {
       const boom = view.ended.how === 'boom'
       setStamp({ text: boom ? 'BOOM' : 'GOT IT', happy: !boom, key: `${view.round}` })
@@ -885,7 +918,7 @@ function Table({ view, me, onStart, onAddBot, onFillBots, onSettings, onCustomiz
       const newest = view.rows.length > was.rows.length ? view.rows.at(-1) : undefined
       if (newest?.angry) {
         sound.pass(true)
-        setStamp({
+        if (!opening) setStamp({
           text: view.reversed ? 'REVERSED!' : 'HOT PASS!',
           happy: newest.by === me,
           key: `hot${view.round}-${view.rows.length}`,
@@ -902,7 +935,7 @@ function Table({ view, me, onStart, onAddBot, onFillBots, onSettings, onCustomiz
       }
     }
     if (heckledNow && !endedNow && !bouncedNow && view.heckle) sound.throwItem(view.heckle.line)
-  }, [view, lobby, me, menu, setOops])
+  }, [view, lobby, showdown, duelTurn, turnKey, me, menu, setOops])
 
   const pressRef = useRef<(key: string) => void>(() => {})
   pressRef.current = async function press(key: string) {
@@ -927,7 +960,9 @@ function Table({ view, me, onStart, onAddBot, onFillBots, onSettings, onCustomiz
       setInvalid((n) => n + 1)
       return setOops(TOO_SHORT)
     }
-    if (await onGuess(draft)) setDraft('')
+    const accepted = await onGuess(draft)
+    if (seen.current.matchId !== view.matchId) return
+    if (accepted) setDraft('')
     else {
       sound.nope()
       setInvalid((n) => n + 1)
@@ -938,7 +973,7 @@ function Table({ view, me, onStart, onAddBot, onFillBots, onSettings, onCustomiz
 
   const timeLeft = useCountdown(
     !lobby && !over && !view.ended ? (view.turnMs ?? undefined) : undefined,
-    view.round + '/' + view.holder + '/' + view.rows.length,
+    turnKey,
   )
   useEffect(() => {
     if (!menu && mine && timeLeft > 0 && timeLeft <= 5) sound.tick(timeLeft <= 3)
@@ -969,8 +1004,17 @@ function Table({ view, me, onStart, onAddBot, onFillBots, onSettings, onCustomiz
   const trapped = view.duck?.phase === 'armed'
   const bounced = view.duck?.phase === 'bounced'
   const endedTurn = view.settings.rated ? 'Round over' : view.ended?.how === 'solved' ? 'Word solved!' : 'BOOM!'
-  const turn = over ? 'Game over' : view.ended ? endedTurn : mine ? bounced ? 'You again!' : 'Your turn!' : holder ? `${holder.name} is up!` : 'Passing Norm…'
-  const alive = view.players.filter(p => !p.out).length
+  const turn = over ? 'Game over' : view.ended ? endedTurn : mine ? bounced ? 'You again!' : 'Your turn!'
+    : holder ? <><span className="turn-holder">{holder.name}</span> is up!</> : 'Passing Norm…'
+  const alive = view.players.filter(p => !p.left && !p.out).length
+  const bestOfThree = view.settings.rated && view.players.length === 2 && view.round <= 3
+  const round = bestOfThree ? `${view.round}/3` : view.round
+  const progress = showdown ? 'Final duel' : `${alive} players`
+  const knockout = isKnockout(view)
+  const lostHeart = view.players.find(p => p.id === view.ended?.lostHeart)
+  const eliminated = view.ended?.how === 'boom' && view.players.some(p => p.id === view.ended?.who && p.out)
+  const startsKnockout = view.nextRound && !view.settings.rated && (!knockout || eliminated) &&
+    isKnockout({ ...view, round: view.round + 1 })
   const first = view.nextRound?.first === me ? 'You’re up' : `${nameOf(view.nextRound?.first ?? null)} starts`
   const thrower = view.heckle && nameOf(view.heckle.from)
   const heckle = view.heckle && HECKLES[view.heckle.line]
@@ -1035,14 +1079,14 @@ function Table({ view, me, onStart, onAddBot, onFillBots, onSettings, onCustomiz
   }
   const clockLabel = timeLeft >= 60 ? `${Math.floor(timeLeft / 60)}:${String(timeLeft % 60).padStart(2, '0')}` : `${timeLeft}s`
   return (
-    <main className={lobby ? "game party lobby" : "game party match"} data-over={over || undefined} ref={screen}
+    <main className={lobby ? "game party lobby" : "game party match"} data-over={over || undefined} data-showdown={showdown || undefined} ref={screen}
       data-rage={lobby ? undefined : levelsUpTo(view.rage)}
       data-prank={activeTrick}
       data-letters={activeTrick ? draft.length : undefined}>
       <header>
         <div className="leave-group">
           <button type="button" className="leave" disabled={busy} onClick={onLeave}>
-            <Mark name="back" /> Leave
+            <Mark name="back" /> <span>Leave</span>
           </button>
           {!lobby && !over && (
             <button
@@ -1058,13 +1102,9 @@ function Table({ view, me, onStart, onAddBot, onFillBots, onSettings, onCustomiz
         </div>
         <GameTitle party onMenu={() => { setStamp(null); setMenu(true) }} />
         <div className="room-tools">
-          <span>
-            {lobby
-              ? `${view.players.length} of ${view.settings.seats}`
-              : view.settings.rated
-                ? `Round ${Math.min(3, view.round)}/3`
-                : `${alive} left`}
-          </span>
+          {lobby ? <span>{view.players.length} of {view.settings.seats}</span> : !over && (
+            <span>Round {round} <small>{progress}</small></span>
+          )}
           <SoundButton />
           <SettingsButton />
         </div>
@@ -1073,11 +1113,15 @@ function Table({ view, me, onStart, onAddBot, onFillBots, onSettings, onCustomiz
       <div className="arena">
         {!lobby && <div className="turn" data-mine={mine || undefined} data-urgent={urgent || undefined}>
           <strong role="status">
-            <Mark name="bolt" />{urgent ? `HURRY! ${turn}` : turn}
+            {showdown && <span className="sr-only">Final showdown. </span>}
+            <Mark name="bolt" />{urgent && 'HURRY! '}{turn}
             {urgent && <span className="sr-only"> Five seconds or less remaining.</span>}
             {view.nextRound && <span className="sr-only">. {first} next.</span>}
           </strong>
-          {view.ended || view.status === 'over' ? <span className="survivors">{alive} left</span> : (
+          {!over && <span className="phone-count">
+            <span className="sr-only">Round </span><span aria-hidden="true">R</span>{round} · {progress}
+          </span>}
+          {!view.ended && !over && (
             <>
               <span className="turn-clock" role="timer" data-low={timeLeft <= (holder?.bot ? 2 : 5) || undefined}>{clockLabel}</span>
               <div className="temper" role="meter" aria-label="Norm’s temper" aria-valuemin={0} aria-valuemax={6} aria-valuenow={view.rage}>
@@ -1087,7 +1131,7 @@ function Table({ view, me, onStart, onAddBot, onFillBots, onSettings, onCustomiz
               {view.settings.heartCap > 1 && self && !out && (
                 <div className="my-hearts" role="status">
                   <strong><span aria-hidden="true">♥</span>{self.lives}<span className="sr-only">{self.lives === 1 ? ' life' : ' lives'}</span></strong>
-                  {self.lives < view.settings.heartCap && (
+                  {!knockout && self.lives < view.settings.heartCap && (
                     <span className="heart-pts">{self.points}/{view.settings.pointsPerHeart}</span>
                   )}
                 </div>
@@ -1098,9 +1142,12 @@ function Table({ view, me, onStart, onAddBot, onFillBots, onSettings, onCustomiz
         </div>}
         <div className="sightline">
           {reconnecting && <p className="reconnecting" role="status">Reconnecting…</p>}
-          {mine && !over && !view.ended && (
-            <p className="your-turn-sweep" key={turnKey} aria-hidden="true">
-              <span>{bounced ? '🦆 YOUR TURN AGAIN!' : '⚡ YOUR TURN!'}</span>
+          {(mine || duelIntro) && (
+            <p className="your-turn-sweep" key={turnKey} data-duel={duelIntro || undefined} aria-hidden="true">
+              <span>
+                {duelIntro && <b>Final showdown</b>}
+                {mine ? bounced ? '🦆 YOUR TURN AGAIN!' : '⚡ YOUR TURN!' : 'One heart each'}
+              </span>
             </p>
           )}
           {urgent && !oops && !reconnecting && (
@@ -1139,7 +1186,7 @@ function Table({ view, me, onStart, onAddBot, onFillBots, onSettings, onCustomiz
       {lobby ? (
         <LobbyControls {...{ view, me, busy, onStart, onAddBot, onFillBots, onCustomize, onSettings, oops }} />
       ) : over ? (
-        <Standings view={view} me={me} busy={busy} heat={matchHeat} onAgain={onAgain} onNextRanked={onNextRanked} onLeave={onLeave} error={oops?.says} />
+        <Standings view={view} me={me} busy={busy} heat={matchHeat} onAgain={onAgain} onNextRanked={onNextRanked} error={oops?.says} />
       ) : (
         <div className="play-area" data-duck={view.duck?.phase} data-mine={mine || undefined} data-urgent={urgent || undefined}>
           <div className="table" data-dense={denseLevel}>
@@ -1157,7 +1204,7 @@ function Table({ view, me, onStart, onAddBot, onFillBots, onSettings, onCustomiz
                   💡 Buy clue (🔥 {PARTY_CLUE_COST})
                 </button>
               )}
-              {trapped || bounced
+              {trapped || bounced || view.mapAction
                 ? <p className="duck-warning">{commentary.means}</p>
                 : heckle && !oops && view.heckle?.line !== DUCK
                 ? <p key={view.heckle?.at}>{thrower} threw a {heckle.item.toLowerCase()}! “{heckle.shout}”</p>
@@ -1187,6 +1234,10 @@ function Table({ view, me, onStart, onAddBot, onFillBots, onSettings, onCustomiz
           {view.ended ? (
             <div className="intermission">
               <AnswerTiles word={view.ended.answer} />
+              {lostHeart && <strong className="heart-result" role="status">
+                {lostHeart.id === me ? 'You' : lostHeart.name} lost a heart · {lostHeart.lives} {lostHeart.lives === 1 ? 'remains' : 'remain'}
+              </strong>}
+              {startsKnockout && <strong className="heart-result" role="status">Next round, solve to take a heart. No refills.</strong>}
               <p>{view.clue}</p>
               {view.nextRound && <p className="next-round">
                 <Mark name="bolt" /> {seconds ? `${first} in ${seconds}s` : 'Starting…'}
@@ -1220,7 +1271,7 @@ function Table({ view, me, onStart, onAddBot, onFillBots, onSettings, onCustomiz
                 onPress={onKeyPress} />
             </div>
           ) : (
-            <Heckles view={view} me={me} out={!!out} busy={busy} equippedTrap={shop.equippedTrap} trapLoadout={shop.trapLoadout} onThrow={onHeckle} />
+            <Heckles view={view} me={me} out={!!out} busy={busy} equippedTrap={shop.equippedTrap} trapLoadout={shop.trapLoadout} onThrow={onHeckle} onMapAction={onMapAction} />
           )}
         </div>
       )}
@@ -1247,11 +1298,12 @@ function useCountdown(inMs: number | undefined, turn: string | number) {
   return clock.turn === turn ? clock.seconds : Math.ceil((inMs ?? 0) / 1000)
 }
 
-type StandingsProps = { error?: string; view: PartyView; me: string; busy: boolean; heat: number; onAgain: () => void; onNextRanked: () => void; onLeave: () => void }
+type StandingsProps = { error?: string; view: PartyView; me: string; busy: boolean; heat: number; onAgain: () => void; onNextRanked: () => void }
 
-function Standings({ view, me, busy, heat, onAgain, onNextRanked, onLeave, error }: StandingsProps) {
+function Standings({ view, me, busy, heat, onAgain, onNextRanked, error }: StandingsProps) {
   const winner = view.players.find((p) => p.id === view.winner)
-  const host = view.players.find((p) => p.id === view.host)
+  const seconds = useCountdown(view.returnInMs, view.matchId)
+  const awards = matchAwards(view.players, view.winner, view)
   const rated = !!view.settings.rated
   const settled = view.ratedResult?.settled ? view.ratedResult.changes : null
   const myChange = settled?.[me]
@@ -1277,7 +1329,7 @@ function Standings({ view, me, busy, heat, onAgain, onNextRanked, onLeave, error
         {view.finalWord && <AnswerTiles word={view.finalWord} />}
         <p>{view.clue}</p>
       </div>
-      <div className="scores">
+      <div className="scores" tabIndex={0} role="region" aria-label="Match awards and scores">
         <table className="standings" aria-label="Final standings">
           <thead>
             <tr>
@@ -1299,6 +1351,7 @@ function Standings({ view, me, busy, heat, onAgain, onNextRanked, onLeave, error
                     {p.name}
                     {p.id === me && ' (you)'}
                     {p.bot && <span className="bot-pill">BOT</span>}
+                    {awards.has(p.id) && <span className="match-award"><span className="sr-only">Award, </span>{awards.get(p.id)}</span>}
                   </th>
                   {rated && (
                     <td className="rating-cell">
@@ -1318,20 +1371,19 @@ function Standings({ view, me, busy, heat, onAgain, onNextRanked, onLeave, error
         </table>
       </div>
       <div className="rematch">
+        <p className="waiting">
+          {rated ? 'Private Casual' : 'Same room'}
+          <strong role="timer">{seconds ? `Lobby in ${seconds}s` : 'Returning…'}</strong>
+        </p>
         {rated ? (
-          <button type="button" className="primary" onClick={onNextRanked} disabled={busy}>
-            {busy ? 'Matching…' : 'Find next match'}
+          <button type="button" onClick={onNextRanked} disabled={busy || seconds < 2} aria-label="Leave room for a new Ranked opponent">
+            {busy ? 'Matching…' : 'New opponent'}
           </button>
-        ) : view.host === me ? (
-          <button type="button" className="primary" onClick={onAgain} disabled={busy}>
-            Play again
+        ) : view.host === me && (
+          <button type="button" className="primary" onClick={onAgain} disabled={busy || seconds > 16 || !seconds}>
+            Back to lobby
           </button>
-        ) : (
-          <p className="waiting">{host?.name} can start another one.</p>
         )}
-        <button type="button" className="daily-return" onClick={onLeave} disabled={busy}>
-          <Mark name="back" />Back to Hot Head
-        </button>
       </div>
     </div>
   )

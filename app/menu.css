@@ -191,6 +191,7 @@
   gap: 8px;
 }
 .daily-nav nav { gap: clamp(8px, 1.3vw, 22px) }
+.player-links-toggle { display: none }
 .daily-nav nav a.daily-return {
   padding: 6px 8px;
   border: none;
@@ -258,22 +259,50 @@
   .daily-menu .choices { min-width: 0; gap: clamp(18px, 3.2svh, 32px) }
   .daily-menu .cover { max-width: min(70svh, 600px) }
 }
-@media (max-width: 799px) {
+@media (max-width: 799px), (max-width: 1024px) and (max-height: 500px) {
+  .page:has(.daily-menu, .room-door, .room-invite) {
+    padding-left: max(12px, env(safe-area-inset-left));
+    padding-right: max(12px, env(safe-area-inset-right));
+  }
   .game.daily-menu { justify-content: flex-start; padding-inline: 0 }
   .daily-menu .cover { margin-top: auto; width: min(100%, 36svh, 438px) }
   .daily-menu .choices { margin-bottom: auto }
-  .daily-nav nav { flex: 1; justify-content: space-between; gap: 2px }
-  .daily-nav nav a.daily-return {
-    flex-direction: column;
-    font-size: clamp(11px, 3.25vw, 14px);
-    line-height: 1;
-    min-width: 44px;
-    padding: 4px 0;
-    gap: 3px;
-    flex: auto;
+  .daily-nav {
+    display: grid;
+    grid-template-columns: 1fr auto;
+    row-gap: 12px;
+    padding-top: env(safe-area-inset-top);
   }
-  .daily-nav nav .daily-return > svg { height: 20px; width: 20px }
+  .daily-nav .player-links-toggle {
+    display: inline-flex;
+    justify-self: start;
+    align-items: center;
+    min-height: 44px;
+    padding: 7px 14px;
+    gap: 8px;
+    font-weight: 800;
+    background: #fffbee;
+    box-shadow: 0 2px var(--ink);
+  }
+  .daily-nav .player-links-toggle[aria-expanded="true"] { background: var(--near) }
+  .player-links-toggle[aria-expanded="false"] + nav { display: none }
+  .daily-nav nav {
+    grid-column: 1 / -1;
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 0 8px;
+    padding-block: 4px;
+    border-block: 2px dashed #d4c3ab;
+  }
+  .daily-nav nav a.daily-return {
+    justify-content: start;
+    min-width: 0;
+    padding-inline: 8px;
+    font-size: 16px;
+    gap: 8px;
+  }
   .daily-nav .shop-trigger .heat-pill { display: none }
+  .daily-nav .daily-options { grid-area: 1 / 2 }
   .daily-nav :is(.settings-button,.sound-button) svg { width: 23px }
 }
 @media (max-width: 359px) {
@@ -417,6 +446,33 @@ dialog button.close {
 @media (min-width: 800px) and (max-height: 725px) {
   .daily-menu .choices { gap: 16px }
   .daily-menu .menu .command { min-height: 60px; padding-block: 10px }
+}
+
+/* Short landscape phones have room beside Norm for the game buttons. */
+@media (min-width: 520px) and (max-width: 1024px) and (max-height: 500px) {
+  .page:has(.daily-menu, .room-door, .room-invite) {
+    grid-template-columns: 0 minmax(0, 880px) 0;
+    justify-content: center;
+  }
+  .game.cover-menu.daily-menu {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) minmax(280px, 1.36fr);
+    grid-template-rows: auto 1fr;
+    justify-items: center;
+    padding-block: 0 8px;
+    gap: 8px 14px;
+  }
+  .daily-nav nav { grid-template-columns: repeat(4, 1fr) }
+  .daily-nav nav a.daily-return { justify-content: center; font-size: 14px; padding-inline: 0 }
+  .daily-menu .cover { margin: 0; width: min(100%, 69svh) }
+  .daily-menu .choices { margin: 0; gap: 8px; min-width: 0 }
+  .daily-menu h1.game-title { font-size: clamp(34px, 6.2vw, 46px) }
+  .daily-menu .intro { font-size: 15px; line-height: 1.25; margin-block: 2px }
+  .daily-menu .menu { gap: 12px }
+  .daily-menu .menu .command { min-height: 48px; font-size: 18px; padding: 7px 12px }
+  .daily-menu .hot-head-count { font-size: 13px; padding: 2px 5px }
+  .daily-menu .menu-extras { gap: 12px }
+  .daily-menu .menu-extras button:is(.how-to-play-btn, .goals-trigger) { font-size: 14px }
 }
 
 /* Hot Head */

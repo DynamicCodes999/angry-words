@@ -63,9 +63,17 @@
 .party:has(.arena) header .game-title { font-size: clamp(32px, min(5.4vw, 7svh), 68px) }
 .room-tools, .leave, .leave-group { display: flex; align-items: center; gap: 8px; min-width: 0 }
 .room-tools { justify-self: end }
+.phone-count { display: none }
 .leave-group { justify-self: start }
 .room-tools span, .leave { font-size: clamp(16px, 1.65vw, 20px); font-weight: 750 }
 .room-tools span { color: var(--ink); background: #fff5d7; padding: 4px 12px; border: 2px solid; border-radius: var(--wobble-small) }
+.room-tools small { font: inherit }
+.room-tools small::before { content: '· ' }
+@media (max-width: 920px) {
+  .room-tools > span { text-align: center; line-height: 1.1; padding-inline: 6px }
+  .room-tools small { display: block; font-size: .92em }
+  .room-tools small::before { content: none }
+}
 .leave { background: #fffaf0; padding: 8px 14px }
 .party-rage-quit {
   padding: 7px 11px;
@@ -114,7 +122,7 @@
 }
 .turn, .turn strong, .temper { display: flex; align-items: center }
 .turn strong { font-weight: 800; line-height: 1.14; overflow-wrap: anywhere }
-.survivors { font-size: .85em; font-weight: 750; white-space: nowrap }
+.turn-holder { margin-right: .3em }
 @media (max-width: 360px), (min-width: 540px) and (max-width: 640px) and (max-height: 440px) {
   .turn .heart-pts { position: absolute; clip-path: inset(50%) }
 }
@@ -180,6 +188,30 @@
 }
 @media (max-width: 375px) {
   .your-turn-sweep span { font-size: 5.6vw; padding-inline: 18px }
+}
+/* Share the turn sweep with the showdown so two banners never stack. */
+.your-turn-sweep[data-duel] span {
+  text-align: center;
+  background: #921c14;
+  color: white;
+  border-color: #281917;
+  font-size: clamp(15px, 3.8vw, 23px);
+  padding: .48em .94em;
+  line-height: 1.2;
+  rotate: -3deg;
+}
+.your-turn-sweep[data-duel] b {
+  display: block;
+  text-transform: uppercase;
+  background: none;
+  font-size: 1.4em;
+  color: #ffdb52;
+  letter-spacing: 0;
+}
+@media (min-width: 540px) and (max-height: 590px) {
+  .your-turn-sweep { right: 48%; top: 54%; overflow: hidden; padding-block: 14px }
+  .your-turn-sweep span { font-size: min(3.1vw, 20px); padding-inline: .55em }
+  .your-turn-sweep[data-duel] span { font-size: min(2.5vw, 18px) }
 }
 .your-turn-urgent {
   position: absolute;
@@ -460,15 +492,16 @@
   display: grid;
   min-width: 0;
 }
-.throw-help {
+.heckles .throw-help {
   position: absolute;
   top: 5px;
   right: 5px;
   z-index: 3;
   display: grid;
   place-items: center;
-  width: 22px;
-  height: 22px;
+  padding: 0;
+  width: 24px;
+  height: 24px;
   border-radius: 50%;
   border: 2px solid var(--ink);
   background: #fffdf6;
@@ -479,11 +512,10 @@
   cursor: help;
   box-shadow: 0 1.5px var(--ink);
 }
-.throw-help:hover,
-.throw-help:focus-visible {
+.throw-help[aria-expanded=true] {
   background: #ffda56;
-  outline: none;
 }
+.throw-help::after { content: ''; position: absolute; inset: -9px }
 .throw-tip {
   position: absolute;
   bottom: calc(100% + 8px);
@@ -509,12 +541,14 @@
   right: auto;
   left: -6px;
 }
-.throw-help:hover .throw-tip,
-.throw-help:focus-visible .throw-tip {
+.throw-help[aria-expanded=true] .throw-tip {
   opacity: 1;
   transform: translateY(0);
 }
-.heckles button {
+@media (hover: hover) {
+  .throw-help:hover .throw-tip { opacity: 1; transform: translateY(0) }
+}
+.heckles .throw-item {
   width: 100%;
   height: 100%;
   display: grid;
@@ -558,6 +592,7 @@
   border: 2px solid; border-radius: var(--wobble); padding: 16px;
   background: #fff8d5; box-shadow: 1px 3px var(--ink);
 }
+.heart-result { color: #921c13; font-size: clamp(13px, 2vw, 16px); overflow-wrap: anywhere }
 .next-round { margin-top: 4px; font-size: 15px; font-weight: 750; font-variant-numeric: tabular-nums }
 .standings { border-collapse: collapse; font-size: clamp(13px, 3.6vw, 16px); font-variant-numeric: tabular-nums }
 .standings th, .standings td { padding: 5px; border-bottom: 1px dashed #dcd2be }
@@ -709,6 +744,7 @@
   .play-area { --key-height: 39px }
 }
 @media (max-width: 660px) {
+  .arena .stage .stamp { font-size: min(14vw, 90px) }
   .game.party:has(.arena) {
     gap: 7px;
     padding-block: max(6px, env(safe-area-inset-top)) max(12px, env(safe-area-inset-bottom));
@@ -720,59 +756,107 @@
       'board' auto
       'controls' auto / minmax(0, 1fr);
   }
-  .game.lobby.party:has(.arena) { grid-template-areas: 'header' 'turn' 'shared' 'view' 'controls' 'board' }
   .party:has(.arena) header .game-title { font-size: clamp(26px, 8vw, 42px) }
   .leave-group { gap: 4px }
   .leave { gap: 3px; font-size: 13px; padding: 6px 8px }
   .party-rage-quit { font-size: 12px; padding: 6px 7px }
   .room-tools { gap: 5px }
   .room-tools span { font-size: 12px; padding: 4px; white-space: nowrap; text-align: center; line-height: 1.1 }
-  .room-tools :is(.settings-button, .sound-button) { width: 36px; height: 36px }
+  .room-tools :is(.settings-button, .sound-button) { width: 42px; height: 42px }
   .room-tools :is(.settings-button, .sound-button) svg { width: 22px; height: 22px }
   .turn { font-size: 14px; gap: 8px; padding: 5px 10px 8px }
   .play-area .table {
     min-height: 0;
-    max-height: min(26svh, 195px);
+    max-height: min(22dvh, 176px);
     --tile: clamp(25px, min(9vw, 4.1svh), 38px);
     --gap: 4px;
     padding-block: 5px;
   }
   .play-area .table[data-dense='1'] { --tile: clamp(23px, min(8vw, 3.6svh), 33px); --gap: 4px }
   .play-area .table[data-dense='2'] { --tile: clamp(21px, min(7vw, 3.1svh), 28px); --gap: 3px }
-  .play-area .history { max-height: min(21svh, 155px) }
+  .play-area .history { max-height: calc(2 * var(--tile) + var(--gap) + 7px) }
   .play-area .keyboard { padding: 6px 5px 10px }
   .play-area .keys { gap: 3px }
-  .play-area { --key-height: clamp(37px, 5.6svh, 51px) }
+  .play-area { --key-height: clamp(40px, 5.8svh, 51px) }
   .play-area .key:not([data-wide]) { font-size: clamp(14px, 4.5vw, 18px) }
   .game.party .tag { font-size: 11px; padding: 1px 3px }
   .lobby-controls { gap: 5px; padding: 10px 8px 4px }
   .room-actions .ticket { padding: 9px 12px 13px; gap: 4px }
-  .final-panel { grid-row: 5 / 7; grid-template-columns: minmax(0, 1fr); width: min(100%, 440px); gap: 9px }
-  .scores { max-height: 135px }
+  .final-panel { grid-row: 5 / 7; grid-template-columns: minmax(0, 1fr); width: min(100%, 440px); gap: 9px; max-height: 64dvh; overflow-y: auto }
   .scores .standings { font-size: 14px }
   .rematch { display: flex; align-items: center; justify-content: center; gap: 9px; padding: 0 }
-  .rematch button, .rematch a.daily-return { font-size: clamp(14px, 4vw, 16px); padding: 11px 6px; flex: 1 0 auto }
-  .rematch .waiting { font-size: 13px }
+  .rematch button { font-size: clamp(14px, 4vw, 16px); padding: 11px 6px; flex: 1 1 auto; min-width: 0; white-space: normal }
 
 }
 @media (max-width: 400px) {
   .room-tools { gap: 4px }
   .room-tools span { font-size: 11px }
-  .room-tools :is(.settings-button, .sound-button) { width: 32px; height: 32px }
+  .room-tools :is(.settings-button, .sound-button) { width: 40px; height: 40px }
   .room-tools :is(.settings-button, .sound-button) svg { width: 20px; height: 20px }
   .leave { padding-inline: 5px }
   .party:has(.arena) header .game-title { font-size: 6.4vw }
   .turn { gap: 6px }
   .temper span { position: absolute; clip-path: inset(50%) }
 }
-@media (max-width: 539px) {
-  .party.match:not([data-over]) .leave-group { flex-direction: column; align-items: stretch; gap: 6px }
-  .party.match:not([data-over]) .room-tools { display: grid; grid-template-columns: auto auto; gap: 5px 8px }
-  .party.match:not([data-over]) .room-tools span { grid-column: 1 / -1 }
-  .party.match:not([data-over]) header .game-title { font-size: clamp(23px, 8vw, 36px) }
-  .party.match:not([data-over]) .leave { justify-content: center }
+/* The seat count belongs with the invite in the lobby, then with the clock.
+   Keep the two exits separate from the sound and settings buttons. */
+@media (max-width: 539px), (max-width: 660px) and (min-height: 591px) {
+  .party:has(.arena) header .game-title { font-size: clamp(23px, calc(14vw - 24px), 36px) }
+  .party.match:not([data-over]) header { grid-template-columns: auto 1fr auto; justify-items: center }
+  .party.match:not([data-over]) header .game-title { font-size: clamp(19px, calc(14vw - 26px), 36px) }
+  .party.match .party-rage-quit { padding-inline: 4px; font-size: clamp(11px, 3.2vw, 13px) }
+  .room-tools > span { display: none }
+  .phone-count { display: inline; font-size: 13px; font-weight: 700; white-space: nowrap }
+  /* Stack the round count and meter so long names and heart progress fit. */
+  .game.party .turn:has(.turn-clock) {
+    display: grid;
+    grid-template: 'holder timer count lives' auto 'holder timer heat lives' auto / minmax(0, auto) auto auto auto;
+    row-gap: 2px;
+    justify-items: center;
+  }
+  .game.party .turn:has(.turn-clock):not(:has(.my-hearts)) {
+    grid-template: 'holder timer count' auto 'holder timer heat' auto / minmax(0, auto) auto auto;
+  }
+  .turn > strong { grid-area: holder; justify-self: stretch; justify-content: center }
+  .turn-clock { grid-area: timer }
+  .turn .phone-count { grid-area: count; line-height: 1.15 }
+  .turn .temper { grid-area: heat }
+  .turn .my-hearts { grid-area: lives; padding-inline: 6px }
+  .turn .my-hearts:has(.heart-pts) { flex-direction: column; gap: 0 }
+  .party .leave, .party-rage-quit { min-height: 40px; justify-content: center }
+  .party.match:not([data-over]) .leave { width: 40px; font-size: 18px }
+  .party.match:not([data-over]) .leave span { position: absolute; clip-path: inset(50%) }
+  .party .leave-group { gap: 6px }
+  .game.lobby.party:has(.arena) {
+    grid-template: 'header' auto 'view' minmax(0, 1fr) 'actions' auto / minmax(0, 1fr);
+  }
+  .room-actions {
+    grid-area: actions;
+    width: min(100%, 440px);
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    justify-items: center;
+    gap: 9px;
+    max-height: 56dvh;
+    overflow-y: auto;
+    padding: 0 2px 6px 0;
+  }
+  .room-actions .ticket, .room-actions .lobby-controls { grid-area: auto; width: 100% }
+  .ticket p:first-child { display: flex; align-items: center; justify-content: space-between }
+  .ticket button { min-height: 44px }
+  .ticket .phone-count { color: #62441f }
+  .play-area .heckles { height: auto; gap: 6px; padding-bottom: 1px }
+  .play-area .heckles svg { height: clamp(34px, 5.5svh, 48px) }
+  .play-area .heckles .throw-item { padding: 6px 1px }
+  .play-area .heckles p { font-size: 14px }
+  .game.party.match[data-over] .turn { display: none }
+  .final-panel .rematch button { min-height: 44px; white-space: normal }
 }
 @media (max-width: 360px) {
+  .game.party .turn:has(.turn-clock) { column-gap: 4px; padding-inline: 6px }
+  .turn:has(.turn-clock) .mark { display: none }
+  .turn:has(.turn-clock) strong { font-size: 13px }
+  .turn .temper { gap: 2px }
   .lobby-controls .start { padding-inline: 5px; font-size: 15px }
   .lobby-controls .start .mark { display: none }
   .game.lobby .lobby-links { gap: 6px }
@@ -782,7 +866,6 @@
 @media (max-height: 700px) and (max-width: 660px) {
   .game.party:has(.arena) { gap: 5px }
   .play-area .table { --tile: 28px }
-  .scores { max-height: 106px }
   .final-panel { padding: 9px 10px 13px; gap: 7px }
   .reveal { gap: 2px }
   .heckles { gap: 4px }
@@ -790,8 +873,17 @@
 }
 /* Small screens leave one complete typing row visible even with a long clue. */
 @media (max-width: 660px), (max-height: 590px) {
+  /* The previous camera position can survive a frame during rotation. */
+  .sightline .quip {
+    translate: clamp(-50cqw, -50% + var(--voice-x, 0px), 50cqw - 100%) var(--voice-y, 0px);
+  }
+  .turn > strong:has(.turn-holder) { min-width: 0; white-space: nowrap }
+  .turn-holder { min-width: 0; overflow: hidden; text-overflow: ellipsis }
+  .turn > strong .mark { flex: none }
   .party .shared-bar[data-empty] { display: none }
-  .play-area .table:has(.row + .row) { height: 100% }
+  .play-area .party-clue:not([data-ready]), .play-area .my-board-empty,
+  .play-area .history:not(:has(.row)), .play-area .round-help:not(:has(p, [data-ready=true])) { display: none }
+  .play-area .table:not(:has(.row, .round-help p, [data-ready=true])) { display: none }
   .play-area .round-help {
     flex: none;
     max-height: calc(100% - var(--tile) - 7px);
@@ -834,8 +926,9 @@
   .game.party .temper i { width: 8px }
 }
 @media (max-width: 539px) and (max-height: 640px) {
-  .play-area { --key-height: 34px }
+  .play-area { --key-height: 37px }
   .play-area .table { max-height: 112px; padding: 3px 5px }
+  .play-area .history { max-height: calc(var(--tile) + 7px) }
   .play-area .round-help p { padding: 2px }
   .play-area .round-help button.party-clue { font-size: 12px; padding-block: 2px; margin: 2px 0 }
 }
@@ -855,7 +948,9 @@
     padding-inline: max(10px, env(safe-area-inset-left)) max(10px, env(safe-area-inset-right));
   }
   .game.lobby.party:has(.arena) { grid-template-areas: 'header header' 'view play' 'view play' 'view play' }
-  .game.party:has(.arena)[data-over] { grid-template-areas: 'header header' 'turn panel' 'view panel' 'view panel' }
+  .game.party:has(.arena)[data-over] {
+    grid-template: 'header header' auto 'turn panel' auto 'view panel' minmax(0, 1fr) / minmax(0, 1fr) minmax(274px, 46vw);
+  }
   /* Keep the right column independent of the turn banner and group clues. */
   .play-area, .room-actions {
     grid-area: play;
@@ -892,7 +987,10 @@
   .game.party.lobby .lobby-links > .daily-return { font-size: 13px }
   .game.lobby .lobby-links :is(svg, .heat-pill) { display: none }
   .play-area .keys { gap: 3px }
-  .play-area .key[data-wide], .play-area .key[data-wide]:hover:not(:disabled) { font-size: clamp(9px, 1.45vw, 12px) }
+  .play-area .key[data-wide], .play-area .key[data-wide]:hover:not(:disabled) {
+    flex-grow: 1.45;
+    font-size: clamp(9px, 1.45vw, 12px);
+  }
   .play-area .key:not([data-wide]) { font-size: clamp(14px, 2.2vw, 18px) }
   .play-area .keyboard { padding: 4px 4px 7px; gap: 4px }
   .room-actions .ticket button { font-size: 14px }
@@ -901,14 +999,12 @@
   .party:has(.arena) header .game-title { font-size: 29px }
   .turn { font-size: 14px; padding: 4px 10px }
   .heckles { gap: 4px }
-  .heckles button { padding: 2px 0 }
+  .heckles .throw-item { padding: 2px 0 }
   .room-actions .ticket { padding: 10px; gap: 5px }
   .ticket .code { font-size: 20px }
   .final-panel { grid-area: panel; grid-template-columns: minmax(0, 1fr); gap: 7px; max-height: 100%; overflow-y: auto }
   .rematch { display: flex; justify-content: space-around; align-items: center; gap: 4px; padding: 0 }
-  .rematch button, .rematch a.daily-return { font-size: clamp(13px, 2.15vw, 15px); padding: 9px 4px; flex: 1 0 auto }
-  .rematch .waiting { font-size: 13px }
-  .scores { max-height: 105px }
+  .rematch button { font-size: clamp(13px, 2.15vw, 15px); padding: 9px 4px; flex: 1 1 auto; min-width: 0; white-space: normal }
   .scores .standings { font-size: 13px }
   .game.party .tag { font-size: 11px; padding: 1px 3px }
 }
@@ -932,7 +1028,6 @@
   .game.party.lobby .lobby-links > .daily-return { min-height: 32px }
   .room-actions .ticket button { padding-inline: 5px; font-size: 13px }
   .room-actions .ticket { padding: 7px }
-  .scores { max-height: 80px }
   .scores .standings :is(td, th) { padding: 4px }
   .reveal p:last-child { display: none }
   .turn { gap: 6px; font-size: 13px }
@@ -940,7 +1035,7 @@
 }
 @media (min-width: 540px) and (max-height: 405px) {
   .heckles svg { height: 32px }
-  .heckles button { font-size: 13px }
+  .heckles .throw-item { font-size: 13px }
   .heckles p { font-size: 14px }
 }
 
@@ -1116,10 +1211,101 @@ dialog.closet {
 @media (max-width: 349px) {
   .party.cover-menu .menu-links > button.link { font-size: 13px }
   .menu-links a.daily-return { font-size: 15px; padding-inline: 6px }
-  .game.party[data-over] .scores { max-height: 90px }
   .party:has(.arena) header .game-title { font-size: 6.25vw }
   .room-tools span { padding-inline: 2px }
-  .game.party[data-over] .rematch .daily-return .mark { display: none }
   .game.party[data-over] .standings th, .game.party[data-over] .standings td { padding-block: 4px }
 
 }
+
+/* The map takes the place of the throw prompt, keeping the arena in view. */
+.play-area .heckles .hazard {
+  grid-column: 1 / -1;
+  justify-self: center;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  min-height: 44px;
+  padding: 4px 12px;
+  background: #ffda54;
+  color: var(--ink);
+  font-size: clamp(14px, 3.6vw, 18px);
+  font-weight: 800;
+  line-height: 1.1;
+}
+.play-area .heckles .hazard svg { height: 23px; width: 23px }
+.play-area .hazard span:not(.sr-only) {
+  border-left: 2px solid currentColor;
+  padding-left: 8px;
+  font-size: .9em;
+  font-weight: 650;
+}
+.play-area .heckles .hazard[data-revenge] { background: #a92318; color: white }
+.play-area .heckles .hazard:disabled { background: #f4ead9; color: #685e51 }
+.play-area .heckles .hazard:enabled:hover { background: #fff3b8; color: var(--ink) }
+.play-area .heckles:has(.hazard) { row-gap: 9px }
+.game.party[data-showdown] .room-tools > span,
+.game.party[data-showdown] .turn .phone-count {
+  background: #8c1814;
+  color: #fff7bc;
+  border-radius: var(--wobble-small);
+  font-weight: 800;
+  padding: 3px 5px;
+}
+.game.party[data-showdown] .turn:not([data-urgent]) { border-color: #7b1711; background: #ffe8bb }
+.game.party[data-showdown] .turn[data-mine]:not([data-urgent]) { background: #ffbd40 }
+@media (prefers-reduced-motion: no-preference) {
+  .game.party[data-showdown] .room-tools > span,
+  .game.party[data-showdown] .phone-count { animation: handoff .45s ease-out }
+}
+.match-award {
+  display: block;
+  font-size: .9em;
+  font-weight: 650;
+  margin-top: 2px;
+  color: #95321d;
+}
+.rematch .waiting strong { display: block; font-variant-numeric: tabular-nums; font-weight: 800 }
+@media (max-width: 660px), (max-height: 590px) {
+  .play-area .heckles { height: auto }
+  .play-area .heckles .hazard { width: 100%; padding: 3px 7px }
+  .game.party[data-showdown] .turn .phone-count { font-size: 12px }
+  .scores .standings { table-layout: fixed }
+  .scores .standings:has(.rating-cell) th:nth-child(2) { width: 28% }
+  .scores .standings .rating-delta { display: block; margin: 0 }
+  .rematch .waiting { font-size: 14px; flex-shrink: 0 }
+  .final-panel { grid-template-rows: auto minmax(54px, auto) auto; min-height: 0 }
+  .final-panel .scores { min-height: 0; align-self: stretch; max-height: clamp(108px, 23dvh, 205px) }
+  .final-panel .reveal { gap: 3px }
+  .final-panel .reveal p { font-size: 14px }
+  .final-panel .standings { line-height: 1.1 }
+  .final-panel .standings :is(td, th) { padding: 4px 3px }
+  .final-panel .standings .match-award { font-size: 12px }
+}
+@media (max-width: 360px), (max-height: 375px) {
+  .play-area .heckles .hazard { min-height: 38px; font-size: 14px }
+  .game.party .heckles .throw-help { right: 2px; top: 2px }
+  .game.party .heckles .throw-help::after { inset: -4px }
+  .game.party .heckles .throw-item svg { margin-right: 13px }
+}
+
+/* Fit the answer and the lobby clock on opposite sides of one scrollable list. */
+@media (max-height: 640px) and (max-width: 539px), (max-height: 440px) and (min-width: 540px) {
+  .final-panel .reveal { display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: 3px 8px }
+  .final-panel .reveal strong { font-size: 18px }
+  .final-panel .reveal p { font-size: 13px }
+  .final-panel .reveal .answer-tiles b { font-size: 16px }
+  .final-panel .reveal .answer-tiles { padding-bottom: 4px }
+  .final-panel .reveal p:last-child { flex-basis: 100% }
+  .final-panel .rematch .waiting { font-size: 12px }
+  .final-panel .rematch button { font-size: 13px; min-height: 40px; padding-block: 6px }
+  .game.party .final-panel { padding-block: 6px 10px; gap: 5px }
+}
+@media (min-width: 540px) and (max-height: 590px) {
+  .game.party[data-over] .final-panel { align-self: stretch }
+  .final-panel .scores { max-height: none }
+}
+@media (max-width: 539px) and (max-height: 530px) {
+  .game.party[data-over] .final-panel { max-height: 71dvh }
+}
+.scores:focus-visible { outline: 3px solid #245c9a; outline-offset: 1px }

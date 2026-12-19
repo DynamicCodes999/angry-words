@@ -123,12 +123,30 @@ export function buildVolcano({ root, compact, basic, box }: ArenaKit) {
   const spark = new THREE.OctahedronGeometry(1)
   const embers = Array.from({ length: compact ? 8 : 16 }, (_, i) =>
     part(motion, spark, basic(i % 3 ? '#ffec73' : '#fe5529')))
-  return (time: number, heat: number) => {
+  // Double-sided lava fountains behind the back row, never in front of a face.
+  const plume = new THREE.CylinderGeometry(0.09, 1, 1, 6)
+  const jets = Array.from({ length: 6 }, (_, i) =>
+    part(motion, plume, basic(i < 2 ? '#ff5a1f' : i < 4 ? '#ff982e' : '#ffea5b')))
+  return (time: number, heat: number, surge: number) => {
+    const lift = Math.max(surge, (heat - 3) * 0.13)
+    for (const [i, jet] of jets.entries()) {
+      jet.visible = lift > 0
+      if (!jet.visible) continue
+      const side = i % 2 ? 1 : -1, n = Math.floor(i / 2)
+      const h = (337 - n * 38 + 45 * Math.sin(time * 6 + i * 1.2)) * lift
+      const r = (82 - n * 17) * lift
+      const tilt = side * (0.13 + n * 0.14)
+      jet.rotation.z = tilt
+      jet.scale.set(r, h, r)
+      jet.position.set(side * (279 - n * 27) - Math.sin(tilt) * h / 2, h * 0.48 - 21, -598 + n * 24)
+    }
     for (const [i, ember] of embers.entries()) {
       const p = (time * (0.47 + i * 0.012) + i * 0.39) % 1
-      const height = 150 + i * 8 + heat * 18
-      ember.position.set((i % 2 ? -1 : 1) * (480 + 194 * p), 4 * p * (1 - p) * height - 53, -532 + i * 97 % 660)
-      const r = 7 * Math.sin(p * Math.PI)
+      const height = 150 + i * 8 + heat * 18 + surge * 190
+      const inward = i % 4 < 2 ? surge : 0
+      ember.position.set((i % 2 ? -1 : 1) * (480 + 194 * p - inward * p * 490),
+        4 * p * (1 - p) * height - 53, -532 + (i * 97 % 660) * (1 - inward))
+      const r = (7 + 10 * surge) * Math.sin(p * Math.PI)
       ember.scale.set(r, r * 1.8, r)
     }
   }

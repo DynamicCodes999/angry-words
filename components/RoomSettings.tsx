@@ -131,7 +131,7 @@ export function RoomSettingsButton({ settings, count, onSave, busy, error }: Pro
               {HEART_POINTS.pass} points for a pass, {HEART_POINTS.angry} for an angry pass or {HEART_POINTS.solve} for a solve.
               {' '}{current.heartCap === 1
                 ? 'A one‑heart cap turns off extra lives.'
-                : 'You only earn points below the heart cap.'}
+                : 'Earn points below the cap. Refills stop when two players remain in round 3 or later.'}
             </span>
           </p>
         </details>

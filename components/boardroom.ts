@@ -1,6 +1,7 @@
 import * as THREE from 'three'
 import type { ArenaKit } from './arena'
-import { oval, paint, part, type XYZ } from './sculpt'
+import { group, oval, paint, part, type XYZ } from './sculpt'
+import { texture } from './rooftop'
 
 const ink = '#1d1b2e'
 const slate = '#334562'
@@ -199,4 +200,46 @@ export function buildOffice({ root, box, basic, compact }: ArenaKit) {
   cylinder(30, 26, 61, china, [-585, 27, -180])
   cylinder(26, 26, 2, basic('#52272a'), [-585, 58, -180])
   part(root, new THREE.TorusGeometry(17, 5, 6, 12, Math.PI), china, [-559, 28, -180], [0, 0, -Math.PI / 2])
+
+  // Loose memos from the stack at the left. One shared print and geometry
+  // for all the sheets, even during an ink spill.
+  const motion = group(root)
+  motion.userData.moving = true
+  const memo = texture(64, 88, 1, c => {
+    c.fillStyle = ink
+    c.fillRect(0, 0, 64, 88)
+    c.fillStyle = ivory
+    c.fillRect(2, 2, 60, 84)
+    c.fillStyle = '#d13724'
+    c.fillRect(8, 10, 29, 7)
+    c.fillStyle = slate
+    for (let i = 0; i < 6; i++) c.fillRect(8, 27 + 8 * i, i === 5 ? 27 : 48, 3)
+  })
+  const paper = new THREE.MeshBasicMaterial({ map: memo, side: THREE.DoubleSide })
+  const sheet = new THREE.PlaneGeometry(58, 79)
+  const pages = Array.from({ length: compact ? 8 : 12 }, () => part(motion, sheet, paper))
+  const drop = new THREE.IcosahedronGeometry(1)
+  const splashes = Array.from({ length: compact ? 6 : 10 }, () => part(motion, drop, basic('#271a43')))
+  return (time: number, heat: number, surge: number) => {
+    const count = pages.length * Math.max(heat / 10, surge)
+    for (const [i, page] of pages.entries()) {
+      page.visible = i < count
+      if (!page.visible) continue
+      const p = (time * (0.23 + i * 0.007) + i * 0.38) % 1
+      const arc = 4 * p * (1 - p)
+      page.position.set(-390 + p * 852, 43 + arc * (53 + i * 11 + surge * 42),
+        -323 - arc * 188 - p * 151)
+      page.rotation.set(Math.sin(i + p * 11) - 0.24, Math.sin(i + p * 7), i + p * 5)
+      page.scale.setScalar(Math.min(1, arc * 2) * (0.7 + surge * 0.75))
+    }
+    for (const [i, blob] of splashes.entries()) {
+      blob.visible = surge > 0
+      if (!blob.visible) continue
+      const p = (time * 0.65 + i * 0.37) % 1
+      const radius = (15 + 4 * (i % 3)) * surge * Math.sin(p * Math.PI)
+      blob.position.set((i % 2 ? 1 : -1) * (322 - 244 * p), 4 * p * (1 - p) * (228 - i * 12), -516)
+      blob.scale.set(radius, radius * 1.64, radius)
+      blob.rotation.z = (i % 2 ? 1 : -1) * Math.atan(6 * p - 3)
+    }
+  }
 }

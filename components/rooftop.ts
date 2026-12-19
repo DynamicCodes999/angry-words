@@ -400,21 +400,36 @@ export function rooftop(root: THREE.Group, compact: boolean) {
   const emberCount = compact ? 10 : 20
   const embers = Array.from({ length: emberCount }, (_, i) =>
     part(root, emberGeom, i % 3 ? emberGold : emberHot))
-  function animate(t: number, heat: number) {
+  // The lower vents blow inwards when a spectator opens the steam valves.
+  const vents = Array.from({ length: compact ? 6 : 10 }, () =>
+    part(root, steamGeom, new THREE.MeshBasicMaterial({
+      color: '#edffff', transparent: true, depthWrite: false,
+    })))
+  function animate(t: number, heat: number, surge: number) {
     deck.color.setRGB(1, 1 - heat * 0.085, 1 - heat * 0.109)
     for (const [i, { puff, side }] of steam.entries()) {
       const p = (t * 0.29 + i / steamCount) % 1
       puff.position.set(side * (574 - 65 * p * p) + Math.sin(p * 7) * 18, 210 + side * 16 + p * 127, -656)
-      puff.scale.setScalar(16 + 34 * p)
+      puff.scale.setScalar(16 + 34 * p + heat * 2)
       puff.material.opacity = 0.83 * (1 - p)
     }
-    const limit = compact ? heat * 2 : heat * 4
+    for (const [i, puff] of vents.entries()) {
+      puff.visible = surge > 0
+      if (!puff.visible) continue
+      const p = (t * 0.77 + i / vents.length) % 1
+      const side = i % 2 ? 1 : -1
+      const r = (38 + 71 * p) * surge
+      puff.position.set(side * (331 - p * 242), 19 + p * 206, -520 + Math.sin(p * 5) * 28)
+      puff.scale.set(r, r * 1.3, r)
+      puff.material.opacity = 0.88 * (1 - p * p)
+    }
+    const limit = Math.max(surge * emberCount, compact ? heat * 2 : heat * 4)
     for (const [i, bit] of embers.entries()) {
       const p = (t * (0.37 + i * 0.014) + i * 0.319) % 1
       bit.visible = i < limit
       if (!bit.visible) continue
       bit.position.set((i % 2 ? 1 : -1) * (424 + Math.sin(i * 18 + p * 6) * 48), p * 340, -510 + (i * 187) % 660)
-      const width = 6 * Math.sin(p * Math.PI)
+      const width = (6 + surge * 7) * Math.sin(p * Math.PI)
       bit.scale.set(width, width * 2, width)
     }
   }

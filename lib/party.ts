@@ -8,6 +8,7 @@ import { DICTIONARY } from './dictionary.ts'
 import { mark, markRow, Nope } from './game.ts'
 import { blockedNickname, displayNickname } from './nickname.ts'
 import { preset, type Outfit } from './outfit.ts'
+import { isKnockout } from './pressure.ts'
 import { getRankSnapshot, prepareRatedSettlement, type RankSnapshot } from './ranking.ts'
 import { matchRating, rankedTurnSeconds, STARTING_RATING, trickTierFor, type PartyTrick, type RatedSummary, type RankFlex } from './rankTiers.ts'
 import { hasRedis, redis, redisOrDev, subscribe } from './redis.ts'
@@ -24,6 +25,7 @@ const HEAT_MIN = 35_000
 const HEAT_MAX = 60_000
 /** How long everyone gets to look at the word before the next round. */
 const BREAK = 6_000
+const RESULTS_TIME = 20_000
 const FAKE_OUT = 2_500
 const HECKLE_SHOWS = 3_000
 const BOT_FILL_DELAY = 10_000
@@ -88,6 +90,9 @@ export type Room = {
   ended: (NonNullable<PartyView['ended']> & { at: number }) | null
   heckle: PartyView['heckle']
   duck?: PartyView['duck']
+  mapAction?: PartyView['mapAction']
+  mapReadyAt?: number
+  usedRevenge?: string[]
   /** Player IDs who have already spent their personal trap this round. */
   usedTraps?: string[]
   /** Row indices exposed early by a Casual Truth Lens power-up. */
@@ -101,6 +106,9 @@ export type Room = {
   winner: string | null
   outCount?: number
   ratedResult?: RatedSummary
+  /** A Ranked pair may stay and play casual games, without awarding Elo twice. */
+  rankedClosed?: boolean
+  returnAt?: number
   /** When an empty Casual Quickplay lobby auto-fills with bots and starts. */
   botFillAt?: number
   /** Private, frozen when the bot receives Norm. Later power-ups cannot change its draft. */
@@ -127,7 +135,12 @@ export async function lookAt(code: string, now = Date.now(), watcher?: { id: str
   if (!saved) return null
   const before = JSON.parse(saved) as Room
   let room = catchUp(JSON.parse(saved), now)
-  if ((before.botFillAt !== undefined || before.botActAt !== undefined || room.players.some(p => p.bot)) && JSON.stringify(room) !== saved) {
+  // Save each batch of missed rounds so the next wake resumes there. Ranked
+  // settlement saves its own transition atomically with the result below.
+  const settling = room.status === 'over' && room.settings?.rated && !room.ratedResult
+  const timedChange = needsCatchUp(room, now) || before.returnAt !== room.returnAt || before.botFillAt !== undefined ||
+    before.botActAt !== undefined || room.players.some(p => p.bot)
+  if (!settling && timedChange && JSON.stringify(room) !== saved) {
     if (await save(room.code, saved, room, now)) {
       if (!hasRedis) dev.news.emit(room.code, CHANGED)
     } else {
@@ -214,11 +227,12 @@ export async function act(move: PartyMove, now = Date.now(), rating?: RatingCont
   if (move.type === 'ratedQuickplay') return joinRatedQuickplay(move, now, getRatingId)
 
   // Two moves at once would erase each other, so a move only saves if the room hasn't changed since it was read.
-  let submittedTurn: { round: number; row: number } | undefined
+  let submittedTurn: { matchId: string; round: number; row: number } | undefined
   for (let tries = 0; tries < 8; tries++) {
     const saved = await load(move.code)
     if (!saved) throw new Nope("that room's gone. start a new one")
     const room = catchUp(JSON.parse(saved), now)
+    if (needsCatchUp(room, now)) throw new Nope('That turn has ended.')
     let player: Player | undefined
     if (move.type === 'join') {
       const ratingId = await getRatingId(!!room.settings?.rated)
@@ -228,11 +242,10 @@ export async function act(move: PartyMove, now = Date.now(), rating?: RatingCont
       player = room.players.find((p) => p.token === move.token)
     }
     if (!player || player.left) throw new Nope("you're not in this room. join it again")
-    if (move.type === 'guess') {
-      // Keep even a legacy submission on its first turn across a storage retry.
-      // A duck can give the same player the next turn, too.
-      submittedTurn ??= { round: move.round ?? room.round, row: move.row ?? room.guesses.length }
-      checkTurn(room, submittedTurn)
+    if (move.type === 'guess' || move.type === 'truth' || move.type === 'serum' || move.type === 'clue') {
+      // Even a legacy submission must stay on its first turn across a storage retry.
+      if (submittedTurn) checkTurn(room, submittedTurn)
+      else submittedTurn = { matchId: move.matchId ?? matchId(room), round: room.round, row: room.guesses.length }
     }
     const wasLobby = room.status === 'lobby'
     applyMove(room, player, move, now)
@@ -247,7 +260,8 @@ export async function act(move: PartyMove, now = Date.now(), rating?: RatingCont
         player.rankFlex = snap.rankFlex
       }
     }
-    if ((move.type === 'start' || move.type === 'again') && room.settings?.rated) {
+    const started = move.type === 'start' && wasLobby && room.status === 'playing'
+    if (started && room.settings?.rated) {
       await Promise.all(room.players.map(async (p) => {
         if (!p.ratingId) return
         const snap = await getRankSnapshot(p.ratingId)
@@ -255,10 +269,8 @@ export async function act(move: PartyMove, now = Date.now(), rating?: RatingCont
         p.winStreak = snap.winStreak
         p.rankFlex = snap.rankFlex
       }))
-      if (move.type === 'start' && room.status === 'playing') {
-        // Re-sync initial turn clock to the refreshed high-Elo speed.
-        room.turnEndsAt = now + turnLength(room)
-      }
+      // Re-sync only the initial turn. A duplicate Start must never reset a live clock.
+      room.turnEndsAt = now + turnLength(room)
     }
     let commitRating: (() => Promise<void>) | undefined
     if (room.status === 'over' && room.settings?.rated && !room.ratedResult) {
@@ -280,14 +292,14 @@ export async function act(move: PartyMove, now = Date.now(), rating?: RatingCont
     // Losing a race to throw shouldn't broadcast a duplicate or compete with a pass.
     const after = JSON.stringify(room)
     if (after === saved) return { view: toPartyView(room, now) }
-    if (await save(room.code, saved, room, now)) {
+    if (await save(room.code, saved, room, now, false, player.id === room.host)) {
       if (commitRating) await commitRating()
       if (!hasRedis) dev.news.emit(room.code, CHANGED)
       // A race can retry the move, and a second start can be a no-op.
       // Report only the transition that actually committed.
       const activity: PartyActivity | undefined = move.type === 'guess'
         ? { type: 'guess', word: move.word, solved: room.answer === move.word }
-        : move.type === 'start' && wasLobby && room.status === 'playing' ? { type: 'start' } : undefined
+        : started ? { type: 'start' } : undefined
       return { view: toPartyView(room, now), seat: move.type === 'join' ? seatOf(room, player) : undefined, activity }
     }
   }
@@ -405,7 +417,8 @@ async function joinPublic(
   throw new Nope('That room is no longer open. Try another one.')
 }
 
-function checkTurn(room: Room, { round, row }: { round?: number; row?: number }) {
+function checkTurn(room: Room, { matchId: match, round, row }: { matchId?: string; round?: number; row?: number }) {
+  if (match !== undefined && match !== matchId(room)) throw new Nope('That match has ended.')
   if ((round !== undefined || row !== undefined) && (room.round !== round || room.guesses.length !== row)) {
     throw new Nope('That turn has ended.')
   }
@@ -417,17 +430,22 @@ async function showDraft(move: Extract<PartyMove, { type: 'draft' }>, now: numbe
   const saved = await loadShared(code)
   if (!saved) throw new Nope("that room's gone. start a new one")
   const room = catchUp(JSON.parse(saved), now)
+  if (needsCatchUp(room, now)) throw new Nope('That turn has ended.')
   const player = room.players.find((p) => p.token === token)
   if (!player || room.holder !== player.id) throw new Nope("it's someone else's turn.")
   checkTurn(room, move)
-  const draft: Draft = { by: player.id, letters, round: room.round, row: room.guesses.length }
+  const draft: Draft = { by: player.id, letters, round: room.round, row: room.guesses.length, matchId: move.matchId }
   await tell(code, JSON.stringify(draft))
   return {}
 }
 
-export function applyMove(room: Room, player: Player, move: Exclude<PartyMove, { type: 'draft' | 'quickplay' | 'playBots' | 'ratedQuickplay' | 'publicJoin' }>, now: number) {
+export function applyMove(room: Room, player: Player, move: Exclude<PartyMove, { type: 'create' | 'draft' | 'quickplay' | 'playBots' | 'ratedQuickplay' | 'publicJoin' }>, now: number) {
   const isHost = room.host === player.id
   const settings = room.settings ?? PRIVATE_SETTINGS
+  // Leaving always releases your seat. Spectator actions lose races quietly.
+  if (move.type !== 'join' && move.type !== 'leave' && move.type !== 'heckle' && move.type !== 'mapAction') {
+    checkTurn(room, move)
+  }
   switch (move.type) {
     case 'join':
       if (!room.players.length) throw new Nope("That room has closed.")
@@ -440,6 +458,7 @@ export function applyMove(room: Room, player: Player, move: Exclude<PartyMove, {
       if (!isHost || player.left) throw new Nope('Only the host can change room settings.')
       if (room.settings?.rated) throw new Nope('Ranked rooms use fixed rules.')
       if (room.status !== 'lobby') throw new Nope('Change room settings between games.')
+      if (move.settings.rated && room.rankedClosed) throw new Nope('Find a new Ranked match to play again.')
       if (move.settings.rated && room.players.some(p => p.bot)) throw new Nope('Bots are disabled in Ranked.')
       if (move.settings.seats < room.players.length) throw new Nope('Keep a seat for everyone already here.')
       room.settings = move.settings
@@ -480,31 +499,36 @@ export function applyMove(room: Room, player: Player, move: Exclude<PartyMove, {
     case 'again':
       if (!isHost || room.status !== 'over') return
       if (room.settings?.rated) throw new Nope('Find a new Ranked match to play again.')
-      delete room.ratedResult
-      room.outCount = 0
-      room.players = room.players.filter((p) => !p.left).map((p) => ({
-        ...p, out: false, solves: 0, passes: 0, lives: settings.lives, points: 0, outOrder: undefined,
-      }))
-      // Continue the rotation on a rematch even though the round number resets.
-      room.mapStart = (MAPS.indexOf(arenaFor(room)) + 1) % MAPS.length
-      // A new seed deals new words and new fuses, so the next game starts over at round 1.
-      Object.assign(room, { status: 'lobby', seed: randomUUID(), round: 0, guesses: [], holder: null, ended: null, heckle: null, winner: null })
-      return
+      return returnToLobby(room)
     case 'leave':
       return leave(room, player, now)
+    case 'mapAction':
     case 'heckle':
       if (player.left || room.status !== 'playing' || room.ended || !room.holder || player.id === room.holder) return
+      if (move.matchId !== undefined && move.matchId !== matchId(room)) return
       // A simultaneous throw loses the race quietly. The first is broadcast to everyone.
-      if (room.heckle && now - room.heckle.at < HECKLE_SHOWS) return
+      if ((room.heckle && now - room.heckle.at < HECKLE_SHOWS) || (room.mapReadyAt ?? 0) > now) return
+      if (move.target !== undefined &&
+        (move.target !== room.holder || move.round !== room.round || move.row !== room.guesses.length)) return
+      if (move.type === 'mapAction') {
+        if (room.settings?.rated || room.mapAction || room.duck?.phase === 'armed') return
+        // A live player chooses between a personal trap and the map each word.
+        // An eliminated player gets one extra map strike for the rest of the match.
+        const budget = player.out ? 'usedRevenge' : 'usedTraps'
+        if (room[budget]?.includes(player.id)) return
+        room[budget] = [...(room[budget] ?? []), player.id]
+        room.mapAction = { from: player.id, target: room.holder, arena: arenaFor(room), revenge: player.out }
+        room.mapReadyAt = now + HECKLE_SHOWS
+        return
+      }
       // Bind the trap to the turn the thrower saw, even on a storage retry.
       // Throws from older clients have no turn information and stay cosmetic.
       if (move.target !== undefined) {
-        if (move.target !== room.holder || move.round !== room.round || move.row !== room.guesses.length) return
         if (move.line === DUCK) {
           const kind: TrapId = move.trap ?? 'duck'
           if (room.settings?.rated && !RANKED_TRAPS.has(kind)) throw new Nope('That trap is banned in Ranked.')
           if (room.usedTraps?.includes(player.id)) return
-          if (room.duck?.phase === 'armed') return
+          if (room.duck?.phase === 'armed' || room.mapAction) return
           room.usedTraps = [...(room.usedTraps ?? []), player.id]
           if (kind === 'steal') {
             const currentEnd = boomAt(room)
@@ -541,7 +565,7 @@ export function applyMove(room: Room, player: Player, move: Exclude<PartyMove, {
     case 'clue': {
       if (room.settings?.rated) throw new Nope('Clues are disabled in Ranked.')
       if (room.status !== 'playing' || room.ended) throw new Nope('Round is not active.')
-      if (room.clueUnlocked) return
+      if (room.clueUnlocked) throw new Nope('The room already has this clue.')
       room.clueUnlocked = true
       return
     }
@@ -550,7 +574,7 @@ export function applyMove(room: Room, player: Player, move: Exclude<PartyMove, {
   }
 }
 
-function guess(room: Room, player: Player, word: string, now: number) {
+function guess(room: Room, player: Player, word: string, now: number, observedAt = now) {
   if (room.status !== 'playing' || room.ended) throw new Nope('hold up, next word is coming')
   if (room.holder !== player.id) throw new Nope("it's someone else's turn.")
   if (!DICTIONARY.has(word)) throw new Nope("that's not a word. try another.")
@@ -563,25 +587,19 @@ function guess(room: Room, player: Player, word: string, now: number) {
     room.honestRows = [...(room.honestRows ?? []), guessIndex]
   }
   const angry = ANGRY_WORDS.has(word)
-  earnHeart(room, player, word === room.answer ? HEART_POINTS.solve : angry ? HEART_POINTS.angry : HEART_POINTS.pass)
+  const knockout = isKnockout(room)
+  if (!knockout) earnHeart(room, player, word === room.answer ? HEART_POINTS.solve : angry ? HEART_POINTS.angry : HEART_POINTS.pass)
   if (word === room.answer) {
     player.solves++
     delete room.duck
+    delete room.mapAction
     room.ended = { how: 'solved', who: player.id, answer: room.answer, at: now }
     room.holder = null
-    // In Ranked (Best of 3), solving a word wins the round and takes 1 life from your opponent.
-    if (room.settings?.rated) {
-      for (const other of room.players) {
-        if (other.id === player.id || other.out) continue
-        other.lives = Math.max(0, (other.lives ?? room.settings.lives) - 1)
-        if (other.lives === 0) {
-          other.out = true
-          other.points = 0
-          room.outCount = (room.outCount ?? 0) + 1
-          other.outOrder = room.outCount
-        }
-      }
-      if (alive(room).length < 2) finish(room)
+    if (knockout) {
+      const opponents = alive(room).filter(p => p.id !== player.id)
+      if (opponents.length === 1) room.ended.lostHeart = opponents[0].id
+      for (const other of opponents) loseHeart(room, other)
+      if (alive(room).length < 2) finish(room, observedAt)
     }
     return
   }
@@ -612,7 +630,17 @@ function earnHeart(room: Room, player: Player, earned: number) {
   player.points = player.lives === settings.heartCap ? 0 : points % settings.pointsPerHeart
 }
 
+function loseHeart(room: Room, player: Player) {
+  player.lives = Math.max(0, (player.lives ?? (room.settings ?? PRIVATE_SETTINGS).lives) - 1)
+  if (player.lives > 0) return
+  player.out = true
+  player.points = 0
+  room.outCount = (room.outCount ?? 0) + 1
+  player.outOrder = room.outCount
+}
+
 function passToNext(room: Room, from: string, now: number) {
+  delete room.mapAction
   if (room.duck) room.duck.phase = 'spent'
   room.holder = nextAfter(room, from)
   if (!room.holder) {
@@ -625,6 +653,8 @@ function passToNext(room: Room, from: string, now: number) {
 
 function leave(room: Room, player: Player, now: number) {
   if (room.status === 'lobby') room.players = room.players.filter((p) => p !== player)
+  // Leaving the results screen should not retroactively eliminate the winner.
+  else if (room.status === 'over') player.left = true
   else {
     if (!player.out) {
       room.outCount = (room.outCount ?? 0) + 1
@@ -637,12 +667,12 @@ function leave(room: Room, player: Player, now: number) {
   const humansLeft = stillHere.filter((p) => !p.bot)
   if (!humansLeft.length && room.players.some(p => p.bot)) {
     if (room.status === 'lobby') room.players = []
-    else finish(room)
+    else if (room.status === 'playing') finish(room, now)
     return
   }
   if (room.host === player.id && stillHere.length) room.host = (humansLeft[0] ?? stillHere[0]).id
   if (room.holder === player.id) passToNext(room, player.id, now)
-  if (room.status === 'playing' && alive(room).length < 2) finish(room)
+  if (room.status === 'playing' && alive(room).length < 2) finish(room, now)
 }
 
 function addBotsToRoom(room: Room, count: number) {
@@ -702,6 +732,12 @@ function scheduleBot(room: Room, now: number) {
 
 /** Works out everything that happened since the room was saved: bot auto-fill, bot turns, fuses that ran out and rounds that started. */
 export function catchUp(room: Room, now: number): Room {
+  if (room.status === 'over') {
+    // Also give rooms from a previous version a full results screen.
+    room.returnAt ??= now + RESULTS_TIME
+    if (now >= room.returnAt && (!room.settings?.rated || room.ratedResult)) returnToLobby(room)
+    return room
+  }
   if (room.status === 'lobby' && room.botFillAt && now >= room.botFillAt) {
     const startAt = room.botFillAt
     delete room.botFillAt
@@ -730,36 +766,39 @@ export function catchUp(room: Room, now: number): Room {
       const word = room.botInput?.word ?? pickBotWord(room)
       clearBot(room)
       if (word) {
-        guess(room, holder, word, actAt)
+        // Replay the turn at its scheduled time, but give a returning viewer
+        // the full results countdown if this was the last solve.
+        guess(room, holder, word, actAt, now)
         continue
       }
     }
     if (now < boom) break
     if (!holder) break
-    holder.lives = (holder.lives ?? (room.settings ?? PRIVATE_SETTINGS).lives) - 1
-    holder.out = holder.lives === 0
-    if (holder.out) {
-      holder.points = 0
-      room.outCount = (room.outCount ?? 0) + 1
-      holder.outOrder = room.outCount
-    }
+    loseHeart(room, holder)
     delete room.duck
+    delete room.mapAction
     clearBot(room)
     room.ended = { how: 'boom', who: holder.id, answer: room.answer, at: boom }
     room.holder = null
-    if (alive(room).length < 2) finish(room)
+    if (alive(room).length < 2) finish(room, now)
   }
   return room
 }
 
-function startRound(room: Room, at: number, holder: string | null) {
-  room.round++
+function clearRoundEffects(room: Room) {
   delete room.duck
+  delete room.mapAction
+  delete room.mapReadyAt
   delete room.usedTraps
   delete room.exposed
   delete room.honestRows
   delete room.honestTurns
   delete room.clueUnlocked
+}
+
+function startRound(room: Room, at: number, holder: string | null) {
+  room.round++
+  clearRoundEffects(room)
   // The room's own shuffle of the answers, so no word comes up twice in one room.
   const words = deck(room.seed)
   Object.assign(room, {
@@ -776,21 +815,47 @@ function startRound(room: Room, at: number, holder: string | null) {
   scheduleBot(room, at)
 }
 
-function finish(room: Room) {
-  delete room.duck
-  delete room.usedTraps
-  delete room.exposed
-  delete room.honestRows
-  delete room.honestTurns
-  delete room.clueUnlocked
+function finish(room: Room, now: number) {
+  clearRoundEffects(room)
   clearBot(room)
   delete room.botFillAt
+  room.heckle = null
+  room.returnAt = now + RESULTS_TIME
   room.status = 'over'
   room.holder = null
   room.winner = alive(room)[0]?.id ?? room.ended?.who ?? null
 }
 
-const alive = (room: Room) => room.players.filter((p) => !p.out)
+function returnToLobby(room: Room) {
+  // Keep the arena rotation, seat tokens, host, bots and outfits. A new game
+  // requires a deliberate start, even if the room came from Quickplay.
+  room.mapStart = (MAPS.indexOf(arenaFor(room)) + 1) % MAPS.length
+  if (room.settings?.rated) {
+    room.settings = { ...PRIVATE_SETTINGS }
+    room.rankedClosed = true
+  }
+  const lives = (room.settings ?? PRIVATE_SETTINGS).lives
+  room.players = room.players.filter(p => !p.left)
+  if (!room.players.some(p => !p.bot)) room.players = []
+  for (const p of room.players) {
+    Object.assign(p, { out: false, solves: 0, passes: 0, lives, points: 0 })
+    delete p.outOrder
+  }
+  clearRoundEffects(room)
+  clearBot(room)
+  delete room.botFillAt
+  delete room.usedRevenge
+  delete room.returnAt
+  delete room.ratedResult
+  delete room.turnEndsAt
+  delete room.safeUntil
+  Object.assign(room, {
+    status: 'lobby', seed: randomUUID(), round: 0, outCount: 0, answer: '', guesses: [],
+    holder: null, ended: null, heckle: null, winner: null, direction: 1, reversed: false, fuseLit: 0,
+  })
+}
+
+const alive = (room: Room) => room.players.filter((p) => !p.left && !p.out)
 
 /** The next player still in, going the way Norm is going. */
 function nextAfter(room: Room, id: string) {
@@ -798,14 +863,28 @@ function nextAfter(room: Room, id: string) {
   const from = players.findIndex((p) => p.id === id)
   for (let step = 1; step <= players.length; step++) {
     const next = players[(from + step * direction + players.length * step) % players.length]
-    if (!next.out && next.id !== id) return next.id
+    if (!next.left && !next.out && next.id !== id) return next.id
   }
   return null
 }
 
+/** A long absence can exceed one batch of timed events. The stream resumes
+ * these rooms immediately, and no move can revive an already expired turn. */
+function needsCatchUp(room: Room, now: number) {
+  if (room.status !== 'playing') return false
+  if (room.ended) return room.ended.at + BREAK <= now
+  const holder = room.players.find(p => p.id === room.holder && !p.left && !p.out)
+  if (!holder) return false
+  return boomAt(room) <= now ||
+    (!!holder.bot && !room.settings?.rated && room.botActAt !== undefined && room.botActAt <= now)
+}
+
 /** When the room next changes by itself: Norm getting madder, faking, blowing up, the next round, a heckle fading. */
 export function wakeAt(room: Room, now: number): number | null {
+  if (needsCatchUp(room, now)) return now + 1
   const times = room.heckle ? [room.heckle.at + HECKLE_SHOWS] : []
+  if (room.status === 'over' && room.returnAt) times.push(room.returnAt)
+  if (room.status === 'playing' && room.mapReadyAt) times.push(room.mapReadyAt)
   if (room.status === 'lobby' && room.botFillAt) times.push(room.botFillAt)
   if (room.status === 'playing' && room.ended) times.push(room.ended.at + BREAK)
   if (room.status === 'playing' && !room.ended) {
@@ -835,8 +914,12 @@ function fakeOutAt(room: Room) {
   return room.fuseLit + heatSpan(room) * (0.3 + (roll(room.seed, room.round, 'fake at') % 30) / 100)
 }
 
+// The random seed already changes once per match. Keep the seed itself private.
+const matchId = (room: Room) => createHash('sha256').update('match:' + room.seed).digest('hex').slice(0, 16)
+
 export function toPartyView(room: Room, now: number): PartyView {
   const settings = room.settings ?? PRIVATE_SETTINGS
+  const knockout = isKnockout(room)
   const playing = room.status === 'playing' && !room.ended
   const fuse = heatSpan(room)
   const burnt = playing ? Math.min(5, Math.floor((6 * (now - room.fuseLit)) / fuse)) : 0
@@ -871,18 +954,23 @@ export function toPartyView(room: Room, now: number): PartyView {
     else if (room.duck.kind === 'blind') trick = 'blind'
     else if (room.duck.kind === 'scramble') trick = 'scramble'
   }
+  if (playing && room.mapAction) {
+    const hazards = { rooftop: 'flip', volcano: 'quake', boardroom: 'ink' } as const
+    trick = hazards[room.mapAction.arena]
+  }
   const effectiveSettings = settings.rated
     ? { ...settings, turnSeconds: rankedTurnSeconds(matchRating(room.players)) }
     : settings
 
   return {
     code: room.code,
+    matchId: matchId(room),
     arena: arenaFor(room),
     settings: effectiveSettings,
     status: room.status,
     host: room.host,
     players: room.players.map(({ id, name, out, left, solves, passes = 0, outfit, lives, points = 0, rating, winStreak, rankFlex, bot }, i) => ({
-      id, name, out, left, solves, passes, outfit: outfit ?? preset(i), points,
+      id, name, out, left, solves, passes, outfit: outfit ?? preset(i), points: knockout ? 0 : points,
       lives: out ? 0 : room.status === 'lobby' ? effectiveSettings.lives : lives ?? effectiveSettings.lives,
       ...(settings.rated && rating !== undefined ? { rating } : {}),
       ...(winStreak && winStreak >= 3 ? { winStreak } : {}),
@@ -905,16 +993,23 @@ export function toPartyView(room: Room, now: number): PartyView {
     ...(trick ? { trick } : {}),
     ...(room.status === 'over' ? { finalWord: room.answer } : {}),
     clue: room.status === 'over' || room.ended || room.clueUnlocked ? CLUES[room.answer] : null,
-    ended: room.ended && { how: room.ended.how, who: room.ended.who, answer: room.ended.answer },
+    ended: room.ended && {
+      how: room.ended.how, who: room.ended.who, answer: room.ended.answer,
+      ...(room.ended.lostHeart && { lostHeart: room.ended.lostHeart }),
+    },
     nextRound: room.status === 'playing' && room.ended ? {
       inMs: Math.max(0, room.ended.at + BREAK - now),
       first: nextAfter(room, room.ended.who),
     } : null,
     heckle: playing && room.heckle && now - room.heckle.at < HECKLE_SHOWS ? room.heckle : null,
     ...(playing && room.duck && { duck: { ...room.duck } }),
+    ...(playing && room.mapAction && { mapAction: { ...room.mapAction } }),
+    ...(playing && (room.mapReadyAt ?? 0) > now && { mapCooldown: true }),
+    ...(room.usedRevenge?.length ? { usedRevenge: room.usedRevenge } : {}),
     ...(playing && room.usedTraps?.length ? { usedTraps: room.usedTraps } : {}),
     ...(playing && (room.honestTurns ?? 0) > 0 ? { honestTurns: room.honestTurns } : {}),
     winner: room.winner,
+    ...(room.status === 'over' && room.returnAt !== undefined && { returnInMs: Math.max(0, room.returnAt - now) }),
     ...(room.ratedResult ? { ratedResult: room.ratedResult } : {}),
     ...(room.status === 'lobby' && room.botFillAt ? { botFillInMs: Math.max(0, room.botFillAt - now) } : {}),
   }

@@ -294,10 +294,15 @@ export function Game({ start, initialMenu }: { start: View; initialMenu?: boolea
   async function play(move: Move) {
     setBusy(true)
     try {
+      const row = view.rows.length - 1
+      const at = calls[row]
+      const reveal = move.type === 'guess' || move.type === 'truth' || move.type === 'serum'
+      const call = view.daily && reveal && view.rows[row]?.hiddenLies && at !== undefined
+        ? { row, at, word: view.rows[row].word } : undefined
       const response = await fetch('/api/play', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json', 'x-angry-game': view.id },
-        body: JSON.stringify(move),
+        body: JSON.stringify({ ...move, call }),
       })
       if (response.status === 409) {
         const synced = await response.json().catch(() => null) as { view?: View } | null
@@ -597,6 +602,11 @@ export function Game({ start, initialMenu }: { start: View; initialMenu?: boolea
             </div>
             {!showingResults && (
               <div className="asks">
+                {!!view.honestLeft && (
+                  <span className="serum-status" role="status">
+                    Honest ×{view.honestLeft}<span className="sr-only"> guesses remaining</span>
+                  </span>
+                )}
                 <Hint
                   clue={view.clue}
                   onAsk={askForHint}
@@ -608,11 +618,6 @@ export function Game({ start, initialMenu }: { start: View; initialMenu?: boolea
                 <button type="button" className="rage-quit" onClick={rageQuit} disabled={busy || scene !== null}>
                   Rage quit
                 </button>
-                {(view.honestLeft ?? 0) > 0 && (
-                  <span className="honest-pill" role="status">
-                    🧪 Honest ({view.honestLeft} left)
-                  </span>
-                )}
               </div>
             )}
           </div>

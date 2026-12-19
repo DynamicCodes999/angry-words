@@ -76,19 +76,34 @@ export default function HotHeadGuide() {
           bounces an ordinary pass back to its sender with a fresh clock and upside-down keys.
           If you’re the target, play an angry word or solve the puzzle to dodge it.
         </p>
+        <p>
+          In Casual you can spend that round’s trap on the map. Open the rooftop vents to flip a row,
+          set off the volcano to shake the keys or jam the boardroom printer to cover letters in ink.
+          Type five letters to see your word clearly again. If you get knocked out, tap <strong>Revenge</strong>
+          {' '}to trigger the map one extra time during the match.
+        </p>
       </section>
 
       <section>
         <h2>How to win</h2>
         <p>
-          In <strong>Casual</strong>, solving starts a new word without costing anyone a heart.
           Run out of time and you lose a heart. Lose your last one and you’re out.
           The last player standing wins.
         </p>
         <p>
+          In <strong>Casual</strong>, a solve normally ends the round with everyone safe.
+          From round 3 on, when only two players remain, hearts stop refilling.
+          Solve the word to take a heart from your opponent.
+        </p>
+        <p>
           <strong>Ranked 1v1</strong> is a best-of-three duel against another person. Each player
-          starts with two hearts. Solve the word to take a heart from your opponent, or keep
+          starts with two hearts and gets no refills. Solve the word to take a heart from your opponent, or keep
           passing until their clock runs out. Clues and power-ups are off.
+        </p>
+        <p>
+          Down to two players on their last hearts? Watch for the final duel. After the results,
+          everyone returns to the same lobby in 20 seconds. Ranked opponents can stay for a private
+          Casual game or leave to play someone new.
         </p>
       </section>
     </Guide>

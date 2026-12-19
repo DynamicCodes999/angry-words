@@ -371,19 +371,28 @@
   .room-door .public-rooms { width: 100% }
   .room-door .public-rooms ul { max-height: 280px }
 }
-@media (max-width: 799px) {
+@media (max-width: 799px), (max-width: 1024px) and (max-height: 500px) {
   .game.party:is(.room-door, .room-invite) {
-    grid-template-columns: minmax(0, 0.75fr) minmax(0, 1.25fr);
-    gap: 16px 10px;
+    grid-template-columns: minmax(0, 0.69fr) minmax(0, 1.31fr);
+    padding: max(4px, env(safe-area-inset-top)) 0 16px;
+    gap: 14px 10px;
   }
   .door-bar { gap: 8px }
   .door-bar .daily-return { padding: 7px 11px; font-size: 15px }
-  .game.party:is(.room-door, .room-invite) .cover { grid-area: 2 / 1; width: min(100%, 150px) }
-  .door-hero { grid-area: 2 / 2 }
+  .game.party:is(.room-door, .room-invite) .cover { grid-area: 2 / 1; justify-self: center; width: min(100%, 16svh, 148px) }
+  .door-hero { grid-area: 2 / 2; gap: 6px }
   .party .door-hero h1.game-title { font-size: clamp(32px, 10.8vw, 54px) }
-  .door-hero .intro { font-size: clamp(15px, 4vw, 17px); line-height: 1.2 }
+  .door-hero .intro { font-size: clamp(15px, 4vw, 17px); font-weight: 550; line-height: 1.25 }
   .door-play-card, .room-door .public-rooms { grid-column: 1 / -1 }
-  .door-play-card { padding: 14px 14px 8px }
+  .door-play-card { padding: 14px 14px 6px; gap: 8px }
+  .door-play-card .profile-figure .stage[data-preview] { height: clamp(60px, 8svh, 76px) }
+  .door-friends { gap: 10px }
+  .game.party .door-friends .join { padding-top: 10px }
+  .party .door-links > :is(a, button, span).daily-return,
+  .public-heading .board-tabs button, .public-rooms ul li button { min-height: 44px }
+  .public-heading .refresh-rooms { width: 44px; height: 44px }
+  .door-alt-link { display: inline-flex; align-items: center; justify-content: center; min-height: 44px }
+  .door-play-card .room-form input { scroll-margin-block: 12svh }
   .room-door .public-rooms { width: min(100%, 540px) }
   .empty-rooms { padding: 16px }
   .empty-rooms:has(.open-seat) { grid-template-columns: 26% minmax(0, 1fr); text-align: left; gap: 4px 12px; justify-items: start }
@@ -409,6 +418,46 @@
   .party .door-friends button.command { font-size: 15px }
   .party .door-links > :is(a, button, span).daily-return { font-size: 14px }
   .room-options .room-settings-trigger { font-size: 14px }
+}
+
+@media (max-width: 799px) and (max-height: 675px), (max-width: 1024px) and (max-height: 500px) {
+  .game.party:is(.room-door, .room-invite) { row-gap: 12px }
+  .door-play-card { padding-block: 10px 4px }
+  .door-play-card .room-form { gap: 10px }
+  .game.party .door-play-card .room-form input { padding-block: 8px }
+  .door-modes .mode-card { min-height: 60px; padding-block: 6px }
+  .door-friends .door-visibility { font-size: 13.5px }
+}
+
+/* Split the entry screen across a landscape phone instead of making the
+   player scroll past the entire cover to reach a mode or the code field. */
+@media (min-width: 520px) and (max-width: 1024px) and (max-height: 500px) {
+  .game.party:is(.room-door, .room-invite) {
+    grid-template-columns: minmax(0, 1fr) minmax(280px, 1.3fr);
+    align-items: start;
+    padding: env(safe-area-inset-top) 0 14px;
+    gap: 14px;
+  }
+  .door-bar { grid-area: 1 / 1; justify-content: space-evenly; gap: 6px }
+  .door-bar .daily-return { font-size: 14px; padding-inline: 8px }
+  .door-bar-right { gap: 6px }
+  .game.party:is(.room-door, .room-invite) .cover {
+    width: min(80%, 44svh);
+    align-self: center;
+  }
+  .party .door-hero { grid-area: 3 / 1; justify-self: center; align-self: start }
+  .party .door-hero h1.game-title { font-size: clamp(32px, 6vw, 48px) }
+  .door-hero .intro { font-size: 15px }
+  .party.cover-menu .door-play-card { grid-area: 1 / 2 / 4; padding-inline: 10px; gap: 8px; align-self: center }
+  .game.party .door-play-card .door-identity { grid-template-columns: 74px minmax(0, 1fr); gap: 10px }
+  .room-invite .room-form button.command { font-size: 17px; padding-inline: 8px }
+  .door-modes, .door-friends .door-secondary-row { gap: 8px }
+  .door-modes .mode-title { font-size: 16px }
+  .door-modes .mode-title .mark { display: none }
+  .party .door-friends button.command { font-size: 15px }
+  .door-links { gap: 8px }
+  .party .door-links > :is(a, button, span).daily-return { font-size: 14px }
+  .room-door .public-rooms { grid-column: 1 / -1; width: min(100%, 620px) }
 }
 
 .party .tag[data-hearts]::before { content: attr(data-hearts) ' ' }

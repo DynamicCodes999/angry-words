@@ -329,6 +329,16 @@ export function yourTurn() {
   tone(a.ctx, a.out, a.t + 0.08, 0.11, 'triangle', 784, 880, 0.26)
 }
 
+/** Two low drum hits and a rising whistle as the last pair square off. */
+export function showdown() {
+  const a = audio()
+  if (!a) return
+  for (const beat of [0, 0.21]) {
+    tone(a.ctx, a.out, a.t + beat, 0.2, 'sine', 180, 55, 0.34)
+  }
+  tone(a.ctx, a.out, a.t + 0.36, 0.38, 'triangle', 330, 660, 0.16)
+}
+
 /** Norm hops to the next player; angry words add a punchy whip-sizzle and fiery chord. */
 export function pass(angry = false) {
   const a = audio()

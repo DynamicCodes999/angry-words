@@ -13,10 +13,21 @@ type Props = { resume: string | null; day: string; tally: Tally | null; onPlay: 
 
 export function Welcome({ day, tally, onPlay, resume }: Props) {
   const greeting = !resume && tally ? welcomeBack(tally, day) : null
+  const [showLinks, setShowLinks] = useState(false)
   return (
     <main className="game welcome cover-menu daily-menu">
       <div className="daily-nav">
-        <nav aria-label="Player and game">
+        <button type="button" className="player-links-toggle" aria-expanded={showLinks}
+          aria-controls="player-links" onClick={() => setShowLinks(open => !open)}>
+          {showLinks ? <Mark name="close" /> : (
+            <svg className="mark" viewBox="0 0 24 24" aria-hidden="true" fill="none"
+              stroke="currentColor" strokeWidth="2.6" strokeLinecap="round">
+              <path d="M3 5Q12 4 21 5M3 12Q12 12 21 11M3 19Q12 18 21 19" />
+            </svg>
+          )}
+          Menu
+        </button>
+        <nav id="player-links" aria-label="Player and game">
           <a className="daily-return" href="/account">
             <svg className="mark" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.3" strokeLinejoin="round" aria-hidden="true">
               <path d="M12 11c-6 0-6-9 0-9s6 9 0 9ZM3 21c0-11 18-11 18 0H3Z" />
