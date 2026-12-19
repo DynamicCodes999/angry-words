@@ -62,11 +62,12 @@ export default async function PrivacyPage() {
           <section>
             <h2>Who can see your Hot Head game?</h2>
             <p>
-              Rooms start private. Anyone with the code or link can join the lobby if there’s space.
-              In a <strong>public room</strong>, anyone can also join through the room list or Quickplay.
+              <strong>Create room</strong> opens a public lobby. Anyone can join through the room list,
+              Quickplay, a code or an invite link if there’s space.
               The list shows the host’s nickname, player count and game rules. If the host leaves, another
-              player becomes host. Switching to private removes the listing. Players already seated stay,
-              and people who have the code can still use it.
+              player becomes host. The host can choose <strong>Private</strong> in Room settings and save
+              to remove the listing. Players already seated stay, and anyone with the code or link can still join.
+              <strong> Play vs. Bots</strong> starts a private game.
             </p>
             <p>
               <strong>Players in the room</strong> can see nicknames, outfits (including equipped streak rewards), turns, guesses, throws

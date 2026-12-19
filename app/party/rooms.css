@@ -138,6 +138,13 @@
   box-shadow: 0 2px var(--ink);
 }
 .party .door-friends button.command:hover:not(:disabled) { background: #fff3c7 }
+.door-friends .door-visibility {
+  margin: 0;
+  text-align: center;
+  text-wrap: balance;
+  font-size: 14px;
+  line-height: 1.3;
+}
 .game.party .door-friends .join {
   display: grid;
   grid-template-columns: minmax(0, 1fr) auto;

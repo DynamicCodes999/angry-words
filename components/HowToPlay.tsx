@@ -46,7 +46,7 @@ export function HowToPlay({ menu = false, party = false }: { menu?: boolean; par
           <details className="rule-extra">
             <summary>Rooms and turn times</summary>
             <p>Quickplay finds a public room. If it opens a new room and nobody joins in 10 seconds, bots fill in.</p>
-            <p>For a private game, create a room and share the code. The host can change the map, timer, lives and visibility in Room settings.</p>
+            <p>New rooms are public. For a game with friends, choose Private in Room settings and save before sharing your code. The host can also set the map, timer and lives there.</p>
             <p>Casual turns start at 75 seconds by default. Rejected guesses leave the clock running.</p>
           </details>
           <details className="rule-extra">

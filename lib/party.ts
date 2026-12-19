@@ -27,6 +27,8 @@ const BREAK = 6_000
 const FAKE_OUT = 2_500
 const HECKLE_SHOWS = 3_000
 const BOT_FILL_DELAY = 10_000
+// Older rooms without settings were never listed. Keep them and solo bot games private.
+const PRIVATE_SETTINGS: RoomSettings = { ...DEFAULT_SETTINGS, public: false }
 
 const BOT_NAMES = ['SaltBot', 'FumeBot', 'SpicyBot', 'RantBot', 'GrumpBot', 'CrankBot', 'BoilBot'] as const
 export { ROOM_LASTS } from './directory.ts'
@@ -344,7 +346,7 @@ async function startBotRoom(
   const snap = ratingId ? await getRankSnapshot(ratingId) : undefined
   for (let tries = 0; tries < 8; tries++) {
     const player = newPlayer(move.name, [], move.outfit, move.auto, ratingId, snap)
-    const room = newRoom(newCode(), player, { ...DEFAULT_SETTINGS, public: false })
+    const room = newRoom(newCode(), player, { ...PRIVATE_SETTINGS })
     addBotsToRoom(room, 2)
     room.outCount = 0
     for (const p of room.players) Object.assign(p, { lives: DEFAULT_SETTINGS.lives, points: 0, outOrder: undefined })
@@ -394,7 +396,7 @@ async function joinPublic(
     const snap = ratingId ? await getRankSnapshot(ratingId) : undefined
     for (let tries = 0; tries < 8; tries++) {
       const player = newPlayer(move.name, [], move.outfit, move.auto, ratingId, snap)
-      const room = newRoom(newCode(), player, { ...DEFAULT_SETTINGS, public: true })
+      const room = newRoom(newCode(), player)
       room.botFillAt = now + BOT_FILL_DELAY
       if (await save(room.code, null, room, now)) return { view: toPartyView(room, now), seat: seatOf(room, player) }
     }
@@ -425,7 +427,7 @@ async function showDraft(move: Extract<PartyMove, { type: 'draft' }>, now: numbe
 
 export function applyMove(room: Room, player: Player, move: Exclude<PartyMove, { type: 'draft' | 'quickplay' | 'playBots' | 'ratedQuickplay' | 'publicJoin' }>, now: number) {
   const isHost = room.host === player.id
-  const settings = room.settings ?? DEFAULT_SETTINGS
+  const settings = room.settings ?? PRIVATE_SETTINGS
   switch (move.type) {
     case 'join':
       if (!room.players.length) throw new Nope("That room has closed.")
@@ -602,7 +604,7 @@ function guess(room: Room, player: Player, word: string, now: number) {
 
 /** Only valid, new guesses count. Extra points carry over until the player reaches the cap. */
 function earnHeart(room: Room, player: Player, earned: number) {
-  const settings = room.settings ?? DEFAULT_SETTINGS
+  const settings = room.settings ?? PRIVATE_SETTINGS
   const lives = player.lives ?? settings.lives
   if (lives >= settings.heartCap) return
   const points = (player.points ?? 0) + earned
@@ -644,7 +646,7 @@ function leave(room: Room, player: Player, now: number) {
 }
 
 function addBotsToRoom(room: Room, count: number) {
-  const settings = room.settings ?? DEFAULT_SETTINGS
+  const settings = room.settings ?? PRIVATE_SETTINGS
   for (let i = 0; i < count; i++) {
     if (room.players.length >= settings.seats) break
     const taken = new Set(room.players.map(p => p.name.toLowerCase()))
@@ -704,7 +706,7 @@ export function catchUp(room: Room, now: number): Room {
     const startAt = room.botFillAt
     delete room.botFillAt
     if (!room.settings?.rated && room.players.length === 1) {
-      const settings = room.settings ?? DEFAULT_SETTINGS
+      const settings = room.settings ?? PRIVATE_SETTINGS
       addBotsToRoom(room, Math.min(2, settings.seats - room.players.length))
       room.outCount = 0
       for (const p of room.players) Object.assign(p, { lives: settings.lives, points: 0, outOrder: undefined })
@@ -734,7 +736,7 @@ export function catchUp(room: Room, now: number): Room {
     }
     if (now < boom) break
     if (!holder) break
-    holder.lives = (holder.lives ?? (room.settings ?? DEFAULT_SETTINGS).lives) - 1
+    holder.lives = (holder.lives ?? (room.settings ?? PRIVATE_SETTINGS).lives) - 1
     holder.out = holder.lives === 0
     if (holder.out) {
       holder.points = 0
@@ -821,7 +823,7 @@ export function wakeAt(room: Room, now: number): number | null {
 
 const heatSpan = (room: Room) => HEAT_MIN + (roll(room.seed, room.round, 'fuse') % (HEAT_MAX - HEAT_MIN))
 const turnLength = (room: Room) => {
-  const settings = room.settings ?? DEFAULT_SETTINGS
+  const settings = room.settings ?? PRIVATE_SETTINGS
   if (settings.rated) return rankedTurnSeconds(matchRating(room.players)) * 1000
   return settings.turnSeconds * 1000
 }
@@ -834,7 +836,7 @@ function fakeOutAt(room: Room) {
 }
 
 export function toPartyView(room: Room, now: number): PartyView {
-  const settings = room.settings ?? DEFAULT_SETTINGS
+  const settings = room.settings ?? PRIVATE_SETTINGS
   const playing = room.status === 'playing' && !room.ended
   const fuse = heatSpan(room)
   const burnt = playing ? Math.min(5, Math.floor((6 * (now - room.fuseLit)) / fuse)) : 0

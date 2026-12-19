@@ -6,13 +6,11 @@ import { act, lookAt, NicknameError } from '../lib/party.ts'
 import { DEFAULT_SETTINGS } from '../lib/roomSettings.ts'
 import type { Seat } from '../lib/types.ts'
 
-const open = { ...DEFAULT_SETTINGS, public: true }
-
-async function openLobby(name: string, now: number, settings = open) {
+async function openLobby(name: string, now: number, settings?: typeof DEFAULT_SETTINGS) {
   const { seat, view } = await act({ type: 'create', name }, now)
   assert.ok(seat)
   assert.deepEqual(view.settings, DEFAULT_SETTINGS)
-  await act({ type: 'settings', ...seat, settings }, now)
+  if (settings) await act({ type: 'settings', ...seat, settings }, now)
   return seat
 }
 
@@ -20,29 +18,35 @@ function watch(seat: Seat, time: number) {
   return lookAt(seat.code, time, { id: seat.id, proofs: new Set([seat.token]) })
 }
 
-test('private by default, Quickplay opens a public auto-bot room when empty, and revokes stale public handles', async () => {
+test('new rooms are listed immediately without bot fill and switching to private revokes public access', async () => {
   const now = 100_000
   const { seat, view } = await act({ type: 'create', name: 'Nora' }, now)
   assert.ok(seat)
   const { code, token } = seat
   assert.deepEqual(view.settings, DEFAULT_SETTINGS)
-  assert.deepEqual(await candidates(now), [])
-  // Quickplay with no open rooms creates a public room with a 10s bot fill countdown; leaving closes it.
-  const qp = await act({ type: 'quickplay', name: 'Sam' }, now)
-  assert.ok(qp.seat)
-  assert.equal(qp.view.settings.public, true)
-  assert.equal(qp.view.botFillInMs, 10_000)
-  await act({ type: 'leave', ...qp.seat }, now)
-  assert.deepEqual(await candidates(now), [])
-  await act({ type: 'settings', code, token, settings: open }, now)
-  const [{ listing }] = await candidates(now)
+  assert.equal(view.settings.public, true)
+  assert.equal(view.botFillInMs, undefined)
+  const [listed] = await candidates(now)
+  assert.equal(listed.code, code)
+  assert.equal(listed.host, 'Nora')
+  const { listing } = listed
   assert.match(listing, /^[0-9a-f]{32}$/)
   const original = await watch(seat, now)
   assert.ok(original?.pulse)
-  await act({ type: 'settings', code, token, settings: DEFAULT_SETTINGS }, now)
+  await act({ type: 'settings', code, token, settings: { ...DEFAULT_SETTINGS, public: false } }, now)
   assert.equal(await original.pulse(now + 1), false)
   assert.deepEqual(await candidates(now + 1), [])
-  await act({ type: 'settings', code, token, settings: open }, now + 2)
+  await assert.rejects(act({ type: 'publicJoin', name: 'Sam', listing }, now + 1), /no longer open/)
+
+  // Quickplay with no open rooms creates a public room with a 10s bot fill countdown; leaving closes it.
+  const qp = await act({ type: 'quickplay', name: 'Sam' }, now + 1)
+  assert.ok(qp.seat)
+  assert.notEqual(qp.seat.code, code)
+  assert.equal(qp.view.settings.public, true)
+  assert.equal(qp.view.botFillInMs, 10_000)
+  await act({ type: 'leave', ...qp.seat }, now + 1)
+  assert.deepEqual(await candidates(now + 1), [])
+  await act({ type: 'settings', code, token, settings: DEFAULT_SETTINGS }, now + 2)
   assert.notEqual((await candidates(now + 2))[0].listing, listing)
   await assert.rejects(act({ type: 'publicJoin', name: 'Sam', listing }, now + 3), /no longer open/)
   assert.equal((await lookAt(code, now + 3))?.view.players.length, 1)
@@ -93,7 +97,7 @@ test('a public listing expires without a verified host, even while a guest is wa
 
 test('64 simultaneous joins cannot overbook a final seat, which reopens on leave', async () => {
   const now = 600_000
-  const { code } = await openLobby('Max', now, { ...open, seats: 2 })
+  const { code } = await openLobby('Max', now, { ...DEFAULT_SETTINGS, seats: 2 })
   const [{ listing }] = await candidates(now)
   const attempts = await Promise.allSettled(Array.from({ length: 64 }, (_, i) =>
     act(i % 2 ? { type: 'quickplay', name: 'P' + i } : { type: 'publicJoin', listing, name: 'P' + i }, now)))
@@ -146,6 +150,7 @@ test('Hot Head Play vs. Bots starts immediately, bots take turns automatically, 
   const solo = await act({ type: 'playBots', name: 'Hero' }, now)
   assert.ok(solo.seat)
   assert.equal(solo.view.status, 'playing')
+  assert.equal(solo.view.settings.public, false)
   assert.equal(solo.view.players.length, 3)
   assert.equal(solo.view.players.filter(p => p.bot).length, 2)
   assert.equal(solo.view.holder, solo.seat.id)

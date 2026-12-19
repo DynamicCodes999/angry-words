@@ -20,7 +20,7 @@ export const pages = {
   },
   '/party': {
     title: 'Hot Head – Multiplayer Word Game for 2–8 Players | Angry Words',
-    description: 'Play a free word game with friends online. Type a five-letter word to pass Norm before he blows up. Start a private room, join Quickplay or try Ranked 1v1.',
+    description: 'Play a free word game with friends online. Type a five-letter word to pass Norm before he blows up. Host a room, join Quickplay or try Ranked 1v1.',
   },
   '/faq': {
     title: 'How to Play Angry Words – Tile Colors, Tricks & FAQ',
@@ -32,7 +32,7 @@ export const pages = {
   },
   '/hot-head-guide': {
     title: 'How to Play Hot Head With Friends | Angry Words',
-    description: 'Start a private room, pass Norm with a five-letter guess and read the shared board. Learn when to play an angry word and how to keep your last heart.',
+    description: 'Learn how to make a room private, pass Norm with a five-letter guess and read the shared board. Find out when to play an angry word and how to keep your last heart.',
   },
   '/shop': {
     title: 'Conrad’s Legit Shop – Gear, Traps & Power-Ups | Angry Words',

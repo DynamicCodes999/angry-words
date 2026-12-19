@@ -24,13 +24,15 @@ export default function HotHeadGuide() {
       <section>
         <h2>Start a room</h2>
         <p>
-          Each player needs a phone or computer. Enter a nickname, choose <strong>Create room</strong>,
-          then tap <strong>Send the link</strong> or share the four-letter code. Friends with a code
-          can enter it in the lobby and tap <strong>Join</strong>.
+          Each player needs a phone or computer. Enter a nickname and choose <strong>Create room</strong>.
+          Your lobby starts public. Anyone can see your nickname and join from the room list or Quickplay.
+          For a private game, open <strong>Room settings</strong>, choose <strong>Private</strong> and save.
+          Players already in the room stay.
         </p>
         <p>
-          Rooms start private. Before hitting <strong>Start game</strong>, the host can open{' '}
-          <strong>Room settings</strong> to go public, set the seat count or change the clock and hearts.
+          Tap <strong>Send the link</strong> or share the four-letter code. Friends with a code
+          can enter it in the lobby and tap <strong>Join</strong>.
+          The host can set the seat count, clock and hearts in <strong>Room settings</strong>.
           Maps rotate each round. To stay on Rooftop, Volcano or Boardroom, select it under <strong>Map</strong>.
           For a first game, try two lives and keep the full 75 seconds per turn.
         </p>

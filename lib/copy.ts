@@ -5,7 +5,7 @@ import { eventOn, wordBonus } from './events.ts'
 import type { Tally } from './tally.ts'
 import type { Look, Mark, PartyView, Row, View } from './types.ts'
 
-const COLORS: Record<Mark, string> = { hit: 'green', near: 'yellow', miss: 'gray' }
+export const COLORS: Record<Mark, string> = { hit: 'green', near: 'yellow', miss: 'gray' }
 
 /** What Norm says, what that means in plain English, and the face he makes while saying it. */
 export type Line = { says: string; means?: string; look?: Look }
@@ -88,7 +88,7 @@ export function normSays(view: View, call?: number): Line {
   const reaction = verdict === 'caught'
     ? caught
     : verdict === 'missed'
-      ? pick(["that was the one time i told the truth!", "that one was real.", "wrong tile. care to try again?"], seed)
+      ? pick(["that was the one time i told the truth!", "you fell for it!", "wrong tile. care to try again?"], seed)
       : left === 1 ? confession : `alright, ${confession}`
   return {
     says: left === 1 ? `${reaction} last guess.` : reaction,
@@ -112,9 +112,9 @@ export function roast(rows: Row[], game: string) {
 
   if (greens === 5) return 'all green? look again.'
   if (greens === 4) return pick(['four greens? nobody move.', 'one letter between me and a very bad day.', 'one more green and i flip the table.'], seed)
-  if (dead) return pick([`${dead} again? you two close?`, `still betting on ${dead}?`], seed)
+  if (dead) return pick([`${dead} again? you two close?`, `you know that ${dead} was gray, right?`], seed)
   if (greens + yellows === 0) return pick([`${word.toUpperCase()}? five swings, five misses.`, 'a whole row of gray. beautiful.', 'did you aim for the gaps?'], seed)
-  if (greens === 0) return pick(['right letters, awful aim.', 'right letters. wrong seats.', 'close. in all the wrong places.'], seed)
+  if (greens === 0) return pick(['right letters, awful aim.', 'all that yellow. looks like a parking ticket.', 'close. in all the wrong places.'], seed)
   return pick([`${greens} green? i can live with that.`, `fine, keep the green. i’m watching you.`, `${word.toUpperCase()}? now you’re getting on my nerves.`], seed)
 }
 
@@ -148,7 +148,7 @@ const pick = (lines: string[], seed: string) =>
 export const FIRST_LETTER = {
   keyboard: { says: 'i alphabetized your keyboard.', means: 'The keys go back on letter five.', look: 'laughing' },
   flip: { says: 'better from down here?', means: 'The board flips back on letter five.', look: 'laughing' },
-  gravity: { says: 'gravity again.', means: 'Letter five pulls the letters back up.', look: 'smug' },
+  gravity: { says: 'butterfingers.', means: 'Letter five pulls the letters back up.', look: 'smug' },
   spinner: { says: 'keep typing. i love this part.', means: 'The full word lands upright.', look: 'laughing' },
   timer: { says: 'ten seconds. tick tock.', means: 'Keep typing. Watch the clock.' },
   mirror: { says: 'looks fine from my side.', means: 'Right to left until letter five.', look: 'smug' },
@@ -203,7 +203,7 @@ export const AUTOCORRECTED: Line = {
   look: 'smug',
 }
 export const yoink = (letter: string): Line => ({
-  says: `i’m keeping that ${letter.toUpperCase()}.`,
+  says: `yoink. i’ll take that ${letter.toUpperCase()}.`,
   means: 'Norm took your last letter. Type it again.',
   look: 'smug',
 })
@@ -216,7 +216,7 @@ export const TIMES_UP: Line = {
 /** Rotate the last-guess routine independently of the mid-game tricks. */
 const DOUBTS: Line[] = [
   { says: "that's your last guess, you sure?", means: 'Press Enter again to lock it in.', look: 'smug' },
-  { says: 'last chance to change it.', means: 'Press Enter one more time.', look: 'smug' },
+  { says: 'like sure sure?', means: 'Press Enter one more time.', look: 'smug' },
 ]
 const CHECKING: Line[] = [
   { says: 'checking your word... 64%' },
@@ -256,7 +256,7 @@ export function rageQuit(times: number, index = 0): Line {
 
 // Everything else
 
-export const TOO_SHORT: Line = { says: "i need five letters.", means: 'Type five letters, then press Enter.' }
+export const TOO_SHORT: Line = { says: "count the boxes.", means: 'Type five letters, then press Enter.' }
 export const NO_WIFI: Line = { says: 'hello? you still there?', means: "Can't reach the game. Check your internet and try again." }
 const FAKE_HINTS = [
   'it has five letters.',
@@ -296,10 +296,10 @@ export function welcomeBack(tally: Tally, day: string): string | null {
   if (!tally.lastDay) return null
   if (tally.lastDay === day) return "You already finished today's word, so playing it again won't count."
   const missed = daysBetween(tally.lastDay, day) - 1
-  if (missed > 0 && tally.streak > 1) return `Your ${tally.streak}-day streak ended. Start a new one today.`
-  if (missed > 0) return 'Welcome back. New word, six tries.'
-  if (tally.streak > 1) return `You’ve won ${tally.streak} days in a row. Keep it going.`
-  return tally.lastWon ? "You beat Norm yesterday. He's still mad about it." : "Norm won yesterday. Your move."
+  if (missed > 0 && tally.streak > 1) return `You skipped a day, so your streak of ${tally.streak} is gone. Norm is thrilled.`
+  if (missed > 0) return `You've been gone ${missed} ${missed === 1 ? 'day' : 'days'}. Norm thought you got scared.`
+  if (tally.streak > 1) return `You've won ${tally.streak} days in a row. Norm was hoping you'd forget.`
+  return tally.lastWon ? "You beat Norm yesterday. He's still mad about it." : "You lost yesterday. Norm hasn't stopped talking about it."
 }
 
 /** For players who stop typing. */
@@ -307,11 +307,11 @@ export const NAGS = [
   'i can hear you thinking.',
   'i’ve finished my coffee. twice.',
   'how long can five letters take?',
-  'stuck? try a word for an argument.',
+  'quit staring at my mustache.',
   'no rush, i’m only on fire over here.',
   'i could grow my hair back in this time.',
   'shall i come back tomorrow?',
-  'taking the scenic route?',
+  'i can see you counting on your fingers.',
   'stuck? think of the last thing that made you mad.',
   'i’ve got a meeting in five minutes.',
 ]
@@ -353,17 +353,17 @@ export function partyLine(view: PartyView, me: string, shielded = false): Line {
         return { says: 'door’s open. i’ll watch the stairs.', means: 'Players can find this room in Quickplay or join by code.', look: 'smug' }
       }
       return {
-        says: view.players.length === 1 ? 'who else is playing?' : 'ready when you are.',
+        says: view.players.length === 1 ? 'just us? call for backup!' : 'everyone here? light the fuse.',
         means: view.players.length === 1 ? 'Send the room link or code to a friend.' : 'Pass with a new five-letter word. Angry words put the next player’s keys in ABC order.',
         look: 'smug',
       }
     }
-    return { says: 'waiting for the host.', means: 'Pass with a new five-letter word. Angry words put the next player’s keys in ABC order.', look: 'smug' }
+    return { says: 'pick a spot. mind the fuse.', means: 'Pass with a new five-letter word. Angry words put the next player’s keys in ABC order.', look: 'smug' }
   }
 
   if (view.status === 'over') {
     const last = view.ended ? ` The last word was ${view.ended.answer.toUpperCase()}.` : ''
-    if (view.winner === me) return { says: 'fine. you win.', means: `You're the last one left. You win.${last}`, look: 'smug' }
+    if (view.winner === me) return { says: 'you won. best of nineteen?', means: `You're the last one left. You win.${last}`, look: 'smug' }
     return { says: 'one more round. i’ll get you this time.', means: `${name(view.winner)} is the last one standing.${last}`, look: 'laughing' }
   }
 
@@ -491,11 +491,11 @@ export function partyLine(view: PartyView, me: string, shielded = false): Line {
   }
   if (view.reversed) return { says: 'we’re going the other way.', means: `Direction reversed. ${holder} has Norm.` }
   if (view.players.find((player) => player.id === me)?.out) {
-    return { says: 'that was your last heart.', means: 'You’re out, but you can still heckle.' }
+    return { says: 'you in the back. behave.', means: 'You’re out, but you can still heckle.' }
   }
   const bot = view.players.find(player => player.id === view.holder)?.bot
   const lines = bot
-    ? [`${holder}, use both hands.`, `easy on the keys, ${holder}.`, 'i can hear the gears turning.', 'how long can five letters take?', 'still thinking?']
+    ? [`${holder}, use both hands.`, `easy on the keys, ${holder}.`, 'i can hear the gears turning.', 'how long can five letters take?', 'i miss playing against the toaster.']
     : [`your move, ${holder}.`, `${holder}, i’m on my lunch break.`, `any day now, ${holder}.`]
   return {
     says: pick(lines, beat),

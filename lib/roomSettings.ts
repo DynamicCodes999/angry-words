@@ -26,7 +26,7 @@ export const OPTIONS = {
 
 // Casual Hot Head defaults to 1m 15s (75s) of thinking time; hosts can lower it in Room settings.
 export const DEFAULT_SETTINGS: RoomSettings = {
-  public: false, seats: 8, turnSeconds: 75, lives: 1, heartCap: 1, pointsPerHeart: 600,
+  public: true, seats: 8, turnSeconds: 75, lives: 1, heartCap: 1, pointsPerHeart: 600,
 }
 
 export function formatTurnTime(seconds: number): string {

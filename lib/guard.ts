@@ -59,8 +59,9 @@ export function parsePartyMove(text: string): PartyMove | null {
     if (type === 'create' || type === 'join' || type === 'quickplay' || type === 'playBots' || type === 'ratedQuickplay' || type === 'publicJoin') {
       if (typeof name !== 'string' || name.length > 40) return null
       const customization = outfit ? { outfit } : {}
-      // Older clients send rules on creation. Validate them above, but only
-      // an authenticated host in the lobby can apply rules or publish a room.
+      // Never publish a host who explicitly requested privacy in an older client.
+      // Ask them to reload. Current clients edit settings only inside the lobby.
+      if (type === 'create' && settings?.public === false) return null
       if (type === 'create') return { type, name, ...customization }
       const entrant = { name, ...customization, ...(auto === true && { auto }) }
       if (type === 'quickplay' || type === 'playBots' || type === 'ratedQuickplay') return { type, ...entrant }

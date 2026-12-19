@@ -34,7 +34,7 @@ git log -1 --oneline
 
 In [Vercel → Deployments](https://vercel.com/dynamicdigital/angry-words/deployments), match the Production commit to the one printed above. Wait for **Ready**, then check the public game. If Git rejects a push, fetch and review the remote changes before retrying. Avoid force pushing.
 
-For a multiplayer check, create a private room in one browser. In another browser, confirm the room stays off the list. As host, change it to public in **Room settings**. Refresh the list in the second browser and try Quickplay. Check that both devices show the same rules, then start the match and verify the listing disappears. The new directory uses the existing Upstash connection.
+For a multiplayer check, create a room in one browser. In another browser, confirm the public lobby appears on the list. As host, choose **Private** in **Room settings** and save. Refresh the list in the second browser and confirm the room disappears. Switch back to **Public** and try joining from the second browser. Check that both devices show the same rules, then start the match and verify the listing disappears. The directory uses the existing Upstash connection.
 
 ## 2. Connect a custom domain
 

@@ -1084,7 +1084,7 @@ body:not(:has(.results)):has(.game:not(.party)[data-rage~='6'])::after { opacity
 .game[data-rage~='3'] .speech { border-width: 3px }
 .game[data-rage~='4'] .speech { border-color: var(--red) }
 .game[data-rage~='4'] .says { font-weight: 800 }
-.game[data-rage~='5'] .says { text-transform: uppercase }
+.game[data-rage~='5'] .says:not([data-quiet]) { text-transform: uppercase }
 .game[data-rage~='3'] .speech::before { left: -9px; border-width: 0 0 3px 3px }
 .game[data-rage~='4'] .speech::before { border-color: var(--red) }
 

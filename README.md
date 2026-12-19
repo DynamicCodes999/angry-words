@@ -44,6 +44,8 @@ Norm is the guy at the top of the screen. He gets angrier with every guess you m
 
 At midnight UTC, everyone gets the same new word and trick schedule. Reloading keeps the schedule. Practice uses a fresh draw for each puzzle.
 
+Norm also changes personality at midnight UTC. Daily and Practice share his mood for the day. All six personalities appear once per shuffled six-day block, with no repeats on consecutive days. His expressions and comments respond to the colors you can see, including fake greens. His mood leaves the rules, score and guess timing alone.
+
 The first guess is safe. Guesses two through six each get a different trick. Norm can tip the board, zip a word in from both ends, put his mustache on the vowels or stamp each letter NOPE. The symbols prank changes the key labels but keeps QWERTY positions. A full word always reads normally before submission. If he steals a letter, type it again. If he tries to autocorrect, your word comes back and waits for Enter.
 
 The opening type and the two turns for fake-outs change each day. No typing trick or fake-out repeats from either of the previous two Dailies. Counting from puzzle #1, each five-day block uses all 20 regular tricks, each four-day block uses all eight fake-outs, and one puzzle per ten-day block gets symbols.
@@ -80,7 +82,7 @@ Weekly events change the rules:
 
 ## Hot Head
 
-Hot Head is the party mode, for 2 to 8 people on their own phones or computers. Choose **Create a room** to start a private lobby. Share the link or four-letter code to invite friends. To let anyone join, open **Room settings** in the lobby, choose **Public** and save. The listing shows the host’s nickname, player count and rules.
+Hot Head is the party mode, for 2 to 8 people on their own phones or computers. **Create room** opens a public lobby. Anyone can join from the room list or Quickplay. The listing shows the host’s nickname, player count and rules. For a game with friends, open **Room settings** in the lobby, choose **Private** and save. Share the link or four-letter code to invite them.
 
 Only the host can change the rules or visibility, and only in the lobby. Other players can check the rules there. Switching to private keeps existing seats and invite codes valid.
 

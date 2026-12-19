@@ -40,7 +40,7 @@ const FAQS = [
   },
   {
     q: 'How do I play Angry Words with friends?',
-    a: 'Choose Hot Head and create a room. Share the link or four-letter code with up to seven friends. Everyone takes turns trying to solve the same word. You can also join a public room or play a Ranked duel.',
+    a: 'Choose Hot Head and create a room. Rooms start public. To keep new players from joining through Quickplay or the room list, open Room settings, choose Private and save. Share the link or four-letter code with up to seven friends.',
   },
   {
     q: 'When does the daily word reset?',

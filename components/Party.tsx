@@ -554,6 +554,7 @@ function Door({ player, clearError, code, oops, busy, send }: DoorProps) {
                   <button
                     type="button"
                     className="command create-room"
+                    aria-describedby="room-visibility"
                     disabled={busy}
                     onClick={e => go(e, { type: 'create', name })}
                   >
@@ -568,6 +569,9 @@ function Door({ player, clearError, code, oops, busy, send }: DoorProps) {
                     {busy && action === 'playBots' ? 'Starting…' : 'Play vs. Bots'}
                   </button>
                 </div>
+                <p className="door-visibility" id="room-visibility">
+                  <strong>Create room</strong> lists your nickname publicly. You can switch to Private in the lobby.
+                </p>
                 <form className="join" onSubmit={(e) => go(e, { type: 'join', code: joining, name })}>
                   <input
                     aria-label="Room code"
@@ -965,7 +969,7 @@ function Table({ view, me, onStart, onAddBot, onFillBots, onSettings, onCustomiz
   const trapped = view.duck?.phase === 'armed'
   const bounced = view.duck?.phase === 'bounced'
   const endedTurn = view.settings.rated ? 'Round over' : view.ended?.how === 'solved' ? 'Word solved!' : 'BOOM!'
-  const turn = over ? 'Game over' : view.ended ? endedTurn : mine ? bounced ? 'Your turn again' : 'Your turn' : holder ? `${holder.name} is up` : 'Passing Norm…'
+  const turn = over ? 'Game over' : view.ended ? endedTurn : mine ? bounced ? 'You again!' : 'Your turn!' : holder ? `${holder.name} is up!` : 'Passing Norm…'
   const alive = view.players.filter(p => !p.out).length
   const first = view.nextRound?.first === me ? 'You’re up' : `${nameOf(view.nextRound?.first ?? null)} starts`
   const thrower = view.heckle && nameOf(view.heckle.from)
@@ -1069,8 +1073,8 @@ function Table({ view, me, onStart, onAddBot, onFillBots, onSettings, onCustomiz
       <div className="arena">
         {!lobby && <div className="turn" data-mine={mine || undefined} data-urgent={urgent || undefined}>
           <strong role="status">
-            <Mark name="bolt" />{turn}
-            {urgent && <span className="sr-only">. Five seconds or less remaining.</span>}
+            <Mark name="bolt" />{urgent ? `HURRY! ${turn}` : turn}
+            {urgent && <span className="sr-only"> Five seconds or less remaining.</span>}
             {view.nextRound && <span className="sr-only">. {first} next.</span>}
           </strong>
           {view.ended || view.status === 'over' ? <span className="survivors">{alive} left</span> : (
@@ -1096,7 +1100,12 @@ function Table({ view, me, onStart, onAddBot, onFillBots, onSettings, onCustomiz
           {reconnecting && <p className="reconnecting" role="status">Reconnecting…</p>}
           {mine && !over && !view.ended && (
             <p className="your-turn-sweep" key={turnKey} aria-hidden="true">
-              <span>{turn}</span>
+              <span>{bounced ? '🦆 YOUR TURN AGAIN!' : '⚡ YOUR TURN!'}</span>
+            </p>
+          )}
+          {urgent && !oops && !reconnecting && (
+            <p className="your-turn-urgent" aria-hidden="true">
+              ⏰ HURRY! {timeLeft}s LEFT!
             </p>
           )}
           <div className="quip" role="status" hidden={over} data-complaint={oops ? '' : undefined}>

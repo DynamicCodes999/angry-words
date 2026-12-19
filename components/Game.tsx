@@ -4,7 +4,8 @@ import { useRouter } from 'next/navigation'
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { callRecord, judgeCall, type Calls } from '@/lib/calls'
 import * as copy from '@/lib/copy'
-import { normSays, points, rageOf, totalOf, type Line } from '@/lib/copy'
+import { points, rageOf, totalOf, type Line } from '@/lib/copy'
+import { boardReply, personalityOn, inCharacter, type Cue, type Reaction } from '@/lib/personality'
 import { today, untilNextWord } from '@/lib/days'
 import { SettingsButton, usePrivacy } from '@/components/Privacy'
 import { addGame, EMPTY_TALLY, readTally, saveTally, streakOn, type Tally } from '@/lib/tally'
@@ -52,8 +53,10 @@ export function Game({ start, initialMenu }: { start: View; initialMenu?: boolea
   const shop = useShop()
 
   // Norm
-  const [line, setLine] = useState<Line>(() => normSays(start))
-  const [nag, setNag] = useState('')
+  const personality = useMemo(() => personalityOn(view.day), [view.day])
+  const [line, setLine] = useState<Reaction>(() => boardReply(start))
+  const [nag, setNag] = useState<Reaction | null>(null)
+  const speaking = nag ?? line
   const stamp = scene?.stamp
   const [spotlight, setSpotlight] = useState('')
   const [complaints, setComplaints] = useState(0)
@@ -121,9 +124,9 @@ export function Game({ start, initialMenu }: { start: View; initialMenu?: boolea
 
     if (!result.daily) return
     const lost = streakOn(before, result.day)
-    if (result.status === 'won' && after.streak > 1) setLine(copy.wonStreak(after.streak))
-    else if (result.status === 'lost' && lost > 1) setLine(copy.lostStreak(lost, result.answer!))
-    else setLine(normSays(result))
+    if (result.status === 'won' && after.streak > 1) setLine(boardReply(result, undefined, copy.wonStreak(after.streak)))
+    else if (result.status === 'lost' && lost > 1) setLine(boardReply(result, undefined, copy.lostStreak(lost, result.answer!)))
+    else setLine(boardReply(result))
   }, [ready, rememberStats, result, start, persistShop])
 
   useGameKeys(press)
@@ -143,7 +146,7 @@ export function Game({ start, initialMenu }: { start: View; initialMenu?: boolea
   function syncRound(next: View) {
     setScene(null)
     setView(next)
-    setLine(normSays(next))
+    setLine(boardReply(next))
     setDraft('')
     setInvalid(0)
     setSpotlight('')
@@ -191,20 +194,24 @@ export function Game({ start, initialMenu }: { start: View; initialMenu?: boolea
 
   // He never stays in a good mood for long.
   useEffect(() => {
-    if (line.look !== 'laughing' && line.look !== 'smug') return
-    const timer = setTimeout(() => setLine({ ...line, look: 'mad' }), SPOTLIGHT)
+    if (!line.outburst && line.look !== 'laughing' && line.look !== 'smug') return
+    const timer = setTimeout(() => setLine({ ...line, look: 'mad', outburst: false }), SPOTLIGHT)
     return () => clearTimeout(timer)
   }, [line])
 
   // Norm gets impatient when nobody is typing.
   useEffect(() => {
-    if (!playing || busy || over) return
-    const timer = setTimeout(() => setNag(copy.NAGS[(Math.abs(tricks.index) + guesses) % copy.NAGS.length]), 20_000)
+    if (!playing || busy || over || scene || invalid) return
+    const delay = personality === 'sleepy' ? 30_000 : personality === 'unhinged' ? 12_000 : 20_000
+    const timer = setTimeout(() => {
+      const says = copy.NAGS[(Math.abs(tricks.index) + guesses) % copy.NAGS.length]
+      setNag(inCharacter(view, 'idle', { says }))
+    }, delay)
     return () => {
       clearTimeout(timer)
-      setNag('')
+      setNag(null)
     }
-  }, [playing, busy, over, guesses, draft, line, tricks.index])
+  }, [playing, busy, over, scene, invalid, guesses, draft, line, tricks.index, personality, view])
 
   // Highlight the confession without holding the input lock.
   useEffect(() => {
@@ -219,10 +226,10 @@ export function Game({ start, initialMenu }: { start: View; initialMenu?: boolea
     sound.tick(seconds <= 3)
     const tick = setTimeout(() => {
       setSeconds(seconds - 1)
-      if (seconds === 1) setLine(copy.TIMES_UP)
+      if (seconds === 1) setLine(inCharacter(view, 'aside', copy.TIMES_UP))
     }, 1000)
     return () => clearTimeout(tick)
-  }, [playing, prank, seconds])
+  }, [playing, prank, seconds, view])
 
   function press(key: string) {
     if (!playing) return key === 'enter' ? setPlaying(true) : undefined
@@ -235,13 +242,15 @@ export function Game({ start, initialMenu }: { start: View; initialMenu?: boolea
     setDoubts(0)
     if (word.length === 5 && (prank || dealt === 'yoink' || dealt === 'autocorrect')) {
       setSeconds(0)
-      setLine(prank === 'timer' ? copy.TIMES_UP : {
+      if (prank === 'timer') speak('aside', copy.TIMES_UP)
+      else speak('ready', {
         says: ['fine, read it back.', 'happy now?', 'that the word you wanted?'][Math.abs(tricks.index + guesses) % 3],
         means: 'Enter to guess. Backspace to edit.',
       })
     } else if (invalid || doubts || (dealt && (!typing || !draft || draft.length === 5 || !word))) {
       const resume = word.length > 0 && word.length < 5 && (typing !== 'timer' || seconds > 0)
-      setLine(resume && typing ? copy.prankLine(typing, tricks.index) : normSays(view, calls[guesses - 2]))
+      if (resume && typing) speak('prank', copy.prankLine(typing, tricks.index))
+      else setLine(boardReply(view, calls[guesses - 2]))
     }
     if (key === 'delete') {
       sound.erase()
@@ -260,12 +269,17 @@ export function Game({ start, initialMenu }: { start: View; initialMenu?: boolea
     if (!view.daily || guesses || busy || actionLock.current || over || scene) return
     setInvalid(0)
     setDraft(word)
-    setLine({ says: 'that your final answer?', means: 'Enter to guess. Backspace to edit.' })
+    speak('ready', { says: 'that your final answer?', means: 'Enter to guess. Backspace to edit.' })
     screen.current?.querySelector<HTMLElement>('.table')?.focus({ preventScroll: true })
   }
 
-  function complain(complaint: Line) {
-    setLine(complaint)
+  function speak(cue: Cue, message: Line, board = view) {
+    setLine(inCharacter(board, cue, message))
+  }
+
+  // Server errors and word suggestions are instructions. Always show them verbatim.
+  function complain(complaint: Line, cue?: Cue) {
+    setLine(cue ? inCharacter(view, cue, complaint) : complaint)
     setComplaints(complaints + 1)
   }
 
@@ -324,12 +338,12 @@ export function Game({ start, initialMenu }: { start: View; initialMenu?: boolea
     if (draft.length < 5) {
       sound.nope()
       setInvalid((n) => n + 1)
-      return complain(copy.TOO_SHORT)
+      return complain(copy.TOO_SHORT, 'short')
     }
     if (upcoming === 'autocorrect' && draft !== copy.AUTOCORRECT) return autocorrect()
     if (guesses === 5 && doubts < final.questions.length) {
       setDoubts(doubts + 1)
-      return setLine(final.questions[doubts])
+      return speak('aside', final.questions[doubts])
     }
     actionLock.current = true
     try {
@@ -356,12 +370,13 @@ export function Game({ start, initialMenu }: { start: View; initialMenu?: boolea
         const rows = effect === 'wipe' ? [] : [...previous, row]
         if (effect === 'double') rows.push(row)
         setScene({ rows, rage, effect, stamp, reveal })
+        return rows
       }
 
       act({ marks: beats[0].marks, rage, stamp: '' })
       sound.flip(beats[0].marks)
       setInvalid(0)
-      setLine({ says: 'let me see that.' })
+      speak('check', { says: 'let me see that.' })
       setSpotlight('')
       setDraft('')
       setSeconds(0)
@@ -373,8 +388,11 @@ export function Game({ start, initialMenu }: { start: View; initialMenu?: boolea
       for (let i = 0; i < beats.length; i++) {
         const beat = beats[i]
         const reveal = beats[i - 1]?.effect
-        act(beat, reveal)
-        setLine(beat)
+        const visible = act(beat, reveal)
+        // The preceding row has not changed color yet. Don't tip off the player.
+        const miss = !beat.effect && !reveal && next.status === 'playing'
+        if (miss) speak('miss', beat, { ...view, rows: visible })
+        else speak('aside', beat)
         const deadpan = Boolean(beat.effect)
         if (!deadpan) slam(screen.current, beat.rage)
         if (beats.length > 1) {
@@ -399,7 +417,7 @@ export function Game({ start, initialMenu }: { start: View; initialMenu?: boolea
       setView(next)
     }
     const sameRow = next.rows.length === guesses + 1 && next.rows.at(-2)?.word === lastGuess?.word
-    setLine(normSays(next, sameRow ? calls[guesses - 1] : undefined))
+    setLine(boardReply(next, sameRow ? calls[guesses - 1] : undefined))
     if (next.status !== 'playing') return
 
     // Point at the tiles that just got caught lying.
@@ -414,7 +432,7 @@ export function Game({ start, initialMenu }: { start: View; initialMenu?: boolea
 
   function pullFirstLetterPrank() {
     if (!upcoming || upcoming === 'yoink' || upcoming === 'autocorrect') return
-    complain(copy.prankLine(upcoming, tricks.index))
+    complain(copy.prankLine(upcoming, tricks.index), 'prank')
     setPulled({ prank: upcoming, guess: guesses })
     if (upcoming === 'timer') setSeconds(10)
     else sound.prank(upcoming)
@@ -428,14 +446,14 @@ export function Game({ start, initialMenu }: { start: View; initialMenu?: boolea
     await wait(500)
     sound.prank('yoink')
     setDraft(word.slice(0, 4))
-    complain(copy.yoink(word[4]))
+    complain(copy.yoink(word[4]), 'prank')
     setBusy(false)
   }
 
   async function autocorrect() {
     setPulled({ prank: 'autocorrect', guess: guesses })
     setBusy(true)
-    setLine(copy.AUTOCORRECTING)
+    speak('aside', copy.AUTOCORRECTING)
     setSpotlight('typing')
     sound.prank('autocorrect')
     await wait(230)
@@ -444,10 +462,10 @@ export function Game({ start, initialMenu }: { start: View; initialMenu?: boolea
       setDraft(copy.AUTOCORRECT.slice(0, n) + draft.slice(n))
       await wait(90)
     }
-    setLine({ says: 'there, you meant RELAX', look: 'smug' })
+    speak('aside', { says: 'there, you meant RELAX', look: 'smug' })
     await wait(480)
     setDraft(draft)
-    complain(copy.AUTOCORRECTED)
+    complain(copy.AUTOCORRECTED, 'aside')
     setBusy(false)
   }
 
@@ -469,7 +487,7 @@ export function Game({ start, initialMenu }: { start: View; initialMenu?: boolea
         const next = await play({ type: 'forfeit' })
         if (next) {
           setView(next)
-          setLine(normSays(next))
+          setLine(boardReply(next))
           slam(screen.current, 5)
         }
       } finally {
@@ -479,7 +497,7 @@ export function Game({ start, initialMenu }: { start: View; initialMenu?: boolea
     }
     sound.rageQuit()
     setRageQuits(rageQuits + 1)
-    complain(copy.rageQuit(rageQuits + 1, tricks.index))
+    complain(copy.rageQuit(rageQuits + 1, tricks.index), 'aside')
     const force = Math.min(6, rageQuits + 2)
     slam(screen.current?.querySelector('.table') ?? null, force)
     scatterBoard(screen.current, force)
@@ -491,7 +509,7 @@ export function Game({ start, initialMenu }: { start: View; initialMenu?: boolea
     sound.tap(5)
     setInvalid(0)
     setView(next)
-    setLine(copy.realHint(view.day))
+    speak('hint', copy.realHint(next.day), next)
   }
 
   async function useTruthLens() {
@@ -502,7 +520,7 @@ export function Game({ start, initialMenu }: { start: View; initialMenu?: boolea
     sound.caught()
     setView(next)
     setSpotlight('lie')
-    setLine({ says: 'that was a good lie, too.', means: 'Truth lens exposed Norm’s hidden lie.', look: 'mad' })
+    speak('aside', { says: 'hey! no peeking under my tiles!!', means: 'Truth lens exposed Norm’s hidden lie.', look: 'mad' }, next)
   }
 
   async function useTruthSerum() {
@@ -512,7 +530,7 @@ export function Game({ start, initialMenu }: { start: View; initialMenu?: boolea
     consumePowerup('serum', persistShop)
     sound.caught()
     setView(next)
-    setLine({ says: 'two honest guesses. that’s all you get.', means: 'Truth Serum is active for two guesses.', look: 'mad' })
+    speak('aside', { says: 'blegh! okay fine, no lies for 2 guesses!!', means: 'Truth Serum is active for two guesses.', look: 'mad' }, next)
   }
 
   function usePrankShield() {
@@ -522,7 +540,7 @@ export function Game({ start, initialMenu }: { start: View; initialMenu?: boolea
     // A canceled trick still counts as dealt if the player erases the row.
     setPulled({ guess: guesses })
     setSeconds(0)
-    setLine({ says: 'ugh, you’re no fun.', means: 'Prank shield canceled Norm’s trick for this row.', look: 'mad' })
+    speak('aside', { says: 'ugh, you’re no fun.', means: 'Prank shield canceled Norm’s trick for this row.', look: 'mad' })
   }
 
   async function playAgain() {
@@ -564,11 +582,13 @@ export function Game({ start, initialMenu }: { start: View; initialMenu?: boolea
         </header>
 
         <section className="norm" aria-label="Norm">
-          <Norm rage={rage} look={nag ? 'mad' : line.look} says={nag || line.says} />
+          <Norm rage={rage} look={speaking.look} says={speaking.says}
+            personality={personality} panic={speaking.panic} outburst={speaking.outburst} />
           <div>
             <div className="speech" role="status">
-              <p className="says" key={`${nag || line.says}${complaints}`} data-complaint={complaints || undefined}>
-                {nag || line.says}
+              <p className="says" key={`${speaking.says}${complaints}`} data-complaint={complaints || undefined}
+                data-quiet={personality === 'sleepy' || personality === 'passive' || personality === 'silent' || undefined}>
+                {speaking.says}
               </p>
               {line.means && <p className="means">{line.means}</p>}
               {prank === 'timer' && (
@@ -582,7 +602,7 @@ export function Game({ start, initialMenu }: { start: View; initialMenu?: boolea
                   onAsk={askForHint}
                   cost={wordBonus(view.day)}
                   trolled={trolled}
-                  onTroll={() => { sound.missed(); setTrolled(true); setLine(copy.fakeHint(tricks.index)) }}
+                  onTroll={() => { sound.missed(); setTrolled(true); speak('aside', copy.fakeHint(tricks.index)) }}
                   disabled={busy || scene !== null}
                 />
                 <button type="button" className="rage-quit" onClick={rageQuit} disabled={busy || scene !== null}>

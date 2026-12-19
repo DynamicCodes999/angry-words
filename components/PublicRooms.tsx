@@ -94,7 +94,7 @@ export function PublicRooms({ busy, refresh, error, onJoin }: Props) {
           <div className="empty-rooms" role="status">
             <OpenSeat />
             {failed ? <><strong>Can’t load rooms</strong><p>Try refreshing or join with a code.</p></> :
-              rooms ? <><strong>No open rooms yet</strong><p>Start a <b>Ranked 1v1</b> or switch a room to <b>Public</b> in settings.</p></> :
+              rooms ? <><strong>No open rooms yet</strong><p>Choose <b>Create room</b> or start a <b>Ranked 1v1</b>.</p></> :
                 <strong>Checking for rooms…</strong>}
           </div>
         ) : (

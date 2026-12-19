@@ -58,25 +58,30 @@ test('casual lobbies can pin a known map, while Ranked always rotates', () => {
   }, 0), /Ranked/)
 })
 
-test('legacy create requests keep the outfit but cannot publish a room or choose rules', async () => {
+test('legacy create requests keep the outfit and only the lobby host can change the public defaults', async () => {
   const create = { type: 'create', name: 'Kim', outfit: { style: 3, tone: 3, shirt: 2 } }
-  const settings = { ...rules, public: true, map: 'boardroom' as const }
-  const move = parse({ ...create, settings })
+  const settings = { ...rules, map: 'boardroom' as const }
+  assert.equal(parse({ ...create, settings }), null, 'never publish a legacy private request')
+  const move = parse({ ...create, settings: { ...settings, public: true } })
   assert.ok(move)
   assert.deepEqual(move, create)
   const { view, seat } = await act(move)
   assert.ok(seat && view)
   assert.deepEqual(view.settings, DEFAULT_SETTINGS)
   assert.deepEqual(view.players[0].outfit, create.outfit)
-  assert.deepEqual(await candidates(Date.now()), [])
+  assert.deepEqual((await candidates(Date.now())).map(room => room.code), [seat.code])
 
   const guest = (await act({ type: 'join', code: seat.code, name: 'Sam' })).seat!
   await assert.rejects(act({ type: 'settings', ...guest, settings }), /host/)
-  assert.deepEqual(await candidates(Date.now()), [])
+  assert.deepEqual((await candidates(Date.now())).map(room => room.code), [seat.code])
   const updated = await act({ type: 'settings', ...seat, settings })
   assert.deepEqual(updated.view.settings, settings)
   assert.equal(updated.view.arena, settings.map)
-  assert.deepEqual((await candidates(Date.now())).map(room => room.code), [seat.code])
+  assert.deepEqual(await candidates(Date.now()), [])
+  assert.equal(updated.view.players.length, 2)
+  const invited = await act({ type: 'join', code: seat.code, name: 'Lou' })
+  assert.equal(invited.view.players.length, 3)
+  assert.equal(invited.view.settings.public, false)
 })
 
 test('only the lobby host can pin or unpin a map and the choice survives rounds and rematches', async () => {
@@ -158,7 +163,7 @@ test('pre-settings rooms stay private, get 75 seconds (1m 15s) and lose on the f
   const room = playing()
   delete room.settings
   const view = toPartyView(room, 0)
-  assert.deepEqual(view.settings, DEFAULT_SETTINGS)
+  assert.deepEqual(view.settings, { ...DEFAULT_SETTINGS, public: false })
   assert.equal(view.settings.public, false)
   assert.equal(view.turnMs, 75_000)
   assert.ok(view.players.every(p => p.lives === 1 && !p.points))

@@ -178,6 +178,35 @@
   backface-visibility: hidden;
   transform: translate3d(-110vw, 0, 0);
 }
+@media (max-width: 375px) {
+  .your-turn-sweep span { font-size: 5.6vw; padding-inline: 18px }
+}
+.your-turn-urgent {
+  position: absolute;
+  top: 8px;
+  left: 50%;
+  translate: -50% 0;
+  z-index: 4;
+  margin: 0;
+  padding: 6px 16px;
+  background: #bc2419;
+  color: #fff;
+  border: 3px solid #4f0906;
+  border-radius: var(--wobble-small);
+  box-shadow: 2px 4px #4f0906;
+  font-size: clamp(15px, 2vw, 20px);
+  font-weight: 900;
+  letter-spacing: 0.03em;
+  white-space: nowrap;
+  pointer-events: none;
+}
+/* Give the countdown Norm’s space on phones, without moving the camera. */
+@container (width < 960px) {
+  .your-turn-urgent ~ .quip { clip-path: inset(50%) }
+}
+@container (width >= 960px) {
+  .your-turn-urgent { left: calc(100% - 155px) }
+}
 .reconnecting {
   position: absolute;
   top: 6px;
@@ -611,9 +640,10 @@
   .turn-clock[data-low] { animation: low-pulse .38s ease-in-out infinite alternate }
   .your-turn-sweep span {
     animation:
-      brawl-turn-move 1.35s cubic-bezier(0.06, 0.88, 0.94, 0.12) forwards,
-      brawl-turn-fade 1.35s linear forwards;
+      brawl-turn-move 2.2s cubic-bezier(0.06, 0.88, 0.94, 0.12) forwards,
+      brawl-turn-fade 2.2s linear forwards;
   }
+  .your-turn-urgent { animation: low-pulse .42s ease-in-out infinite alternate }
   .play-area[data-urgent] .keyboard { animation: urgent-keys .45s ease-in-out infinite alternate }
   .final-panel { animation: panel-pop .28s cubic-bezier(.22, 1, .36, 1) }
   .reveal .heat-earned { animation: heat-pop .38s .12s cubic-bezier(.22, 1, .36, 1) backwards }
