@@ -710,7 +710,7 @@ function pickBotWord(room: Room) {
       room.honestRows?.includes(i) || room.exposed?.includes(i)
     return known ? { word, marks: mark(word, room.answer) } : { word }
   })
-  return botWord(room.seed, room.round, rows)
+  return botWord(room.seed, room.round, rows, alive(room).length)
 }
 
 function scheduleBot(room: Room, now: number) {
@@ -724,9 +724,10 @@ function scheduleBot(room: Room, now: number) {
   if (!word) return
   room.botInput = { word, start: now }
   const burnt = Math.min(5, Math.floor((6 * (now - room.fuseLit)) / heatSpan(room)))
-  const panicChance = burnt >= 5 ? 36 : burnt >= 4 && room.guesses.length >= 3 ? 22 : 0
+  // Give a cool round a few passes before bots can get stuck.
+  const panicChance = burnt >= 5 ? 50 : burnt >= 4 ? 30 : room.guesses.length >= 3 ? 14 : 0
   if (roll(room.seed, room.round, room.guesses.length, 'bot-panic') % 100 < panicChance) return
-  const duration = 3_100 + roll(room.seed, room.round, room.guesses.length, 'bot-ms') % 1_850
+  const duration = 4_100 + roll(room.seed, room.round, room.guesses.length, 'bot-ms') % 1_901
   room.botActAt = now + duration
 }
 

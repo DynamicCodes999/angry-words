@@ -3,9 +3,8 @@ import { DICTIONARY } from './dictionary.ts'
 import { rarityOf } from './rarity.ts'
 import { roll } from './secret.ts'
 import { BOT_CLOCK, type Draft, type Mark } from './types.ts'
-import { ANSWERS } from './words.ts'
+import { ANGRY_WORDS, ANSWERS } from './words.ts'
 
-const OPENERS = ['stare', 'slate', 'crane', 'train', 'stone', 'raise', 'heart', 'roast', 'anger', 'irate', 'fight', 'shout'].filter(w => DICTIONARY.has(w))
 const FAMILIAR = [
   'apple', 'bread', 'chair', 'crane', 'flame', 'ghost', 'grape', 'house', 'juice', 'knife',
   'lemon', 'light', 'mango', 'music', 'night', 'ocean', 'paint', 'party', 'peach', 'piano',
@@ -16,37 +15,42 @@ const FAMILIAR = [
   'early', 'every', 'flour', 'fresh', 'fruit', 'green', 'happy', 'horse', 'lucky', 'money',
   'mouth', 'north', 'phone', 'price', 'quick', 'ready', 'right', 'round', 'sharp', 'south',
   'sound', 'spare', 'start', 'story', 'think', 'three', 'today', 'touch', 'watch', 'white',
+  'slate', 'heart',
 ].filter(w => DICTIONARY.has(w))
+const OPENERS = FAMILIAR.filter(w => !ANGRY_WORDS.has(w))
 const THEMED = ANSWERS.filter(w => DICTIONARY.has(w) && rarityOf(w) !== 'Legendary')
 
 /** No access to the secret word. A row with a possible lie only counts as used. */
-export function botWord(seed: string, round: number, rows: { word: string; marks?: Mark[] }[]) {
+export function botWord(seed: string, round: number, rows: { word: string; marks?: Mark[] }[], activePlayers = 2) {
   const draw = (label: string) => roll(seed, round, rows.length, label)
-  if (!rows.length) return OPENERS[draw('opener') % OPENERS.length]
   const used = new Set(rows.map(r => r.word))
   const greens: string[] = []
   const found = new Set<string>()
-  const tried = new Set<string>()
-  for (const { word, marks } of rows) {
-    marks?.forEach((mark, i) => {
-      tried.add(word[i])
-      if (mark === 'hit') greens[i] = word[i]
-      if (mark !== 'miss') found.add(word[i])
+  // Remember useful letters from just the last two confirmed guesses.
+  for (let i = rows.length - 1, remembered = 0; i >= 0 && remembered < 2; i--) {
+    const { word, marks } = rows[i]
+    if (!marks) continue
+    remembered++
+    marks.forEach((mark, j) => {
+      if (mark === 'hit') greens[j] = word[j]
+      if (mark !== 'miss') found.add(word[j])
     })
   }
 
-  // A bot remembers good letters but doesn't solve an exhaustive word puzzle.
-  // Sample a different handful of words each turn, even with identical clues.
-  const themed = draw('bot-angry') % 100 < (rows.length >= 4 ? 48 : 28)
-  for (const pool of themed ? [THEMED, FAMILIAR] : [FAMILIAR, THEMED]) {
+  // Open each round with ordinary passes so a bot can't steal the word
+  // before the table has had a chance to play.
+  const opening = rows.length < Math.max(3, activePlayers)
+  // Familiar words like FLAME can already be hot passes.
+  const themed = !opening && draw('bot-angry') % 100 < 12
+  const pools = opening ? [OPENERS] : themed ? [THEMED, FAMILIAR] : [FAMILIAR, THEMED]
+  for (const pool of pools) {
     const start = draw('bot-word') % pool.length
-    // Step across alphabetical sections rather than sampling 24 words
-    // beginning with the same letter. Visit every slot if the round runs long.
+    // Scatter a few ideas across the list, skipping words already played.
     const stride = pool.length % 43 === 0 ? 1 : 43
     let best: string | undefined
     let high = -Infinity
     let considered = 0
-    for (let i = 0; i < pool.length && considered < 24; i++) {
+    for (let i = 0; i < pool.length && considered < 8; i++) {
       const candidate = pool[(start + i * stride) % pool.length]
       if (used.has(candidate)) continue
       considered++
@@ -54,7 +58,7 @@ export function botWord(seed: string, round: number, rows: { word: string; marks
       for (let j = 0; j < candidate.length; j++) {
         const ch = candidate[j]
         if (greens[j] === ch) score += 8
-        else if (candidate.indexOf(ch) === j) score += found.has(ch) ? 2 : tried.has(ch) ? -1 : 0
+        else if (candidate.indexOf(ch) === j && found.has(ch)) score += 2
       }
       if (score > high) {
         high = score

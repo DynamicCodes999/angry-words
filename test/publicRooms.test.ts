@@ -155,15 +155,17 @@ test('Hot Head Play vs. Bots starts immediately, bots take turns automatically, 
   assert.equal(solo.view.players.filter(p => p.bot).length, 2)
   assert.equal(solo.view.holder, solo.seat.id)
 
-  // Pass Norm to a bot; after 5 seconds the bot automatically submits a valid guess.
-  const passed = await act({ type: 'guess', ...solo.seat, word: 'apple' }, now + 500)
+  // The bot takes time to type before its first pass.
+  const start = now + 500
+  const passed = await act({ type: 'guess', ...solo.seat, word: 'apple' }, start)
   const botHolder = passed.view.players.find(p => p.id === passed.view.holder)
   assert.ok(botHolder?.bot)
-  const afterBot = await lookAt(solo.seat.code, now + 6_000, { id: solo.seat.id, proofs: new Set([solo.seat.token]) })
+  assert.equal((await watch(solo.seat, start + 4_099))?.view.rows.length, 1)
+  const afterBot = await watch(solo.seat, start + 6_000)
   assert.ok(afterBot)
-  assert.ok(afterBot.view.rows.length >= 2)
+  assert.equal(afterBot.view.rows.length, 2)
   assert.equal(afterBot.view.rows[1].by, botHolder.id)
-  await act({ type: 'leave', ...solo.seat }, now + 6_100)
+  await act({ type: 'leave', ...solo.seat }, start + 6_100)
 
   // Empty Quickplay creates a public room with a 10s bot fill timer, then auto-fills & starts at +10s.
   const qp = await act({ type: 'quickplay', name: 'SoloQ' }, now + 10_000)

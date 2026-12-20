@@ -60,11 +60,11 @@ test('a reconnect gets the current prefix, and the eventual submission matches t
   }
   assert.ok(DICTIONARY.has(letters))
   assert.equal((await lookAt(seat.code, at + 300, watcher))?.view.rows.length, 1)
-  const played = await lookAt(seat.code, now + 5000, watcher)
+  const played = await lookAt(seat.code, now + 6000, watcher)
   assert.equal(played?.view.rows[1].word, letters)
   assert.equal(played?.view.rows[1].by, view.holder)
-  assert.equal(first.typing(now + 5000), null)
-  await act({ type: 'leave', ...seat }, now + 5100)
+  assert.equal(first.typing(now + 6000), null)
+  await act({ type: 'leave', ...seat }, now + 6100)
 })
 
 test('pace varies across turns, with time to think, occasional corrections and one submission', () => {
@@ -76,9 +76,9 @@ test('pace varies across turns, with time to think, occasional corrections and o
     const word = pass(room, start)
     const end = room.botActAt!
     durations.add(end - start)
-    assert.ok(end - start >= 3000 && end - start <= 5000)
+    assert.ok(end - start >= 4100 && end - start <= 6000)
     const read = botTyping(room.botInput!, 'robot', 1, 1, end, start + BOT_CLOCK)
-    assert.equal(read(start + 850)?.draft, null)
+    assert.equal(read(start + 1000)?.draft, null)
     let prior = 0
     for (let at = start; at < end; at += 20) {
       const n = read(at)?.draft?.letters.length ?? 0
@@ -108,30 +108,94 @@ test('bots use confirmed letters without seeing through lies or rewriting a draf
   }
   // APPLE has the same marks, but STONE has different true marks.
   assert.equal(plan('shout'), plan('rough'))
-  const history = [{ word: 'stone', marks: mark('stone', 'story') }]
-  const words = Array.from({ length: 60 }, (_, i) => botWord('choices' + i, 1, history)!)
-  assert.ok(words.every(w => DICTIONARY.has(w) && w !== 'stone'))
-  assert.ok(new Set(words).size > 5)
-  assert.ok(words.filter(w => w[0] === 's' || w[1] === 't' || w[2] === 'o').length >= 45)
 })
 
-test('time thief still lets bots finish and every human handoff gets the full configured clock', () => {
+test('bots open with ordinary passes on each word, even in a final duel or an eight-seat room', () => {
+  for (const seats of OPTIONS.seats) {
+    for (let i = 0; i < 64; i++) {
+      const rows: { word: string }[] = []
+      for (let n = 0; n < Math.max(3, seats); n++) {
+        const word = botWord('opening' + i, 1 + i % 5, rows, seats)
+        assert.ok(word && DICTIONARY.has(word))
+        assert.ok(!ANGRY_WORDS.has(word))
+        assert.ok(!rows.some(r => r.word === word))
+        rows.push({ word })
+      }
+    }
+  }
+})
+
+test('bots forget old clues, still skip old words and leave room for occasional hot passes', () => {
+  const rows = ['stone', 'chair', 'grape'].map(word => ({ word, marks: mark(word, 'wrath') }))
+  const changed = [{ word: 'stone', marks: mark('stone', 'story') }, ...rows.slice(1)]
+  let hot = 0
+  for (let i = 0; i < 500; i++) {
+    const seed = 'memory' + i
+    const word = botWord(seed, 3, rows)
+    assert.ok(word && DICTIONARY.has(word))
+    assert.equal(word, botWord(seed, 3, changed))
+    assert.ok(!rows.some(r => r.word === word))
+    if (ANGRY_WORDS.has(word)) hot++
+  }
+  assert.ok(hot > 0 && hot < 250)
+})
+
+test('bots can stall after a few guesses, even before Norm gets hot', () => {
+  let stalled = 0
+  for (let i = 0; i < 200; i++) {
+    const room = table('pressure' + i)
+    room.guesses = [{ word: 'music', by: 'human' }, { word: 'chair', by: 'robot' }]
+    pass(room, 5000)
+    if (room.botActAt) continue
+    stalled++
+    assert.equal(catchUp(room, 5000 + BOT_CLOCK).winner, 'human')
+  }
+  assert.ok(stalled > 0 && stalled < 100)
+})
+
+test('confirmed greens help more often than a row whose colors are still hidden', () => {
+  const confirmed = [{ word: 'stone', marks: mark('stone', 'story') }]
+  const hidden = [{ word: 'stone' }]
+  const seeds = Array.from({ length: 100 }, (_, i) => 'choices' + i)
+  const words = seeds.map(seed => botWord(seed, 1, confirmed)!)
+  const blind = seeds.map(seed => botWord(seed, 1, hidden)!)
+  const keepsGreen = (w: string) => w[0] === 's' || w[1] === 't' || w[2] === 'o'
+  assert.ok(words.every(w => DICTIONARY.has(w) && w !== 'stone'))
+  assert.ok(new Set(words).size > 5)
+  assert.ok(words.filter(keepsGreen).length > blind.filter(keepsGreen).length)
+})
+
+test('time thief catches slower bots and a successful pass gives the human their full clock', () => {
   for (const turnSeconds of OPTIONS.turnSeconds) {
-    const room = table()
-    room.settings = { ...DEFAULT_SETTINGS, turnSeconds }
-    pass(room, 0)
-    applyMove(room, room.players[0], {
-      type: 'heckle', code: room.code, token: 'human', line: DUCK, trap: 'steal', target: 'robot', round: 1, row: 1,
-    }, 1)
-    const end = room.botActAt!
-    assert.ok(end < room.turnEndsAt!)
-    catchUp(room, end)
-    const next = end + (room.ended ? 6000 : 0)
-    catchUp(room, next)
-    assert.equal(room.holder, 'human')
-    assert.equal(toPartyView(room, next).turnMs, turnSeconds * 1000)
-    assert.equal(room.botInput, undefined)
-    assert.equal(room.botActAt, undefined)
+    let passed = false, caught = false
+    for (let i = 0; i < 64 && !(passed && caught); i++) {
+      const room = table('steal' + i)
+      room.settings = { ...DEFAULT_SETTINGS, turnSeconds }
+      const word = pass(room, 0)
+      const submit = room.botActAt!
+      applyMove(room, room.players[0], {
+        type: 'heckle', code: room.code, token: 'human', line: DUCK, trap: 'steal', target: 'robot', round: 1, row: 1,
+      }, 1)
+      const deadline = room.turnEndsAt!
+      assert.equal(deadline, 5001)
+      const end = Math.min(submit, deadline)
+      assert.equal(catchUp(room, end - 1).holder, 'robot')
+      catchUp(room, end)
+      if (submit < deadline) {
+        assert.equal(room.guesses[1].word, word)
+        assert.equal(room.holder, 'human')
+        assert.equal(toPartyView(room, end).turnMs, turnSeconds * 1000)
+        passed = true
+      } else {
+        assert.equal(room.ended?.how, 'boom')
+        assert.equal(room.winner, 'human')
+        assert.equal(catchUp(room, submit).guesses.length, 1)
+        caught = true
+      }
+      assert.equal(room.botInput, undefined)
+      assert.equal(room.botActAt, undefined)
+    }
+    assert.ok(passed && caught)
   }
 })
 
@@ -147,7 +211,7 @@ test('a duck bounce restarts the same bot at an empty row, and leaving cancels t
     assert.equal(room.holder, 'robot')
     assert.equal(room.guesses.length, 2)
     assert.equal(room.botInput?.start, end)
-    assert.ok(room.botActAt! >= end + 3000)
+    assert.ok(room.botActAt! >= end + 4100)
     applyMove(room, room.players[0], { type: 'leave', code: room.code, token: 'human' }, end + 1200)
     assert.equal(room.status, 'over')
     assert.equal(room.botInput, undefined)
