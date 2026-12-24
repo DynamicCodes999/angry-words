@@ -2,17 +2,7 @@
 
 ![Norm with his head on fire, next to the word WRATH](app/opengraph-image.png)
 
-Angry Words has 1,000 five-letter answers about anger, violence and conflict, plus nearly 1,000 extra themed guesses (including everyday cuss words). Each answer has its own clue. Norm’s job is to make you as mad as the word.
-
-See the [Vercel and AdSense launch guide](LAUNCH.md) for setup, placement testing and the notes on the video.
-
-## Privacy
-
-Open the **Settings** gear in either game to change what this browser saves. The current puzzle, room seat and this tab’s goal progress use game storage by default. Local stats and Hot Head profiles are opt-in. Signing in separately saves Daily results to your account. Use the speaker toggle in the header or menu to mute the built-in Web Audio cartoon sound effects (kept per tab in session storage). The [privacy page](app/privacy/page.tsx) explains how the game uses cookies, room data and the leaderboard. For the public contact fields and optional ad controls see [launch setup](LAUNCH.md#3-set-up-privacy).
-
-## Accounts, friends and game stats
-
-See [Firebase, Neon, Stripe and admin setup](ACCOUNTS.md). Guest games work without an account. Firebase verifies Google sign-in, Neon keeps account history and friendships, and Upstash runs Hot Head and aggregate counts. Reminders, additional analytics and $5 ad removal each have separate controls. See [post ideas](social/IDEAS.md) and the [Instagram avatar](social/norm-instagram.png).
+Angry Words has 1,000 five-letter answers about anger, violence and conflict, plus nearly 1,000 extra themed guesses. Each answer has its own clue. Norm’s job is to make you as mad as the word.
 
 ## How to play
 
@@ -22,17 +12,9 @@ You have six tries. In Daily, every guess has to fit the theme. Try WRATH, BRAWL
 
 Each Daily guess gets a rarity gem based on its spelling's frequency in English subtitles. Common, Uncommon, Rare and Epic begin at 3, 0.5, 0.1 and 0.01 occurrences per million words respectively. Legendary covers the rest, including words missing from the sample. This is an estimate of everyday usage. Rarity does not affect points or reveal any player activity.
 
-The frequency bands in `lib/frequency.ts` are adapted from [Hermit Dave’s FrequencyWords](https://github.com/hermitdave/FrequencyWords) using [OpenSubtitles 2018 via OPUS](https://opus.nlpl.eu/datasets/OpenSubtitles/v2018). The data and derived bands are licensed under [CC BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0/). After changing dictionary order or membership, regenerate the lookup with `node --conditions=react-server scripts/generate-frequency.ts`.
-
 Turn on **Save local stats & shop** to earn Hot Head accessories at best Daily win streaks of 3, 5, 7, 14, 30 and 60 days. Open **Locker** in Hot Head to preview or equip one. Missing a day keeps earned items available. Clearing saved stats resets the unlocks. Only the selected look is shared with a room. Unlocks use the local best streak and are not verified by a server.
 
-The tiles change color after each guess.
-
-- Green: right letter in the right spot.
-- Yellow: the letter is in the word, but in a different spot.
-- Gray: the letter isn't in the word.
-
-## The lie
+## Lies
 
 On most days, after your first guess, one tile in your newest row shows the wrong color. When you guess again, that tile gets circled in red and flips to its real color. Every row above your newest one can be trusted.
 
@@ -59,11 +41,9 @@ On two of turns three through five, Norm can bluff after a miss. He might fake a
 - After a loss, you can go straight into Practice or start the next practice word.
 - If you take too long, he nags you.
 
-Whatever Norm says, the small print under his speech bubble tells you what really happened.
+## Heat
 
-## Points
-
-A win on your first guess is worth 600 points, and each extra guess is worth 100 less, down to 100 on your sixth. Every guess that is itself an angry word earns 50 more, even if it's wrong. Using the real hint costs 50 if you win.
+A win on your first guess is worth 600 Heat, and each extra guess is worth 100 less, down to 100 on your sixth. Every guess that is itself an angry word earns 50 more, even if it's wrong. Using the real hint costs 50 if you win.
 
 Open **Goals** above the keyboard for today’s event rules and two ways to earn extra Heat in Daily or Practice. Finished goals are replaced for your next round. Open **Heat breakdown** on the results screen to see which goals you finished and how your score adds up. Goal bonuses go to your shop wallet. The Daily leaderboard compares guess counts.
 
@@ -74,15 +54,6 @@ Everyone gets the same word each day, and a new one comes out at midnight UTC. W
 Once 10 eligible games finish, the leaderboard compares your guesses with other completed Daily games. English rarity still comes from word frequency. The new percentage measures how many finished boards used that word at least once. The server checks each bluff call when the row is revealed. Catching one lie on every bluff row counts as perfect, even on Friday. This comparison needs 10 games with bluffs and stays hidden on days without them.
 
 Only a finished Daily board can request its own word counts. The leaderboard counts one finish per IP address per UTC day, so shared connections can undercount players. Practice and forfeits are excluded. Redis keeps the daily address hash for two days, anonymous word and bluff totals for up to two days, and win and loss totals for 30 days.
-
-Weekly events change the rules:
-
-| Day | What changes |
-| --- | --- |
-| Wild Wednesday | One secret letter stays gray on every non-winning guess, even if it is in the word. Each player rolls their own and sees it after the game ends. |
-| Petty Friday | Two tiles lie in every row instead of one. Winning pays 200 extra points. |
-| Double Points Saturday | Every point counts twice. |
-| No Lies Sunday | Every color is real. Norm still pulls his other tricks. |
 
 ## Hot Head
 
