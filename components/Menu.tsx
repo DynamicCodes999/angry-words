@@ -1,4 +1,4 @@
-import { useId } from 'react'
+import { useEffect, useId, useState } from 'react'
 import { Stage } from './Stage'
 
 const icons = {
@@ -49,12 +49,41 @@ export function AnswerTiles({ word }: { word: string }) {
   )
 }
 
+const pokes = ['Ow.', 'That’s twice.', 'I can count.', 'Five?']
+
+function CoverNorm() {
+  const [poked, setPoked] = useState(0)
+  const reply = poked ? pokes[(poked - 1) % pokes.length] : undefined
+  useEffect(() => {
+    if (!poked) return
+    const timer = window.setTimeout(() => setPoked(0), 1650)
+    return () => window.clearTimeout(timer)
+  }, [poked])
+
+  return (
+    <>
+      <Stage rage={5} look="mad" says={reply} />
+      <button type="button" className="link poke-norm" aria-label="Poke Norm" aria-description="Norm says, “Don’t poke me.”"
+        onClick={() => setPoked(n => n + 1)}>
+        <span className="poke-line" data-reply={reply ? '' : undefined} aria-hidden="true">
+          <svg viewBox="0 0 164 66" preserveAspectRatio="none">
+            <path d="M11 9Q14 2 79 3T158 10Q164 28 158 45Q154 52 52 50L21 63L30 49Q9 49 7 43Q3 25 11 9Z"
+              fill="#fffdf6" stroke="currentColor" strokeWidth="3.5" strokeLinejoin="round" />
+          </svg>
+          {reply ?? 'Don’t poke me.'}
+        </span>
+      </button>
+      <div className="sr-only" role="status">{reply}</div>
+    </>
+  )
+}
+
 /** A halftone burst behind the live figure. The tiles use the same ink and marks as the game board. */
 export function Cover({ party = false, complaint }: { party?: boolean; complaint?: string }) {
   const id = useId()
   return (
-    <div className="cover" aria-hidden="true">
-      <svg className="burst" viewBox="0 0 480 400" stroke="#261e1a" strokeLinecap="round" strokeLinejoin="round">
+    <div className="cover" aria-hidden={party || undefined}>
+      <svg aria-hidden="true" className="burst" viewBox="0 0 480 400" stroke="#261e1a" strokeLinecap="round" strokeLinejoin="round">
         <defs>
           <pattern id={id} width="8" height="8" patternUnits="userSpaceOnUse" patternTransform="rotate(25)">
             <circle cx="3" cy="3" r="1.65" fill="#ed7623" stroke="none" />
@@ -70,13 +99,13 @@ export function Cover({ party = false, complaint }: { party?: boolean; complaint
         </g>
         <g strokeWidth="3.2" fill="#fffdf6">
           <path d="M39 195q-1 18-17 20 15 1 17 19 1-18 17-19-15-2-17-20ZM385 301q-1 21-19 23 16 1 19 21 2-20 19-21-16-2-19-23Z" />
-          <path d="M408 35q0 14-13 16 12 2 13 16 2-14 14-16-13-2-14-16Z" fill="#ffd23f" />
+          {party && <path d="M408 35q0 14-13 16 12 2 13 16 2-14 14-16-13-2-14-16Z" fill="#ffd23f" />}
         </g>
       </svg>
-      <Stage rage={party ? 3 : 5} look={party && !complaint ? 'smug' : 'mad'} says={complaint} />
-      <span className="cover-tile">{party ? 'H' : 'A'}</span>
-      <span className="cover-tile" data-lied="">{party ? 'O' : 'R'}</span>
-      <span className="cover-tile">{party ? 'T' : 'G'}</span>
+      {party ? <Stage rage={3} look={complaint ? 'mad' : 'smug'} says={complaint} /> : <CoverNorm />}
+      <span className="cover-tile" aria-hidden="true">{party ? 'H' : 'A'}</span>
+      <span className="cover-tile" aria-hidden="true" data-lied="">{party ? 'O' : 'R'}</span>
+      <span className="cover-tile" aria-hidden="true">{party ? 'T' : 'G'}</span>
     </div>
   )
 }

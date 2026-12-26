@@ -1,3 +1,27 @@
+.word-openers {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 0 4px;
+  min-height: 28px;
+}
+
+.word-openers button.link,
+.word-openers button.link:hover:not(:disabled) {
+  min-height: 28px;
+  padding: 2px 5px;
+  color: var(--ink);
+  font: inherit;
+  font-weight: 800;
+  background: linear-gradient(transparent 32%, #ffe079 32% 85%, transparent 85%);
+  text-decoration-thickness: 2px;
+}
+
+.word-openers button.link:hover:not(:disabled),
+.word-openers button.link:focus-visible {
+  background: #ffe079;
+}
+
 dialog.word-ideas {
   width: 390px;
   max-height: calc(100dvh - 32px);

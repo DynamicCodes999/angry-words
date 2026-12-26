@@ -501,7 +501,7 @@ function Door({ player, clearError, code, oops, busy, send }: DoorProps) {
           setJoining('')
           if (code) router.replace('/party')
         }} />
-        <p className="intro">Beat the clock. Pass Norm with a new five-letter word.</p>
+        <p className="intro">Pass Norm with any new five-letter word before he blows.</p>
       </div>
 
       <Cover party complaint={oops?.says} />

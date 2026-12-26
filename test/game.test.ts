@@ -131,6 +131,7 @@ test('the fake win shows five greens before SIKE! and never interrupts a real wi
   const miss = after(3)
   const [win, reveal] = beatsAfter(miss, 'win')
   assert.equal(win.effect, 'win')
+  assert.doesNotMatch(win.says, /…|\.{3}/)
   assert.deepEqual(win.marks, Array(5).fill('hit'))
   assert.equal(win.stamp, '')
   assert.equal(reveal.stamp, 'SIKE!')
@@ -286,6 +287,12 @@ test('Rage Quit rotates refusals each day and keeps count-specific jokes in plac
     assert.match(rageQuit(6, i).says, /six/)
     assert.match(rageQuit(7, i).means!, /7 times/)
   }
+})
+
+test('Norm gives progress updates without ellipses before dropping back to 3%', () => {
+  const updates = [0, 1, 2, 3].flatMap(i => lastGuess(i).stall)
+  assert.deepEqual(updates.map(line => line.says.match(/\d+%/)?.[0]), ['64%', '98%', '99%', '3%'])
+  for (const line of updates) assert.doesNotMatch(line.says, /…|\.{3}/)
 })
 
 test('the final guess and fake hints shuffle independently of the prank packs', () => {

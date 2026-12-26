@@ -8,7 +8,7 @@ Angry Words has 1,000 five-letter answers about anger, violence and conflict, pl
 
 You have six tries. In Daily, every guess has to fit the theme. Try WRATH, BRAWL or TAUNT. If a real word misses the theme, Norm suggests an unused example, favoring a one-letter edit. Suggestions never use the secret answer or tile colors. Rejections cost no tries. Type to replace it or use Backspace to fix a letter. Practice accepts any five-letter word in the dictionary.
 
-**Word ideas** offers six examples from three groups each day. Pick an opener to fill the first row, edit it if you like, then press Enter. Later examples are read-only. They skip guesses you already made and never use the answer or your tile colors to choose words.
+**Word ideas** offers six examples from three groups each day. Norm puts two of them in his speech bubble while your first Daily row is empty. Pick one to fill the row, edit it if you like, then press Enter. Later examples are read-only. They skip guesses you already made and never use the answer or your tile colors to choose words.
 
 Each Daily guess gets a rarity gem based on its spelling's frequency in English subtitles. Common, Uncommon, Rare and Epic begin at 3, 0.5, 0.1 and 0.01 occurrences per million words respectively. Legendary covers the rest, including words missing from the sample. This is an estimate of everyday usage. Rarity does not affect points or reveal any player activity.
 
@@ -22,11 +22,13 @@ Tap a tile in the dashed row to call Norm's bluff. Tap again to clear your pick 
 
 ## Norm
 
-Norm is the guy at the top of the screen. He gets angrier with every guess you miss. First he goes red, then steam comes out of his ears, then his head catches fire, and the fire climbs up the page behind the board.
+Norm is the guy at the top of the screen. Every miss gets him angrier. He goes red, steam shoots out of his ears and his head catches fire. By your last try, he's in full meltdown. He can still laugh at you through the flames.
+
+Poke Norm on the title screen to interrupt him mid-sneeze, double take or boxing match with thin air. In Daily, watch his eyes as you type. Catch him lying and he comes out of the flip seeing stars. He reacts to the colors you see, even when they're fake. Reduced motion keeps his replies and skips the gestures.
 
 At midnight UTC, everyone gets the same new word and trick schedule. Reloading keeps the schedule. Practice uses a fresh draw for each puzzle.
 
-Norm also changes personality at midnight UTC. Daily and Practice share his mood for the day. All six personalities appear once per shuffled six-day block, with no repeats on consecutive days. His expressions and comments respond to the colors you can see, including fake greens. His mood leaves the rules, score and guess timing alone.
+Norm also changes personality at midnight UTC. Daily and Practice share his mood for the day. All six personalities appear once per shuffled six-day block, with no repeats on consecutive days. Classic Norm takes the old Silent Treatment slot and calls out your guesses and his own lies. His expressions and comments respond to the colors you can see, including fake greens. His mood leaves the rules, score and guess timing alone.
 
 The first guess is safe. Guesses two through six each get a different trick. Norm can tip the board, zip a word in from both ends, put his mustache on the vowels or stamp each letter NOPE. The symbols prank changes the key labels but keeps QWERTY positions. A full word always reads normally before submission. If he steals a letter, type it again. If he tries to autocorrect, your word comes back and waits for Enter.
 

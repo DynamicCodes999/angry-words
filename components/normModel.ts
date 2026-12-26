@@ -1,7 +1,8 @@
 import * as THREE from 'three'
 import type { Look } from '@/lib/types'
-import { expression, HAIR, hairPath, INK, mustachePath, SKIN } from './normArt'
-import { batchStatic, clenchedHand, group, keepShared, oval, paint, part, patch, relief, sculpt, shadow, stroke } from './sculpt'
+import { expression, HAIR, hairPath, INK, mustachePath, SKIN } from './normArt.ts'
+import { normGesture, normSteam, type Routine } from './normMotion.ts'
+import { batchStatic, clenchedHand, group, keepShared, oval, paint, part, patch, relief, sculpt, shadow, stroke } from './sculpt.ts'
 
 const shirt = '#fffdf6'
 const slacks = '#394353'
@@ -19,7 +20,11 @@ function cut(path: string) {
   return shape
 }
 
-function outfit(body: THREE.Group, compact: boolean) {
+function outfit(base: THREE.Group, compact: boolean) {
+  // Turn at the belt. Keep the shirt, arms and head in the same drawing
+  // coordinates as the trousers, without moving the legs or contact shadow.
+  const waist = group(base, [0, 60, 0])
+  const body = group(waist, [0, -60, 0])
   const white = paint(shirt)
   const pants = paint(slacks)
   const shoe = paint(leather)
@@ -35,11 +40,11 @@ function outfit(body: THREE.Group, compact: boolean) {
   const fold = paint('#ddccbd', false)
   const creases = paint('#9c4c36', false)
   const cuffCloth = paint('#fff3df', false)
-  oval(body, pants, [43, 20, 32], [0, 47, 0], undefined, compact)
-  part(body, sculpt([[37, 50, 29], [43, 52, 32], [43, 61, 32], [38, 63, 29]], 1, false, compact), leather)
-  patch(body, brass, [0, 55, 32], [-8, -5], [-8, 5], [8, 5], [8, -5])
-  patch(body, shoe, [0, 55, 35], [-5, -2], [-5, 2], [5, 2], [5, -2])
-  stroke(body, brass, 1.3, [2, 55, 39], [8, 55, 39])
+  oval(base, pants, [43, 20, 32], [0, 47, 0], undefined, compact)
+  part(base, sculpt([[37, 50, 29], [43, 52, 32], [43, 61, 32], [38, 63, 29]], 1, false, compact), leather)
+  patch(base, brass, [0, 55, 32], [-8, -5], [-8, 5], [8, 5], [8, -5])
+  patch(base, shoe, [0, 55, 35], [-5, -2], [-5, 2], [5, 2], [5, -2])
+  stroke(base, brass, 1.3, [2, 55, 39], [8, 55, 39])
   part(body, sculpt([[0, 57, 0], [41, 60, 32], [47, 69, 38], [46, 88, 39], [39, 111, 30], [18, 120, 19], [0, 121, 0]], 0.83, false, compact), white)
   oval(body, skin, [23, 19, 22], [0, 119, 0], undefined, compact)
   // Yoke, collar and folds on the side you see when he faces the far seats.
@@ -53,7 +58,7 @@ function outfit(body: THREE.Group, compact: boolean) {
   const cuffGeom = sculpt([[14, -5, 15], [17, -4, 18], [17, 3, 18], [15, 5, 16]], 1, false, compact)
   const forearmGeom = sculpt([[11, 0, 11], [12, 7, 12], [10, 22, 10], [11, 31, 10], [0, 34, 0]], 1, false, compact)
   for (const side of [-1, 1]) {
-    const leg = group(body, [side * 21, 39, 0])
+    const leg = group(base, [side * 21, 39, 0])
     leg.rotation.z = side * 0.13
     part(leg, legGeom, pants)
     // The shoes pivot with the leg. Counter the resting splay at the ankle
@@ -89,7 +94,7 @@ function outfit(body: THREE.Group, compact: boolean) {
     batchStatic(cuff)
     const elbow = group(shoulder, [22, -24, 0])
     oval(elbow, skin, [12, 12, 13], [0, 0, 0], undefined, compact)
-    part(elbow, forearmGeom, skin, [0, 0, 0], [Math.PI / 2, 0, 0])
+    const forearm = part(elbow, forearmGeom, skin, [0, 0, 0], [Math.PI / 2, 0, 0])
     const fist = group(elbow, [0, 0, 31])
     clenchedHand(fist, skin, compact)
     // Short ink lines sit in the grooves between knuckles. The thumb folds
@@ -99,8 +104,7 @@ function outfit(body: THREE.Group, compact: boolean) {
     }
     stroke(fist, creases, 0.85, [-3, 3, 13.5], [1.6, 1, 13.5], [2.2, -2, 13.5], [-2, -6, 13.5])
     batchStatic(fist)
-    batchStatic(elbow)
-    arms.push({ shoulder, elbow, fist, side })
+    arms.push({ shoulder, elbow, forearm, fist, side })
   }
   // Breast pocket, with a red pen tucked behind the top seam.
   stroke(body, paint('#c82d22', false), 1.8, [30, 89.5, 33], [31.5, 98, 29])
@@ -114,7 +118,8 @@ function outfit(body: THREE.Group, compact: boolean) {
   batchStatic(necktie)
   patch(body, green, [0, 101, 45], [-9, 6], [-6, -5], [6, -5], [9, 6])
   batchStatic(body)
-  return { arms, legs, necktie }
+  batchStatic(base)
+  return { arms, legs, necktie, waist, chest: body }
 }
 
 function fireAndSteam(head: THREE.Group, compact: boolean) {
@@ -168,8 +173,8 @@ export function buildNorm(parent: THREE.Scene, compact = false) {
   const root = group(parent)
   const shade = shadow(root, 75, 43)
   const body = group(root)
-  const { arms, legs, necktie } = outfit(body, compact)
-  const head = group(body, [0, 175, 0])
+  const { arms, legs, necktie, waist, chest } = outfit(body, compact)
+  const head = group(chest, [0, 175, 0])
   const face = new THREE.Texture()
   face.colorSpace = THREE.SRGBColorSpace
   const complexion = paint(0xffffff)
@@ -266,17 +271,16 @@ export function buildNorm(parent: THREE.Scene, compact = false) {
     if (portrait === key) return
     cancelPortrait()
     portrait = key
-    look = next
-    mood = features.mood
-    if (jaw !== features.jaw) {
-      jaw = features.jaw
-      cheeks.geometry = skull(jaw, compact)
+    // Keep the previous face intact until its replacement is ready to draw.
+    function apply(image: HTMLImageElement) {
+      face.image = image
+      face.needsUpdate = true
+      setExpression(next, features)
+      ready()
     }
     const cached = portraitCache.get(key)
     if (cached) {
-      face.image = cached
-      face.needsUpdate = true
-      ready()
+      apply(cached)
     } else {
       const image = new Image()
       pending = image
@@ -285,9 +289,7 @@ export function buildNorm(parent: THREE.Scene, compact = false) {
         pending = undefined
         image.onload = image.onerror = null
         portraitCache.set(key, image)
-        face.image = image
-        face.needsUpdate = true
-        ready()
+        apply(image)
       }
       image.onerror = () => {
         if (pending !== image) return
@@ -297,19 +299,27 @@ export function buildNorm(parent: THREE.Scene, compact = false) {
       }
       image.src = 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(new XMLSerializer().serializeToString(svg))
     }
+  }
+
+  function setExpression(next: Look, features: ReturnType<typeof expression>) {
+    look = next
+    mood = features.mood
+    if (jaw !== features.jaw) {
+      jaw = features.jaw
+      cheeks.geometry = skull(jaw, compact)
+    }
     skin.color.set(features.skin)
     nose.color.set(mood >= 4 ? '#ea6250' : '#ed9672')
     comb.visible = mood < 3
     strays.visible = mood === 3 || mood === 4
     whiskers[0].visible = !features.up
-    whiskers[0].position.y = mood >= 5 ? 8 : mood === 4 ? 6 : 0
     whiskers[1].visible = features.up
     for (const arch of brows) {
       const { side, brow } = arch
       const tip = features.brow[side < 0 ? 0 : 1]
       const middle = features.brow[2]
       arch.rest = 104 - middle
-      brow.position.set(0, arch.rest, middle > 64 ? 53 : 46)
+      brow.position.z = middle > 64 ? 53 : 46
       const rise = middle - tip - 7
       brow.rotation.order = 'YXZ'
       brow.rotation.set(0, side * 0.48, side * Math.atan2(rise, 44))
@@ -320,59 +330,79 @@ export function buildNorm(parent: THREE.Scene, compact = false) {
     raise = look === 'happy' ? 1.62 : mood >= 4 ? 1.04 : mood >= 2 && features.mad ? 0.45 : 0
   }
 
-  function animate(t: number, dt: number, tilt: number, tuck: number, swing: number) {
-    // Brace, exhale and relax. The shoulders trail the chest, the tie
-    // trails the shoulders. Keep fast motion for the actual pass and landing.
-    const hot = mood >= 4
-    const breath = t * (hot ? 3.8 : 2.15)
-    const inhale = Math.sin(breath)
-    const effort = hot ? Math.max(0, Math.sin(breath - 0.6)) ** 3 : 0
+  function animate(time: number, dt: number, elapsed: number | null, tilt: number, tuck: number, swing: number, routine?: Routine) {
+    const gesture = normGesture(look, mood >= 4, elapsed, routine)
     const grin = look === 'smug'
-    const laughing = look === 'laughing'
-    const blink = t % 7.9
-    const closed = (blink > 3.14 && blink < 3.29) || (blink > 7.08 && blink < 7.22)
-    head.position.set(0, 175 + jaw * 0.34 + inhale * 1.2 - effort * 1.4, effort * 2)
-    head.rotation.x = -tilt - swing * 0.32 + inhale * 0.022 + effort * 0.055
-    head.rotation.z = Math.sin(t * 1.45) * 0.03 + (grin ? -0.085 : 0) - swing * 0.07
+    const { pressure, delayed, tremor } = normSteam(mood >= 4 ? elapsed : null, routine)
+    const shake = tremor * (1 - tuck)
+    // Follow from the last drawn pose, even when a second poke interrupts
+    // the first. Still frames and the first render go straight to their pose.
+    const weight = elapsed === null || dt >= 1 ? 1 : 1 - Math.exp(-18 * dt)
+    const follow = (from: number, to: number) => THREE.MathUtils.lerp(from, to, weight)
+    waist.rotation.x = follow(waist.rotation.x, gesture.bow)
+    waist.rotation.y = follow(waist.rotation.y, gesture.twist)
+    waist.rotation.z = follow(waist.rotation.z, gesture.lean)
+    head.position.y = follow(head.position.y, 175 + jaw * 0.34 - gesture.dip - 4 * pressure)
+    head.position.z = follow(head.position.z, gesture.dip * 0.6)
+    head.rotation.x = follow(head.rotation.x, -tilt - swing * 0.32 + gesture.nod)
+    head.rotation.y = follow(head.rotation.y, gesture.turn)
+    head.rotation.z = follow(head.rotation.z, gesture.roll + (grin ? -0.085 : 0) - swing * 0.07 + 0.16 * shake)
+    const blink = time % 7.9
+    const closed = gesture.blink > 0.45 || (blink > 3.14 && blink < 3.29) || (blink > 7.08 && blink < 7.22)
     face.offset.x = closed ? 0.5 : 0
-    // A one-sided eyebrow lift on the smug look, both brows down to blink.
-    const lift = grin ? 4 * Math.max(0, Math.sin(1.7 * t)) ** 5 : 0
     for (const { side, brow, rest } of brows) {
-      const target = rest + (side === 1 ? lift : 0) - (closed ? 2 : effort * 1.4)
-      brow.position.y = THREE.MathUtils.damp(brow.position.y, target, 17, dt)
+      brow.position.y = follow(brow.position.y, rest + (side === 1 ? gesture.brow : 0) - (closed ? 2 : 0))
     }
-    const mustache = whiskers[look === 'happy' || laughing ? 1 : 0]
-    mustache.rotation.x = -0.045 * inhale + 0.09 * swing
-    mustache.rotation.z = (grin ? -0.035 : 0) + (laughing ? Math.sin(t * 12) * 0.035 : 0)
-    if (laughing) body.position.y += Math.abs(Math.sin(t * 9)) * 5
-    necktie.rotation.x = -0.06 - 0.43 * tuck + 0.27 * swing - 0.035 * Math.sin(breath - 0.6)
-    necktie.rotation.z = 0.1 * tuck + 0.12 * swing + Math.sin(breath - 0.85) * 0.034
+    const mustache = whiskers[look === 'happy' || look === 'laughing' ? 1 : 0]
+    const lip = mood >= 5 ? 8 : mood === 4 ? 6 : 0
+    mustache.position.y = follow(mustache.position.y, lip + 39 * gesture.whiskers)
+    // Switch drawing order at the nose. Easing through the snout slices it
+    // in half, especially on the smaller bounce as the mustache lands.
+    mustache.position.z = mustache.position.y - lip > 10 ? 94 : 55
+    mustache.rotation.x = follow(mustache.rotation.x, -gesture.nod * 0.5 + 0.09 * swing)
+    mustache.rotation.z = follow(mustache.rotation.z, (grin ? -0.035 : 0) - gesture.roll * 0.4 + 0.28 * gesture.whiskers)
+    necktie.rotation.x = follow(necktie.rotation.x, -0.06 - 0.43 * tuck + 0.27 * swing - Math.abs(gesture.tie) * 0.5)
+    necktie.rotation.z = follow(necktie.rotation.z, 0.1 * tuck + 0.12 * swing + gesture.tie)
     for (const { side, leg, foot } of legs) {
       leg.rotation.z = side * (0.13 + 0.27 * tuck)
       leg.rotation.x = (side === 1 ? 0.89 : -0.66) * tuck
       foot.rotation.x = -0.22 * tuck + 0.14 * swing
     }
-    for (const { side, shoulder, elbow, fist } of arms) {
-      const shake = Math.sin(breath - 0.32 + side * 0.4) * (hot ? 0.065 : 0.033)
-      shoulder.position.y = 99 + inhale * (hot ? 2.2 : 1.1) + (grin ? side * 1.6 : 0)
-      const reach = Math.min(1.62, raise + (side === 1 ? 0.52 : 0.83) * tuck)
-      shoulder.rotation.z = THREE.MathUtils.damp(shoulder.rotation.z, side * (reach + shake), 14, dt)
-      shoulder.rotation.x = -0.35 * swing
-      elbow.rotation.x = -0.16 - 0.21 * tuck
-      elbow.rotation.y = THREE.MathUtils.damp(elbow.rotation.y, Math.min(0.86, 1.02 * reach - 0.16), 14, dt)
-      fist.rotation.y = -elbow.rotation.y * 0.82
-      fist.rotation.z = -reach * 0.64 - 0.09 - shake * 0.55
+    for (const { side, shoulder, elbow, forearm, fist } of arms) {
+      const accent = gesture.fists + 0.14 * pressure + side * (gesture.lead - 0.34 * shake)
+      shoulder.position.y = follow(shoulder.position.y, 99 + accent * 6 + (grin ? side * 1.6 : 0))
+      // The cover camera is orthographic. Exaggerate the approaching fist
+      // as the shoulder swings forward to give each punch foreshortening.
+      const jab = Math.max(0, side * gesture.punch)
+      const punch = follow((fist.scale.x - 1) / 0.65, jab)
+      shoulder.rotation.y = -side * 0.4 * punch
+      fist.scale.setScalar(1 + 0.65 * punch)
+      forearm.scale.y = 1 + 0.65 * punch
+      fist.position.z = 31 * forearm.scale.y
+      const target = THREE.MathUtils.clamp(raise + accent + (side === 1 ? 0.52 : 0.83) * tuck, -0.15, routine ? 1.25 : 1.62)
+      const reach = follow(side * shoulder.rotation.z, THREE.MathUtils.lerp(target, 0.52, jab))
+      shoulder.rotation.z = side * reach
+      shoulder.rotation.x = -0.35 * swing - 0.34 * punch
+      elbow.rotation.x = -0.16 - 0.21 * tuck + 0.12 * punch
+      elbow.rotation.y = Math.min(0.86, 1.02 * reach - 0.16) - 0.18 * punch
+      fist.rotation.y = -elbow.rotation.y * 0.82 + 0.66 * punch
+      fist.rotation.z = -reach * 0.64 - 0.09
     }
+    // Flare the outer flames sideways, keeping the center below the frame.
     if (fire.visible) flames.forEach(({ flame, height, lean }, i) => {
-      const wave = 7 * t + i * 1.76
-      flame.scale.y = height * (1 + Math.sin(wave) * 0.07 + effort * 0.035)
-      flame.rotation.y = Math.sin(4.2 * t + i) * 0.26
-      flame.rotation.z = lean + Math.cos(wave * 0.68) * 0.065 - 0.14 * swing
+      const wave = 7 * time + i * 1.76
+      const flicker = Math.sin(wave) * 0.07 + Math.sin(time * 11 + i) * 0.022
+      flame.scale.y = height * (1 + flicker + Math.abs(lean) * 0.42 * pressure)
+      flame.rotation.y = Math.sin(4.2 * time + i) * 0.26
+      flame.rotation.z = lean * (1 + 0.45 * pressure) + Math.cos(wave * 0.68) * 0.065 - 0.14 * swing
     })
     for (const { side, puff } of steam) {
-      const phase = (1 + Math.sin(breath - 0.82 + side * 0.52)) * 0.5
-      puff.rotation.z = side * (phase - 0.5) * 0.16
-      puff.scale.setScalar(0.76 + phase * 0.24)
+      if (!puff.visible) continue
+      const phase = Math.sin(3.8 * time + side * 0.52)
+      // Stagger the two jets without adding particles or draw calls.
+      const jet = side === (routine?.side ?? 1) ? pressure : delayed
+      puff.rotation.z = side * (phase * 0.08 - jet * 0.48)
+      puff.scale.setScalar(0.88 + phase * 0.12 + jet * 0.46)
     }
   }
   return { root, body, head, shade, pose, animate, dispose: cancelPortrait }

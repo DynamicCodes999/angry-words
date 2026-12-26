@@ -1,6 +1,8 @@
 import { useEffect, useId, useRef } from 'react'
-import type { Personality } from '@/lib/personality'
 import type { Look } from '@/lib/types'
+import { Stars } from './NormGags'
+import { NormSteam } from './NormSteam'
+import './norm-acting.css'
 
 import { BROW_MIDDLE, expression, FLUSH, HAIR, hairPath, INK, mustachePath, SKIN } from './normArt'
 
@@ -8,70 +10,52 @@ const STRAND = '#6e5546'
 const RED_LINE = [210, 210, 210, 98, 76, 0, 0]
 
 type Props = { rage: number; look?: Look; says?: string }
-type Reaction = { personality?: Personality; panic?: boolean; outburst?: boolean }
-
-/** Keep the motions on transform so a caught bluff can still spin him independently. */
-function gesture({ personality, panic, outburst }: Reaction) {
-  if (panic) return { duration: 420, moves: ['translateY(-6px)', 'rotate(3deg)', 'rotate(-3deg)', 'rotate(1deg)'] }
-  if (outburst || personality === 'unhinged') {
-    return { duration: 400, moves: ['translateY(-8px) rotate(-6deg) scale(1.08)', 'translateY(1px) rotate(4deg)', 'translateY(-4px) rotate(-2deg)'] }
-  }
-  switch (personality) {
-    case 'sleepy': return { duration: 1350, moves: ['rotate(-2deg)', 'translateY(5px) rotate(-8deg)', 'translateY(4px) rotate(-6deg)'] }
-    case 'silent': return { duration: 580, moves: ['rotate(3deg)'] }
-    case 'passive': return { duration: 540, moves: ['translateX(-2px) rotate(-5deg)'] }
-    case 'confident': return { duration: 470, moves: ['translateY(-4px) rotate(4deg)', 'translateY(-3px) rotate(4deg)'] }
-    case 'nice': return { duration: 420, moves: ['translateY(3px)', 'translateY(-3px)', 'translateY(2px)'] }
-    default: return { duration: 300, moves: ['translateY(-5px) rotate(-2deg)'], offset: [0, .38, 1] }
-  }
-}
+type RoundProps = { letters: number; caught: boolean }
 
 /** Somebody's dad, at the end of his rope. Rage 0 is unimpressed and 6 is a full meltdown. */
-export function Norm({ rage, look = 'mad', says, personality, panic, outburst }: Props & Reaction) {
+export function Norm({ rage, look = 'mad', says, round }: Props & { round?: RoundProps }) {
   const id = useId()
-  const face = useRef<SVGSVGElement>(null)
-  const yawn = useRef<SVGGElement>(null)
-  const sleepy = personality === 'sleepy' && !outburst && look !== 'happy' && look !== 'laughing'
-  const silent = personality === 'silent'
-  const smirk = (personality === 'passive' || personality === 'confident') && rage < 4 && look === 'mad'
-  const pose = panic || outburst || silent || sleepy ? 'mad' : smirk ? 'smug' : look
-  // A shout changes the portrait only. The board and the prank schedule keep their own pace.
-  const heat = outburst ? Math.max(4, rage) : personality === 'unhinged' && rage < 5 ? Math.max(2, rage + 1) : rage
-  const features = expression(heat, pose)
-  const { mad, mood, skin, up } = features
-  const grinning = personality === 'confident' && pose === 'smug'
-  const jaw = sleepy ? Math.max(10, features.jaw) : features.jaw
-  const brow = panic ? [61, 61, 47] : silent ? [54, 54, 56] : sleepy ? [70, 70, 65] : features.brow
+  const portrait = useRef<SVGGElement>(null)
+  const { mad, mood: pose, jaw, up, brow } = expression(rage, look)
+  // Let him laugh or smirk without extinguishing a round's steam and flames.
+  const mood = round ? rage : pose
   const flushed = mood >= 4
+  const skin = flushed ? FLUSH : SKIN
   // The cheeks puff out as the jaw drops.
   const puff = jaw / 5
   const head = `M100 22C128 22 144 42 146 68 148 84 160 96 160 116 ${160 + puff} ${142 + jaw} 134 ${156 + jaw} 100 ${156 + jaw} 66 ${156 + jaw} ${40 - puff} ${142 + jaw} 40 116 40 96 52 84 54 68 56 42 72 22 100 22Z`
 
-  // A stare can last several turns with the same speech, so react to each new rage level too.
-  const stare = silent ? rage : undefined
+  // Squash into the collar before he yells. The outer SVG can still shake or flip.
   useEffect(() => {
-    if ((!says && stare === undefined) || matchMedia('(prefers-reduced-motion: reduce)').matches) return
-    const { moves, duration, offset } = gesture({ personality, panic, outburst })
-    const nod = face.current?.animate({
-      transform: ['none', ...moves, 'none'], offset,
-    }, { duration, easing: personality ? 'ease-in-out' : 'ease-out' })
-    const mouth = yawn.current?.animate({ transform: ['scaleY(.4)', 'scaleY(1)', 'scaleY(1)', 'scaleY(.4)'] },
-      { duration, easing: 'ease-in-out', fill: 'forwards' })
-    return () => {
-      nod?.cancel()
-      mouth?.cancel()
-    }
-  }, [says, personality, panic, outburst, stare, sleepy])
+    if (!says || matchMedia('(prefers-reduced-motion: reduce)').matches) return
+    const shouting = mad && mood >= 3
+    const reaction = portrait.current?.animate?.(shouting ? [
+      { transform: 'none' },
+      { transform: 'scale(1.09,.82) rotate(-4deg)', offset: .16 },
+      { transform: 'translateY(-7px) scale(.96,1.05) rotate(4deg)', offset: .29 },
+      { transform: 'translateY(-5px) rotate(-5deg)', offset: .48 },
+      { transform: 'scale(1.06,.93) rotate(2deg)', offset: .67 },
+      { transform: 'translateY(-3px) rotate(-1deg)', offset: .84 },
+      { transform: 'none' },
+    ] : [
+      { transform: 'none' },
+      { transform: 'translateY(-7px) rotate(-2deg) scale(1.04)', offset: .38 },
+      { transform: 'none' },
+    ], { duration: shouting ? 440 : 260, easing: 'ease-out' })
+    return () => reaction?.cancel()
+  }, [says, mad, mood])
 
-  const furious = mad && mood >= 5
-  const meltdown = mad && mood >= 6
+  const furious = mood >= 5
+  const meltdown = mood >= 6
   return (
     <svg
       className="face"
-      ref={face}
       viewBox="16 8 168 194"
       aria-hidden="true"
-      data-shaking={(furious && !silent && !sleepy) || undefined}
+      data-letters={round?.letters}
+      data-shaking={mood >= 3 || undefined}
+      data-boiling={flushed || undefined}
+      data-furious={furious || undefined}
       data-meltdown={meltdown || undefined}
     >
       <defs>
@@ -84,9 +68,9 @@ export function Norm({ rage, look = 'mad', says, personality, panic, outburst }:
           <path transform="translate(-11 -10)" d={head} />
         </mask>
       </defs>
-      <g fill="none" stroke={INK} strokeWidth="5" strokeLinecap="round" strokeLinejoin="round">
-        {mood >= 5 && <Fire meltdown={meltdown} />}
-        {mood >= 4 && mad && <Steam furious={furious} />}
+      <g ref={portrait} className="norm-portrait" fill="none" stroke={INK} strokeWidth="5" strokeLinecap="round" strokeLinejoin="round">
+        {furious && <Fire meltdown={meltdown} />}
+        {(flushed || (round && mood === 3)) && <NormSteam mood={mood} />}
         {meltdown && <FuryBurst />}
         <Shirt furious={furious} />
         <Both>
@@ -124,28 +108,23 @@ export function Norm({ rage, look = 'mad', says, personality, panic, outburst }:
         )}
         {(mood === 3 || mood === 4) && <path stroke={HAIR} strokeWidth="4" d="M84 25Q80 8 66 12M99 22Q97 2 110 2M114 25Q120 10 132 15" />}
 
-        {mad && mood >= 2 && !panic && !silent && !sleepy && (
+        {mad && mood >= 2 && (
           <path strokeWidth="2.5" opacity=".5" d={`M95 ${BROW_MIDDLE[mood] - 9}q-2-5 0-10M105 ${BROW_MIDDLE[mood] - 9}q2-5 0-10`} />
         )}
-        {sleepy ? <HeavyEyes /> : <Eyes mood={mood} look={pose} skin={skin} stare={silent || panic} />}
+        <Eyes mood={pose} look={look} skin={skin} />
         <Brow left={brow[0]} right={brow[1]} middle={brow[2]} />
-        {sleepy ? (
-          <g transform="translate(100 136)">
-            <g ref={yawn}>
-              <ellipse cy="11" rx="14" ry="13" fill="#490e13" />
-              <path d="M-9 18Q0 9 9 18Q0 26 -9 18Z" fill="#ff6c59" stroke="none" />
-            </g>
-          </g>
-        ) : silent ? <path strokeWidth="5" d="M81 148H119" /> :
-          <Mouth id={`${id}mouth`} mood={mood} look={grinning ? 'happy' : pose} jaw={jaw} />}
-        <Mustache up={up || grinning} lifted={mad && mood >= 4} />
+        {mad && furious
+          ? <Scream id={`${id}mouth`} jaw={jaw} />
+          : <Mouth id={`${id}mouth`} mood={pose} look={look} jaw={jaw} />}
+        <Mustache up={up} lifted={mad && mood >= 4} />
         <path fill={flushed ? '#ea6250' : '#e79a78'} d="M91 92C80 101 76 118 88 123 95 126 105 126 112 123 124 118 120 101 109 92" />
         <path fill="#000" opacity=".13" stroke="none" d="M114 101C119 111 117 120 108 123 101 125 95 125 91 124 104 121 113 114 114 101Z" />
         <ellipse cx="93" cy="107" rx="4.5" ry="3" fill="#fff" stroke="none" opacity=".75" />
 
-        {(panic || (mad && (mood === 2 || mood === 3))) && <Sweat />}
+        {mad && (mood === 2 || mood === 3) && <Sweat />}
         {mad && mood >= 3 && <Vein color={mood >= 5 ? '#4a0604' : '#d42a1e'} double={furious} />}
-        {pose === 'laughing' && <Tears />}
+        {look === 'laughing' && <Tears />}
+        {round?.caught && <Stars />}
       </g>
     </svg>
   )
@@ -192,23 +171,7 @@ const Both = ({ children }: { children: React.ReactNode }) => (
   </>
 )
 
-function HeavyEyes() {
-  return (
-    <Both>
-      <path strokeWidth="4" d="M64 88Q80 92 98 88C96 109 66 109 64 88Z" fill="#fffdf6" />
-      <path strokeWidth="3" d="M75 91Q79 103 84 91Z" fill={INK} />
-      <path strokeWidth="3" d="M67 103Q80 112 93 105M71 110L77 112" opacity=".52" />
-    </Both>
-  )
-}
-
-function Eyes({ mood, look, skin, stare }: { mood: number; look: Look; skin: string; stare?: boolean }) {
-  if (stare) return (
-    <Both>
-      <circle cx="81" cy="85" r="19" strokeWidth="4" fill="#fffdf6" />
-      <circle cx="84" cy="86" r="4" fill={INK} stroke="none" />
-    </Both>
-  )
+function Eyes({ mood, look, skin }: { mood: number; look: Look; skin: string }) {
   if (look === 'happy') {
     return (
       <>
@@ -244,7 +207,7 @@ function Eyes({ mood, look, skin, stare }: { mood: number; look: Look; skin: str
             {pinned && <path stroke="#dc2f22" strokeWidth="2.1" d="M74 68l3 7M87 69l-2 6M89 97l-3-5" />}
           </Both>
         )}
-        <g className={pinned ? 'pupils' : undefined}>
+        <g className="pupils">
           {pupils.map((x) => (
             <g key={x} stroke="none">
               <circle cx={x} cy={pinned ? 86 : 88} r={pupil} fill={INK} />
@@ -253,10 +216,10 @@ function Eyes({ mood, look, skin, stare }: { mood: number; look: Look; skin: str
             </g>
           ))}
         </g>
+        {(mood < 2 || smug) && (
+          <path fill={skin} strokeWidth="4.5" d="M65 84A17 17 0 0 1 99 84ZM101 84A17 17 0 0 1 135 84Z" />
+        )}
       </g>
-      {(mood < 2 || smug) && (
-        <path fill={skin} strokeWidth="4.5" d="M65 84A17 17 0 0 1 99 84ZM101 84A17 17 0 0 1 135 84Z" />
-      )}
     </>
   )
 }
@@ -280,7 +243,7 @@ function Brow({ left, right, middle }: { left: number; right: number; middle: nu
 }
 
 const Mustache = ({ up, lifted }: { up: boolean; lifted: boolean }) => (
-  <g transform={lifted ? 'translate(0 -5)' : undefined}>
+  <g className={lifted ? 'lifted-stache' : undefined} transform={lifted ? 'translate(0 -5)' : undefined}>
     <path
       fill={HAIR}
       strokeWidth="4"
@@ -291,6 +254,28 @@ const Mustache = ({ up, lifted }: { up: boolean; lifted: boolean }) => (
     </Both>
   </g>
 )
+
+/** The wide-open cartoon yell. The wrapped 3D face needs the smaller mouth below. */
+function Scream({ id, jaw }: { id: string; jaw: number }) {
+  const bottom = 150 + jaw
+  const yell = `M100 126C130 126 142 ${bottom - 30} 139 ${bottom - 8}
+    Q137 ${bottom + 2} 117 ${bottom - 3}Q100 ${bottom - 8} 83 ${bottom - 3}
+    Q63 ${bottom + 2} 61 ${bottom - 8}C58 ${bottom - 30} 70 126 100 126Z`
+  return (
+    <g className="scream">
+      <clipPath id={id}><path d={yell} /></clipPath>
+      <g clipPath={`url(#${id})`} strokeWidth="2.5">
+        <path fill="#450806" d="M48 118H152V190H48Z" />
+        <path className="uvula" fill="#e54a36" d="M95 136C95 149 98 155 100 155S105 148 105 136Z" />
+        <path fill="#ff6850" d={`M66 ${bottom}Q73 ${bottom - 21} 100 ${bottom - 16}Q125 ${bottom - 22} 134 ${bottom}Z`} />
+        <path fill="#fffdf6" d="M56 120H144V143Q100 136 56 143Z" />
+        <path fill="#fffdf6" d={`M56 ${bottom - 7}Q100 ${bottom - 17} 144 ${bottom - 7}v18H56Z`} />
+        <path d={`M76 ${bottom - 10}v9M92 ${bottom - 12}v9M108 ${bottom - 12}v9M124 ${bottom - 10}v9`} />
+      </g>
+      <path d={yell} />
+    </g>
+  )
+}
 
 function Mouth({ id, mood, look, jaw }: { id: string; mood: number; look: Look; jaw: number }) {
   if (look === 'smug') return <path strokeWidth="6" d="M82 151Q112 156 130 144" />
@@ -350,7 +335,7 @@ const Shirt = ({ furious }: { furious?: boolean }) => (
     <path stroke="#b9b2ae" strokeWidth="2.5" d="M58 184Q66 192 66 206M144 190Q136 196 136 206" />
     <path d={SHIRT} />
     <path fill="#d79d79" stroke="none" d="M74 160H126L100 186Z" />
-    <g transform={furious ? 'rotate(-11 100 186)' : undefined}>
+    <g className={furious ? 'loose-tie' : undefined} transform={furious ? 'rotate(-11 100 186)' : undefined}>
       <path fill="#3a8745" d="M94 193L87 208H113L106 193Z" />
       <path fill="#9ddb75" stroke="none" d="M91 198L108 193.5 109.5 197 90 202ZM88.5 204L111 199 112.5 202.5 87.5 207Z" />
       <path fill="#2b6a35" stroke="none" d="M101 195H105L110 206H101Z" />
@@ -378,7 +363,7 @@ const FLAMES = [
 
 /** His head is a roaring cartoon inferno with flying embers. */
 const Fire = ({ meltdown }: { meltdown?: boolean }) => (
-  <>
+  <g className="norm-fire">
     <ellipse className="heat-aura" cx="100" cy="76" rx={meltdown ? 84 : 74} ry={meltdown ? 72 : 62} fill="#ff5a14" opacity={meltdown ? '.32' : '.2'} stroke="none" />
     <g className="flames" strokeWidth="4">
       {FLAMES.map(({ fill, licks }) => (
@@ -397,19 +382,6 @@ const Fire = ({ meltdown }: { meltdown?: boolean }) => (
       {meltdown && <circle cx="30" cy="34" r="3.8" fill="#ff661c" />}
       {meltdown && <circle cx="170" cy="30" r="3.8" fill="#ffdf47" />}
     </g>
-  </>
-)
-
-/** Pressurized steam blasting out of his ears. */
-const PUFFS = [[28, 79, 5.5], [19, 68, 8.5], [9, 55, 11.5], [24, 50, 8.5]]
-const Steam = ({ furious }: { furious?: boolean }) => (
-  <g className="steam" data-furious={furious || undefined}>
-    <Both>
-      {furious && <path strokeWidth="3.2" d="M34 84L10 74M32 76L6 60" opacity=".75" />}
-      {PUFFS.map(([x, y, r]) => <circle key={y} cx={x} cy={y} r={furious ? r * 1.15 : r} strokeWidth="9" />)}
-      {PUFFS.map(([x, y, r]) => <circle key={y} cx={x} cy={y} r={furious ? r * 1.15 : r} fill="#d9d3cf" stroke="none" />)}
-      {PUFFS.map(([x, y, r]) => <circle key={y} cx={x - r * 0.22} cy={y - r * 0.22} r={(furious ? r * 1.15 : r) * 0.78} fill="#ffffff" stroke="none" />)}
-    </Both>
   </g>
 )
 

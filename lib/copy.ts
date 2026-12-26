@@ -47,11 +47,10 @@ export function normSays(view: View, call?: number): Line {
     }
   }
   const event = eventOn(day)
-  if (rows.length === 0 && event) return { says: event.hello, means: 'Try a feeling like IRATE or a fight like BRAWL.' }
   if (rows.length === 0) {
     return {
-      says: pick(["i’m norm. try me.", "come on. what gets under your skin?"], seed),
-      means: 'Try a feeling like IRATE or a fight like BRAWL.',
+      says: event?.hello ?? pick(["i’m norm. try me.", "come on. what gets under your skin?"], seed),
+      means: event?.rule,
     }
   }
   if (rows.length === 1) {
@@ -220,9 +219,9 @@ const DOUBTS: Line[] = [
   { says: 'like sure sure?', means: 'Press Enter one more time.', look: 'smug' },
 ]
 const CHECKING: Line[] = [
-  { says: 'checking your word... 64%' },
-  { says: 'checking your word... 98%' },
-  { says: 'checking your word... 99%' },
+  { says: 'checking your word (64%)' },
+  { says: 'checking your word (98%)' },
+  { says: 'checking your word (99%)' },
   { says: 'oops back to 3%', means: "He's just stalling.", look: 'laughing' },
 ]
 

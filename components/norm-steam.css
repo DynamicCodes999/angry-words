@@ -1,0 +1,76 @@
+.steam {
+  --steam-rate: 1280ms;
+  --steam-cycle: var(--steam-rate);
+  --steam-lead: 0ms;
+  pointer-events: none;
+}
+.steam[data-heat="4"] { --steam-rate: 1080ms }
+.steam[data-heat="5"] { --steam-rate: 830ms }
+.steam[data-heat="6"] { --steam-rate: 650ms }
+.steam .steam-right {
+  --steam-cycle: calc(var(--steam-rate) * 1.09);
+  --steam-lead: -224ms;
+}
+
+/* Resting poses keep the plume intact with reduced motion. */
+.steam .steam-cloud {
+  transform-box: fill-box;
+  transform-origin: center;
+  transform: translate(-12px, -51px) scale(.85);
+}
+.steam .steam-backdraft { transform: translate(-1px, -71px) scale(.65) }
+.steam[data-heat="3"] .steam-backdraft { display: none }
+.steam-curl { display: none }
+
+@media (prefers-reduced-motion: no-preference) {
+  .steam .ear-jet {
+    transform-box: fill-box;
+    transform-origin: 88% 94%;
+    animation: ear-jet-kick calc(var(--steam-cycle) / 2) var(--steam-lead) infinite;
+  }
+  .steam .steam-cloud {
+    animation: ear-cloud-rise var(--steam-cycle) linear var(--steam-lead) infinite;
+  }
+  .steam .steam-backdraft {
+    animation-delay: calc(var(--steam-lead) - var(--steam-cycle) * .52);
+  }
+  .steam-curl {
+    display: inline;
+    animation: ear-steam-roll calc(1.35 * var(--steam-cycle)) linear var(--steam-lead) infinite;
+  }
+}
+
+@keyframes ear-steam-roll {
+  0% { transform: translate(-12px,-26px) scale(.4); opacity: 0 }
+  24% { transform: translate(-19px,-44px) scale(.92); opacity: 1 }
+  60% { transform: translate(-13px,-66px) rotate(-12deg) scale(1.2); opacity: .85 }
+  100% { transform: translate(6px,-89px) rotate(20deg) scale(1.36); opacity: 0 }
+}
+
+/* On a sideways phone the Help button occupies the space to his left. */
+@media (min-width: 740px) and (min-height: 511px) {
+  .norm .steam-left .steam-curl { animation-name: ear-steam-blast }
+}
+@keyframes ear-steam-blast {
+  0% { transform: translate(-9px,-21px) scale(.35); opacity: 0 }
+  25% { transform: translate(-41px,-47px) scale(1.25); opacity: 1 }
+  62% { transform: translate(-84px,-75px) rotate(-20deg) scale(1.7); opacity: .9 }
+  100% { transform: translate(-114px,-110px) rotate(4deg) scale(2); opacity: 0 }
+}
+
+@keyframes ear-jet-kick {
+  0%, 100% { transform: scale(.95, .89) rotate(-3deg) }
+  20% { transform: scale(.98, 1.15) rotate(3deg) }
+  43% { transform: scale(1.04, .98) }
+  65% { transform: scale(.98, 1.05) rotate(2deg) }
+}
+
+/* Curl back over the temple so the plume clears the edge of a phone. */
+@keyframes ear-cloud-rise {
+  0% { transform: translate(-10px, -29px) scale(.28); opacity: 0 }
+  12% { transform: translate(-14px, -40px) scale(.65); opacity: 1 }
+  36% { transform: translate(-12px, -55px) scale(.93) rotate(-12deg) }
+  62% { transform: translate(-4px, -68px) scale(1.08) rotate(7deg); opacity: 1 }
+  82% { transform: translate(7px, -78px) scale(.94) rotate(22deg); opacity: .78 }
+  100% { transform: translate(15px, -87px) scale(.55) rotate(37deg); opacity: 0 }
+}

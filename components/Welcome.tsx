@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react'
 import { Goals } from './Goals'
 import { welcomeBack } from '@/lib/copy'
 import { wordNumber } from '@/lib/days'
+import { eventOn } from '@/lib/events'
 import type { Tally } from '@/lib/tally'
 import { HowToPlay } from './HowToPlay'
 import { SettingsButton } from './Privacy'
@@ -10,6 +11,14 @@ import { ShopButton } from './Shop'
 import { SoundButton } from './SoundButton'
 
 type Props = { resume: string | null; day: string; tally: Tally | null; onPlay: () => void }
+
+function colorRule(day: string) {
+  const today = eventOn(day)
+  if (today?.wild) return 'One secret letter stays gray today.'
+  if (today?.lies?.[1] === 0) return 'Norm can’t fake colors on Sundays.'
+  if (today?.lies?.[1] === 2) return 'Two tiles lie starting on row two.'
+  return 'One tile lies starting on row two.'
+}
 
 export function Welcome({ day, tally, onPlay, resume }: Props) {
   const greeting = !resume && tally ? welcomeBack(tally, day) : null
@@ -51,7 +60,7 @@ export function Welcome({ day, tally, onPlay, resume }: Props) {
       <Cover />
       <div className="choices">
         <GameTitle />
-        <p className="intro">{greeting ?? 'Guess the angry five-letter word in six tries. Watch for Norm’s lies.'}</p>
+        <p className="intro">{greeting ?? <>Guess the angry word in six tries. {colorRule(day)}</>}</p>
         <div className="menu">
           <button type="button" className="primary command" onClick={onPlay}>
             <Mark name="play" />
@@ -123,7 +132,7 @@ function HotHeadCount() {
 
   return (
     <small className="hot-head-count" data-online={count ? '' : undefined}>
-      {count === null ? '2–8 players' : <>{count.toLocaleString('en-US')} online<span className="sr-only"> in games and lobbies</span></>}
+      {!count ? '2–8 players' : <>{count.toLocaleString('en-US')} online<span className="sr-only"> in games and lobbies</span></>}
     </small>
   )
 }

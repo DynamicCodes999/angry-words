@@ -1,0 +1,22 @@
+.dizzy-stars { display: none }
+@media (prefers-reduced-motion: no-preference) {
+  .dizzy-stars { display: inline; animation: norm-stars 700ms 620ms ease-out both }
+  .dizzy-stars .orbit-star { animation: norm-orbit 840ms linear 2 }
+  .dizzy-stars .orbit-star:nth-child(3) { animation-delay: -280ms }
+  .dizzy-stars .orbit-star:nth-child(4) { animation-delay: -560ms }
+}
+@keyframes norm-stars {
+  0%, 100% { opacity: 0 }
+  10%, 85% { opacity: 1 }
+}
+@keyframes norm-orbit {
+  0% { transform: translateX(-60px) }
+  12.5% { transform: translate(-42px, -7px) rotate(45deg) scale(.86) }
+  25% { transform: translateY(-10px) rotate(90deg) scale(.75) }
+  37.5% { transform: translate(42px, -7px) rotate(135deg) scale(.86) }
+  50% { transform: translateX(60px) rotate(180deg) }
+  62.5% { transform: translate(42px, 7px) rotate(225deg) scale(1.1) }
+  75% { transform: translateY(10px) rotate(270deg) scale(1.2) }
+  87.5% { transform: translate(-42px, 7px) rotate(315deg) scale(1.1) }
+  100% { transform: translateX(-60px) rotate(360deg) }
+}

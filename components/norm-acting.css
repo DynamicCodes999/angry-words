@@ -1,0 +1,38 @@
+.norm-portrait { transform-origin: 100px 185px }
+@media (prefers-reduced-motion: no-preference) {
+  .face[data-letters] .pupils { transition: transform 85ms ease-out }
+  .face[data-letters="1"] .pupils { transform: translate(-6px, 3px) }
+  .face[data-letters="2"] .pupils { transform: translate(-3px, 4px) }
+  .face[data-letters="3"] .pupils { transform: translateY(5px) }
+  .face[data-letters="4"] .pupils { transform: translate(3px, 4px) }
+  .face[data-letters="5"] .pupils { transform: translate(5px, 3px) }
+  /* Once he's on fire, he can't keep his eyes on the keyboard. */
+  .face[data-furious] .pupils { animation: norm-glare 820ms steps(1) infinite }
+  .face[data-meltdown] .pupils { animation-duration: 510ms }
+  /* The yell catches in his throat, then comes back even louder. */
+  .norm .scream { transform-origin: 100px 127px; animation: norm-yell 1050ms infinite }
+  .norm .uvula { transform-origin: 100px 137px; animation: norm-buzz 95ms infinite alternate }
+  .norm .loose-tie { transform-origin: 100px 186px; animation: norm-buzz 160ms infinite alternate-reverse }
+  .norm .lifted-stache { transform-origin: 100px 122px; animation: norm-whiskers 185ms infinite alternate }
+}
+@keyframes norm-yell {
+  0%, 27%, 53%, 83%, 100% { transform: none }
+  35% { transform: scale(.95,.74) }
+  42% { transform: scale(1.04,1.02) }
+  89% { transform: scale(.97,.88) }
+}
+@keyframes norm-buzz {
+  from { transform: rotate(-18deg) }
+  to { transform: rotate(18deg) }
+}
+@keyframes norm-whiskers {
+  from { transform: translateY(-4px) rotate(-3deg) }
+  to { transform: translateY(-8px) rotate(3deg) }
+}
+@keyframes norm-glare {
+  0%, 42%, 85% { transform: none }
+  18% { transform: translate(-3px, 1px) }
+  24% { transform: translate(-2px, -1px) }
+  63% { transform: translate(3px, -1px) }
+  72% { transform: translate(2px, 1px) }
+}

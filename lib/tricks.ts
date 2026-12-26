@@ -139,7 +139,7 @@ export function beatsAfter(view: View, bluff?: Bluff): Beat[] {
       return fake(
         {
           marks: honest ? marks : Array(5).fill('hit'),
-          says: 'wait... you actually got it.',
+          says: 'wait, you actually got it!',
           means: `Solved in ${view.rows.length}!`,
           stamp: '',
           effect: 'win',

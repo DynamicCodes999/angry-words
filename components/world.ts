@@ -8,6 +8,7 @@ import { stageClock } from './stageClock'
 import { INK } from './normArt'
 import { hop } from './hop'
 import { buildNorm } from './normModel'
+import { coverRoutines, routineDuration, type Routine } from './normMotion.ts'
 import { tableEffects } from './tableEffects'
 import { buildPlayer } from './playerModel'
 import type { Outfit } from '@/lib/outfit'
@@ -125,6 +126,9 @@ export function createWorld(box: HTMLElement, ready: () => void, fail: () => voi
   // WebGL contexts for the cover, rooftop and interactive fitting room.
   const renderer = stageRenderer(compact, solo, software || (compact && thumbnail), fail, solo && !preview ? 'cover' : 'game')
   const norm = preview ? null : buildNorm(scene, compact && (!solo || renderer.software))
+  const nextRoutine = solo && norm && box.closest('.cover') ? coverRoutines() : null
+  let routine: Routine | undefined
+  let routineAt = 0, wake = 0
   box.append(renderer.canvas)
   if (labels) box.append(labels.domElement)
   let cue: Cue = { rage: 0 }
@@ -136,7 +140,7 @@ export function createWorld(box: HTMLElement, ready: () => void, fail: () => voi
   let targetAngle = 0, targetPitch = 0, pitch = 0
   const from = new THREE.Vector3(), to = new THREE.Vector3(), headPos = new THREE.Vector3()
   const rebound = new THREE.Vector3()
-  let takeoff = -9, jump = 0, shakeUntil = 0
+  let takeoff = -9, jump = 0, shakeUntil = 0, gestureAt = -1
   const now = () => performance.now() / 1000
   const shouldPaint = stageClock()
   const yieldInput = !solo && renderer.software
@@ -153,6 +157,10 @@ export function createWorld(box: HTMLElement, ready: () => void, fail: () => voi
   }
 
   function invalidate() {
+    if (wake) {
+      clearTimeout(wake)
+      wake = 0
+    }
     dirty = true
     if (!frame && visible && !document.hidden && !disposed) frame = requestAnimationFrame(draw)
   }
@@ -362,12 +370,18 @@ export function createWorld(box: HTMLElement, ready: () => void, fail: () => voi
     const moving = spot.distanceToSquared(to) > 1
     const passed = view && view.holder && prev.view?.holder !== view.holder && view.rows.length > 0
     const bounced = view?.duck?.phase === 'bounced' && prev.view?.duck?.phase !== 'bounced'
+    const speaking = solo && next.says && next.says !== prev.says
+    // A fresh poke interrupts the current bit. Clearing the speech bubble
+    // leaves the performance alone, as do drafts and room refreshes.
+    const reacting = prev.view && (next.rage !== prev.rage || next.look !== prev.look)
+    if (speaking && nextRoutine) routineAt = 0
+    else if (reacting || passed || bounced) gestureAt = changed
     if (view && !prev.view) {
       // Join an existing room in place, even when arriving mid-turn.
       norm.root.position.copy(spot)
       from.copy(spot)
       to.copy(spot)
-    } else if (moving || passed || bounced || (solo && next.says && next.says !== prev.says)) {
+    } else if (view && (moving || passed || bounced)) {
       from.copy(norm.root.position)
       to.copy(spot)
       takeoff = now()
@@ -375,7 +389,7 @@ export function createWorld(box: HTMLElement, ready: () => void, fail: () => voi
       if (bounced) rebound.set(-spot.x, 0, 65 - spot.z).setLength(76)
       else rebound.set(0, 0, 0)
       spin = bounced ? -1 : passed && view.rows.at(-1)?.angry ? Math.sign(spot.x - from.x) || 1 : 0
-      jump = solo ? 10 : spin ? 84 : passed ? 62 : 45
+      jump = spin ? 84 : passed ? 62 : 45
     }
     targetAngle = 0
     targetPitch = tilt
@@ -412,17 +426,27 @@ export function createWorld(box: HTMLElement, ready: () => void, fail: () => voi
   function paint(stampMs: number) {
     const t = now()
     const still = reduce.matches || thumbnail
+    // Start on the first drawable frame, after the portrait and size are
+    // ready. Vary the pause between bits independently of the poke text.
+    if (!still && nextRoutine && t >= routineAt) {
+      routine = nextRoutine()
+      gestureAt = t
+      routineAt = t + routineDuration + 1.4 + Math.random() * 2.6
+    }
+    const performing = routine && t - gestureAt < routineDuration + 0.22
     const idle = t - takeoff > 1 && (solo || cue.view?.status === 'lobby')
-    const active = resizing || t - takeoff < 1.1 || t - changed < 1.1 || shakeUntil > t || sparksShown || !!effects?.active(t)
+    const active = performing || resizing || t - takeoff < 1.1 || t - changed < 1.1 || shakeUntil > t || sparksShown || !!effects?.active(t)
     // Leave time for input on software-rendered devices. Park idle previews
     // after the turn has settled, until a new look or camera position arrives.
-    const parked = renderer.software && idle && t - changed > 1.2
+    const parked = renderer.software && idle && !performing && t - changed > 1.2
     if (!still && !parked) frame = requestAnimationFrame(draw)
+    // A parked software cover needs only one wake-up, no polling frames.
+    if (!still && parked && nextRoutine) wake = window.setTimeout(invalidate, Math.ceil((routineAt - t) * 1000))
     // Let thumb taps and typing win the main thread before non-urgent idle repaints.
     if (!active && !dirty && t < yieldUntil && frame) return
     const fps = renderer.software
       ? (solo ? 20 : active ? 15 : 6)
-      : !compact && !solo && active ? 60 : 30
+      : !compact && (performing || (!solo && active)) ? 60 : 30
     const immediate = !frame || resizing || (dirty && (!renderer.software || t - last > 0.075))
     if (!shouldPaint(stampMs, Math.max(1000 / fps, frameDelay * 1000), immediate)) return
     if (resizing) {
@@ -442,13 +466,12 @@ export function createWorld(box: HTMLElement, ready: () => void, fail: () => voi
       norm.shade.material.opacity = 0.36 - tuck * 0.22
       norm.shade.scale.set(75 - 14 * tuck, 43 - 9 * tuck, 1)
       const stretch = 1 / Math.sqrt(squash)
-      norm.body.scale.set(stretch, squash + Math.sin(time * 2.5) * 0.01, stretch)
-      const yaw = solo ? 0.12 + Math.sin(time * 0.72) * 0.19 : targetAngle
-      norm.root.rotation.y = turn(norm.root.rotation.y, yaw, dt)
+      norm.body.scale.set(stretch, squash, stretch)
+      norm.root.rotation.y = solo ? 0.12 : turn(norm.root.rotation.y, targetAngle, dt)
       norm.body.rotation.y = spin && progress < 1 ? spin * 2 * Math.PI * progress : 0
       norm.body.rotation.z = Math.sign(from.x - to.x) * swing * 0.23
       pitch = THREE.MathUtils.damp(pitch, solo || !cue.view?.holder ? tilt : targetPitch, 12, dt)
-      norm.animate(time, dt, pitch, tuck, swing)
+      norm.animate(time, dt, still || parked ? null : t - gestureAt, pitch, tuck, swing, routine)
       effects?.animate(t, dt, norm.head, still)
     }
     if (sample) {
@@ -524,12 +547,15 @@ export function createWorld(box: HTMLElement, ready: () => void, fail: () => voi
   resize.observe(box)
   if (sightline) resize.observe(sightline)
   if (quip) resize.observe(quip)
+  const onVisibility = () => {
+    if (visible && !document.hidden) invalidate()
+    else clearTimeout(wake)
+  }
   const visibility = new IntersectionObserver(([entry]) => {
     visible = entry.isIntersecting
-    if (visible) invalidate()
+    onVisibility()
   })
   visibility.observe(box)
-  const onVisibility = () => { if (!document.hidden) invalidate() }
   document.addEventListener('visibilitychange', onVisibility)
   reduce.addEventListener('change', invalidate)
   return {
@@ -539,6 +565,7 @@ export function createWorld(box: HTMLElement, ready: () => void, fail: () => voi
     dispose() {
       disposed = true
       cancelAnimationFrame(frame)
+      clearTimeout(wake)
       modal.disconnect()
       resize.disconnect()
       visibility.disconnect()

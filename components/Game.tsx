@@ -3,6 +3,7 @@
 import { useRouter } from 'next/navigation'
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { callRecord, judgeCall, type Calls } from '@/lib/calls'
+import { normPortrait } from '@/lib/normActs'
 import * as copy from '@/lib/copy'
 import { points, rageOf, totalOf, type Line } from '@/lib/copy'
 import { boardReply, personalityOn, inCharacter, type Cue, type Reaction } from '@/lib/personality'
@@ -269,8 +270,18 @@ export function Game({ start, initialMenu }: { start: View; initialMenu?: boolea
     if (!view.daily || guesses || busy || actionLock.current || over || scene) return
     setInvalid(0)
     setDraft(word)
-    speak('ready', { says: 'that your final answer?', means: 'Enter to guess. Backspace to edit.' })
+    // The inline suggestions already switch to editing instructions beside today's rule.
+    if (invalid) setLine(boardReply(view))
+    else if (!line.openers) speak('ready', { says: 'that your final answer?', means: 'Enter to guess. Backspace to edit.' })
     screen.current?.querySelector<HTMLElement>('.table')?.focus({ preventScroll: true })
+  }
+
+  function openerButton(word: string) {
+    return (
+      <button type="button" className="link" disabled={busy || !!scene}
+        aria-label={`Fill first row with ${word.toUpperCase()}`}
+        onClick={() => fillOpener(word)}>{word.toUpperCase()}</button>
+    )
   }
 
   function speak(cue: Cue, message: Line, board = view) {
@@ -278,7 +289,7 @@ export function Game({ start, initialMenu }: { start: View; initialMenu?: boolea
   }
 
   // Server errors and word suggestions are instructions. Always show them verbatim.
-  function complain(complaint: Line, cue?: Cue) {
+  function complain(complaint: Reaction, cue?: Cue) {
     setLine(cue ? inCharacter(view, cue, complaint) : complaint)
     setComplaints(complaints + 1)
   }
@@ -343,7 +354,7 @@ export function Game({ start, initialMenu }: { start: View; initialMenu?: boolea
     if (draft.length < 5) {
       sound.nope()
       setInvalid((n) => n + 1)
-      return complain(copy.TOO_SHORT, 'short')
+      return complain({ ...copy.TOO_SHORT, openers: !draft ? line.openers : undefined }, 'short')
     }
     if (upcoming === 'autocorrect' && draft !== copy.AUTOCORRECT) return autocorrect()
     if (guesses === 5 && doubts < final.questions.length) {
@@ -422,14 +433,14 @@ export function Game({ start, initialMenu }: { start: View; initialMenu?: boolea
       setView(next)
     }
     const sameRow = next.rows.length === guesses + 1 && next.rows.at(-2)?.word === lastGuess?.word
-    setLine(boardReply(next, sameRow ? calls[guesses - 1] : undefined))
-    if (next.status !== 'playing') return
+    const pick = sameRow ? calls[guesses - 1] : undefined
+    const revealed = next.rows.at(-2)
+    const call = revealed && judgeCall(revealed, pick)
+    setLine(boardReply(next, pick))
+    if (next.status !== 'playing' || !revealed?.lies.length) return
 
     // Point at the tiles that just got caught lying.
-    const revealed = next.rows.at(-2)
-    if (!revealed?.lies.length) return
-    const verdict = sameRow ? judgeCall(revealed, calls[guesses - 1]) : null
-    if (!verdict) sound.lie()
+    if (!call) sound.lie()
     setSpotlight('lie')
   }
 
@@ -587,15 +598,26 @@ export function Game({ start, initialMenu }: { start: View; initialMenu?: boolea
         </header>
 
         <section className="norm" aria-label="Norm">
-          <Norm rage={rage} look={speaking.look} says={speaking.says}
-            personality={personality} panic={speaking.panic} outburst={speaking.outburst} />
+          <Norm {...normPortrait(rage, speaking, personality)} says={speaking.says}
+            round={{ letters: draft.length, caught: spotlight === 'lie' && verdict === 'caught' }} />
           <div>
             <div className="speech" role="status">
               <p className="says" key={`${speaking.says}${complaints}`} data-complaint={complaints || undefined}
-                data-quiet={personality === 'sleepy' || personality === 'passive' || personality === 'silent' || undefined}>
+                data-quiet={personality === 'sleepy' || personality === 'passive' || undefined}>
                 {speaking.says}
               </p>
-              {line.means && <p className="means">{line.means}</p>}
+              {(line.means || line.openers) && (
+                <p className="means">
+                  {line.means}
+                  {line.openers && (
+                    <span className="word-openers">
+                      {draft
+                        ? (draft.length === 5 ? 'Enter to guess. Backspace to edit.' : 'Five letters, then Enter.')
+                        : <>Try {openerButton(line.openers[0])} or {openerButton(line.openers[1])}</>}
+                    </span>
+                  )}
+                </p>
+              )}
               {prank === 'timer' && (
                 <span className="prank-clock" key={seconds} aria-hidden="true">{seconds}</span>
               )}
