@@ -1,6 +1,7 @@
 import { Guide } from '@/components/Guide'
 import { pageMetadata } from '@/lib/seo'
-import { mark } from '@/lib/game'
+import { bluffLesson } from '@/lib/bluffLesson'
+import { BluffLesson } from './BluffLesson'
 import './faq.css'
 
 export const metadata = pageMetadata('/faq')
@@ -48,41 +49,40 @@ const FAQS = [
   },
 ] as const
 
-function Example({ corrected }: { corrected: boolean }) {
-  // Fix the fake tile for the lesson, independent of the daily puzzle and session seed.
-  const word = 'brawl'
-  const marks = mark(word, 'wrath')
-  const fake = word.indexOf('w')
-  return (
-    <div>
-      <strong>{corrected ? 'After your next guess' : 'What Norm shows'}</strong>
-      <div role="img" aria-label={corrected
-        ? 'BRAWL with R and A green, W corrected to yellow, B and L gray'
-        : 'BRAWL with R and A green, B, W and L gray'}>
-        {marks.map((color, i) => (
-          <span className="tile" data-mark={!corrected && i === fake ? 'miss' : color} data-lied={(corrected && i === fake) || undefined} key={i}>
-            {word[i]}
-          </span>
-        ))}
-      </div>
-    </div>
-  )
-}
-
 export default function FaqPage() {
   return (
     <Guide path="/faq" title="How to play Angry Words" questions={FAQS}
-      intro="Guess the angry five-letter word in six tries. Green means right spot, yellow means wrong spot and gray means no match. There’s one catch. Norm lies.">
-      <section>
+      intro="Find the angry five-letter word in six tries. Green means right spot, yellow means wrong spot and gray means no match. Norm can fake any of those colors.">
+      <section id="spot-the-lie">
         <h2>Can you spot the fake tile?</h2>
-        <p>Say the answer is <strong>WRATH</strong>. You open with IRATE and try BRAWL next. Norm turns the W gray.</p>
-        <div className="example-tiles">
-          <Example corrected={false} />
-          <Example corrected />
-        </div>
+        <BluffLesson examples={bluffLesson} />
+        <noscript>
+          <ul>
+            {bluffLesson.map(({ word, answer, explanation }) => (
+              <li key={word}><strong>{word.toUpperCase()} against {answer.toUpperCase()}.</strong> {explanation}</li>
+            ))}
+          </ul>
+        </noscript>
         <p>
-          Your next guess makes the W turn yellow. It belongs in the word, just somewhere else.
-          The red circle marks the tile Norm faked. On most days, only the newest row can fool you.
+          In Daily, tap a tile in the dashed row to call Norm’s bluff. Your next accepted guess
+          corrects the colors and circles the lie in red.
+        </p>
+      </section>
+      <section>
+        <h2>What can I trust in a real game?</h2>
+        <p>
+          Say you open with <strong>IRATE</strong> and the middle three tiles turn green.
+          You’ve got <strong>_RAT_</strong>. Norm can’t fake a green on the first guess.
+          Try <strong>WRATH</strong> to keep those three letters and test both ends.
+        </p>
+        <p>
+          Two copies of a letter can earn different colors. Try <strong>TAUNT</strong> against
+          <strong> FIGHT</strong>. The last T goes green first. That uses up the only T in
+          FIGHT, so the first T goes gray. Both tiles are telling the truth.
+        </p>
+        <p>
+          For your own guesses, put the greens you trust into the <a href="/five-letter-angry-words">word finder</a>.
+          On Wild Wednesday, keep an open mind about gray tiles. One letter stays hidden even after a correction.
         </p>
       </section>
       <section>

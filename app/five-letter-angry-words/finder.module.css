@@ -1,8 +1,7 @@
 .filter {
   display: grid;
-  grid-template-columns: minmax(0, 1fr) auto;
-  align-items: center;
-  gap: 8px 12px;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 12px 24px;
   margin: 1.25em 0;
   padding: 14px clamp(12px, 3vw, 20px);
   background: #fff2ba;
@@ -10,10 +9,11 @@
   border-radius: var(--wobble);
 }
 
-.filter label { font-weight: 800 }
-.filter span { text-align: center; font-weight: 600 }
-.filter p { grid-column: 1 / -1; font-size: .9em }
+.filter fieldset { padding: 0; border: 0; min-width: 0 }
+.filter label, .filter legend { display: block; font-weight: 800; padding: 0 0 6px }
+.filter p { margin-top: 6px; font-size: .9em }
 .filter input {
+  display: block;
   width: 100%;
   min-width: 0;
   height: 44px;
@@ -27,8 +27,32 @@
   text-transform: uppercase;
   letter-spacing: .13em;
 }
+.greens {
+  display: grid;
+  grid-template-columns: repeat(5, minmax(0, 1fr));
+  gap: 6px;
+}
+.greens input { padding: 0; text-align: center; letter-spacing: 0 }
+.greens input::placeholder { color: #746b60; opacity: 1; font-weight: 500 }
+.greens input:not(:placeholder-shown) { color: white; background: #286d39 }
+.summary {
+  grid-column: 1 / -1;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  font-weight: 700;
+}
 .filter button { padding: 0 12px; min-height: 44px }
 .filter button:disabled { opacity: .65 }
+
+@media (max-width: 690px) {
+  .filter { grid-template-columns: minmax(0, 1fr) }
+  .greens { gap: 4px; max-width: 290px }
+}
+
+@media (max-width: 350px) {
+  .filter { padding-inline: 8px }
+}
 
 .finder section ul {
   display: grid;

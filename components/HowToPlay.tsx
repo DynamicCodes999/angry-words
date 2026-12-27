@@ -33,7 +33,7 @@ export function HowToPlay({ menu = false, party = false }: { menu?: boolean; par
         <ul>
           <li><span className="tile" data-mark="hit">R</span> Right letter, right spot</li>
           <li><span className="tile" data-mark="near">A</span> Right letter, wrong spot</li>
-          <li><span className="tile" data-mark="miss">G</span> Not in the word</li>
+          <li><span className="tile" data-mark="miss">G</span> No match or an extra copy</li>
         </ul>
         <h3>When Norm lies</h3>
         <p>{party
@@ -73,6 +73,11 @@ export function HowToPlay({ menu = false, party = false }: { menu?: boolean; par
           <details className="rule-extra">
             <summary>Calling a bluff</summary>
             <p>Your next valid guess reveals the truth. Catch Norm on row two or three to block his next typing trick. A wrong call costs nothing.</p>
+            <p>
+              <a href="/faq#spot-the-lie" target="_blank" rel="noreferrer">
+                Practice spotting a lie<span className="sr-only"> (opens in a new tab)</span>
+              </a> without using a guess.
+            </p>
             <p>Keep typing through his tricks. You’ll see all five letters before you submit. Rage quit has a 50% chance of ending the game.</p>
           </details>
           <details className="rule-extra">

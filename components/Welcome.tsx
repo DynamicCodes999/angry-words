@@ -79,6 +79,36 @@ export function Welcome({ day, tally, onPlay, resume }: Props) {
           <Goals day={day} menu />
         </div>
       </div>
+      <nav className="play-guides" aria-label="Learn the games">
+        <a href="/faq">
+          <svg viewBox="0 0 40 40" aria-hidden="true">
+            <path fill="#f5c842" d="M5 7Q6 4 34 5Q37 6 36 33Q36 36 6 35Q3 34 5 7Z" />
+            <path strokeWidth="3.7" d="m12 26 7-15 8 15m-12-5h9" />
+            <path stroke="#c22a1d" strokeWidth="3.4" d="M23 3C1 1-6 39 22 37C40 36 44 6 22 5L16 6" />
+          </svg>
+          <strong>Spot the lie</strong>
+          <span>Norm rigged three practice rows. Can you catch him in all three?</span>
+        </a>
+        <a href="/five-letter-angry-words">
+          <svg viewBox="0 0 40 40" aria-hidden="true">
+            <path fill="#f5c842" d="m23 27 4-5 11 11q0 5-5 5Z" />
+            <path fill="#bee9f7" d="M3 16C3-2 30-1 30 16C30 34 2 34 3 16Z" />
+            <path strokeWidth="3.4" d="M13 22V10c12-1 10 8 0 7l8 6" />
+          </svg>
+          <strong>Word finder</strong>
+          <span>Got a green R? Lock it in place and search 45 angry guesses.</span>
+        </a>
+        <a href="/hot-head-guide">
+          <svg viewBox="0 0 40 40" aria-hidden="true">
+            <path fill="#ffcf39" d="M8 17C1-2 34-1 24 19q7 2 12-4c4 16-5 22-17 21C4 36 1 24 12 20Z" />
+            <path fill="#fb8a27" d="M11 14Q8 17 2 15Q4 24 15 19" />
+            <circle cx="13" cy="11" r="1.2" fill="currentColor" />
+            <path d="M17 25q7 1 11-2-1 7-9 7" />
+          </svg>
+          <strong>Hot Head guide</strong>
+          <span>Stuck with the duck? An angry guess lets you dodge the trap.</span>
+        </a>
+      </nav>
     </main>
   )
 }

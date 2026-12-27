@@ -15,17 +15,19 @@ export default function AngryWordGuide() {
       <section>
         <h2>Picking your next guess</h2>
         <p>
-          <strong>Start with IRATE.</strong> You’ll test three vowels and two common consonants.
-          If all five come back gray, try <strong>PUNCH</strong> to check five new letters.
+          <strong>Try IRATE first.</strong> It checks three vowels. If the whole row comes back
+          gray, PUNCH tests five fresh letters.
         </p>
         <p>
-          <strong>Keep a green R in place.</strong> If WRATH gives you a green R and a yellow A,
-          try <strong>ARGUE</strong>. The R stays second and the A moves from third to first.
+          <strong>Wait for the real colors.</strong> A dashed row still hides a lie.
+          Your next accepted guess <a href="/faq#spot-the-lie">reveals the fake tiles</a>.
+          On Wild Wednesday, one secret letter still looks gray after the correction.
         </p>
         <p>
-          A dashed row means Norm is still hiding a lie. Check it again after your next guess
-          before ruling out a letter. On Wild Wednesday, one secret letter stays gray even
-          after the correction.
+          <strong>Say WRATH comes back with a green R and a yellow A.</strong> Put R in box 2
+          and type A under Include letters. You’ll see four words. You’ve tried WRATH, and
+          IRATE and BRAWL both leave A in the same spot. Try <strong>ARGUE</strong> to move
+          A to the front and test G, U and E.
         </p>
       </section>
     </Guide>

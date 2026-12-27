@@ -298,11 +298,61 @@
   text-decoration-color: currentColor;
 }
 .daily-menu .intro { max-width: 34ch; text-wrap: balance }
+.play-guides {
+  grid-column: 1 / -1;
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  width: min(100%, 1070px);
+  gap: 4%;
+  padding-top: 12px;
+  border-top: 2px dashed #d4c3ab;
+}
+.play-guides a {
+  display: grid;
+  align-content: start;
+  align-items: center;
+  grid-template-columns: auto 1fr;
+  gap: 3px 12px;
+  padding: 4px;
+  text-align: left;
+  text-decoration: none;
+}
+.play-guides svg {
+  width: 34px;
+  grid-row: span 2;
+  align-self: start;
+  fill: none;
+  stroke: currentColor;
+  stroke-linejoin: round;
+  stroke-linecap: round;
+  stroke-width: 2.5;
+  rotate: -6deg;
+}
+.play-guides strong { font-size: 17px; text-decoration: underline #bda583; text-underline-offset: 4px }
+.play-guides a:hover strong { color: #a32116; text-decoration-color: currentColor }
+.play-guides span { font-size: 15px; color: #584941; text-wrap: pretty }
+@media (max-width: 980px), (max-height: 740px) {
+  .play-guides { gap: 0; padding-top: 6px }
+  .play-guides a {
+    display: flex;
+    gap: 7px;
+    justify-content: center;
+    min-height: 44px;
+    text-align: center;
+  }
+  .play-guides svg { width: 26px; align-self: center }
+  .play-guides strong { font-size: clamp(13px, 3.5vw, 16px) }
+  .play-guides span { display: none }
+}
+@media (max-width: 520px) {
+  .play-guides { grid-template-columns: 1fr 1fr 1.25fr }
+  .play-guides a { flex-direction: column; justify-content: start; gap: 3px; padding-inline: 0 }
+}
 @media (min-width: 800px) {
   .game.cover-menu.daily-menu {
-    grid-template-rows: auto 1fr;
-    gap: clamp(16px, 3svh, 40px) 3%;
-    padding-block: clamp(8px, 2svh, 26px) clamp(16px, 5svh, 68px);
+    grid-template-rows: auto 1fr auto;
+    gap: clamp(12px, 2svh, 30px) 3%;
+    padding-block: clamp(8px, 2svh, 26px) 8px;
   }
   .daily-menu .choices { min-width: 0; gap: clamp(18px, 3.2svh, 32px) }
   .daily-menu .cover { max-width: min(70svh, 600px) }
@@ -487,7 +537,7 @@ dialog button.close {
   .choices { gap: 12px }
   .intro { font-size: 16px }
   .menu .command { padding-block: 10px }
-  .game.cover-menu.daily-menu { gap: 11px }
+  .game.cover-menu.daily-menu { gap: 7px; padding-block: 4px }
   .daily-menu .cover { width: min(94%, 29svh) }
   .daily-menu .choices { gap: 10px }
   .daily-menu .menu { gap: 16px }
@@ -507,7 +557,7 @@ dialog button.close {
   .game.cover-menu.daily-menu {
     display: grid;
     grid-template-columns: minmax(0, 1fr) minmax(280px, 1.36fr);
-    grid-template-rows: auto 1fr;
+    grid-template-rows: auto 1fr auto;
     justify-items: center;
     padding-block: 0 8px;
     gap: 8px 14px;

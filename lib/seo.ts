@@ -24,11 +24,11 @@ export const pages = {
   },
   '/faq': {
     title: 'How to Play Angry Words – Tile Colors, Tricks & FAQ',
-    description: 'See how to catch Norm lying with a worked example. Learn which words count, how Heat and streaks work, and when the daily word resets.',
+    description: 'Catch Norm’s fake colors in three practice rows. Learn how repeated letters work, which guesses count and when the daily word resets.',
   },
   '/five-letter-angry-words': {
-    title: '45 Five-Letter Angry Words for Your First Guess | Angry Words',
-    description: 'Find a five-letter word for anger, a fight or a sharp reply. Browse 45 accepted guesses and learn how to choose a starting word for the Daily puzzle.',
+    title: 'Five-Letter Angry Words – Word Finder | Angry Words',
+    description: 'Search 45 accepted Daily guesses by letter and position. Try a worked example with WRATH to see how green and yellow tiles narrow your next guess.',
   },
   '/hot-head-guide': {
     title: 'How to Play Hot Head With Friends | Angry Words',

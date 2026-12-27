@@ -6,7 +6,7 @@ import { HAIR, INK, mustachePath } from './normArt'
 import './prank-effects.css'
 
 const LETTERS = [0, 1, 2, 3, 4]
-const SPOKEN: Record<Mark, string> = { hit: 'right spot', near: 'wrong spot', miss: 'not in the word' }
+const SPOKEN: Record<Mark, string> = { hit: 'right spot', near: 'wrong spot', miss: 'gray, no match' }
 
 /** The keyboard and the draft wear the same disguise. Keep the letter
  * available to screen readers without changing the value of the key. */

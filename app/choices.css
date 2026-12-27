@@ -11,7 +11,9 @@
   line-height: 1.3;
   padding-bottom: env(safe-area-inset-bottom);
 }
-.privacy-links > a, button.link.privacy-button {
+.privacy-links > a,
+button.link.privacy-button,
+:where(.privacy-links) > button.link.privacy-button:hover:not(:disabled) {
   display: inline-flex;
   align-items: center;
   justify-content: center;
