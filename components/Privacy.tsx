@@ -1,6 +1,6 @@
 'use client'
 
-import { InstagramButton } from './InstagramButton'
+import { SocialLinks } from './SocialLinks'
 import { usePathname } from 'next/navigation'
 import { createContext, useContext, useEffect, useRef, useState, type ReactNode } from 'react'
 import { clearPlayerOutfitMemory } from '@/lib/outfitStore'
@@ -258,7 +258,7 @@ export function PrivacyButton({ label = 'Privacy settings' }: { label?: string }
 export function PrivacyLinks() {
   return (
     <footer className="privacy-links">
-      <InstagramButton />
+      <SocialLinks />
       <a href="/faq">FAQ</a>
       <a href="/privacy" target="_blank" rel="noreferrer">Privacy policy<span className="sr-only"> (opens in a new tab)</span></a>
       <PrivacyButton />

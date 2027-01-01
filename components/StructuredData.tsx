@@ -1,6 +1,6 @@
 import { headers } from 'next/headers'
 import { jsonLd, pages, preview, site } from '@/lib/seo'
-import { INSTAGRAM_URL } from './InstagramButton'
+import { socialProfiles } from './SocialLinks'
 
 export async function StructuredData({ nodes }: { nodes: object[] }) {
   const nonce = (await headers()).get('x-nonce') ?? undefined
@@ -16,7 +16,7 @@ export function GameSchema({ path }: { path: '/' | '/party' }) {
     '@id': site + '/#publisher',
     name: 'Angry Words',
     url: site + '/',
-    sameAs: [INSTAGRAM_URL],
+    sameAs: socialProfiles,
   }
   const website = {
     '@type': 'WebSite',

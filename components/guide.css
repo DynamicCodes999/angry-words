@@ -17,7 +17,7 @@
   text-underline-offset: 3px;
 }
 .game-guide a:hover { color: #a32116 }
-.game-guide .instagram-button { flex-shrink: 0; width: 40px; height: 40px; justify-content: center }
+.game-guide .social-links { gap: 8px }
 .game-guide header {
   display: grid;
   grid-template-columns: 1fr auto;

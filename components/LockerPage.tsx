@@ -26,7 +26,7 @@ import {
   type TrapId,
 } from '@/lib/shop'
 import { useBestStreak } from './Customize'
-import { InstagramButton } from './InstagramButton'
+import { SocialLinks } from './SocialLinks'
 import { Mark } from './Menu'
 import { usePrivacy } from './Privacy'
 import { useShop, useShopPersistence } from './Shop'
@@ -583,7 +583,7 @@ export function LockerPage({ from, initialTab = 'look' }: { from?: string; initi
               })}
             </ul>
           )}
-          <footer><InstagramButton /></footer>
+          <footer><SocialLinks /></footer>
         </div>
       </aside>
     </main>

@@ -1,6 +1,6 @@
 import { pageMetadata } from '@/lib/seo'
 import { headers } from 'next/headers'
-import { InstagramButton } from '@/components/InstagramButton'
+import { SocialLinks } from '@/components/SocialLinks'
 import { PrivacyButton } from '@/components/Privacy'
 import './privacy.css'
 
@@ -31,8 +31,8 @@ export default async function PrivacyPage() {
             </svg>
             Angry Words
           </a>
-          <InstagramButton />
           <PrivacyButton label="Privacy settings" />
+          <SocialLinks />
         </div>
         <article>
           <div className="policy-title">

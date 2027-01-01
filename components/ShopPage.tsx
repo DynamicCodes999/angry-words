@@ -27,7 +27,7 @@ import { useShop, useShopPersistence } from './Shop'
 import type { PreviewItem, ShopCue, ShopTab, ShopWorld } from './shopWorld'
 import * as sound from './sound'
 import { SoundButton } from './SoundButton'
-import { InstagramButton } from './InstagramButton'
+import { SocialLinks } from './SocialLinks'
 
 const TAB_QUIPS: Record<ShopTab, string> = {
   gear: "Try it on. The mirror’s free.",
@@ -730,7 +730,7 @@ export function ShopPage({ from, initialTab = 'gear' }: { from?: string; initial
           <p className="shop-note">
             Earn Heat in Daily, Practice, and Hot Head. Turn on saved stats or player settings to keep your stuff.
           </p>
-          <footer><InstagramButton /></footer>
+          <footer><SocialLinks /></footer>
         </div>
       </aside>
     </main>

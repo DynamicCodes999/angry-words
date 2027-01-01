@@ -11,7 +11,7 @@
   line-height: 1.3;
   padding-bottom: env(safe-area-inset-bottom);
 }
-.privacy-links > a,
+.privacy-links a,
 button.link.privacy-button,
 :where(.privacy-links) > button.link.privacy-button:hover:not(:disabled) {
   display: inline-flex;
@@ -24,14 +24,15 @@ button.link.privacy-button,
   gap: 5px;
   text-underline-offset: 3px;
 }
-.privacy-links > a:hover, button.link.privacy-button:hover:not(:disabled) { color: #991e14 }
-.privacy-links > a, .privacy-links > button { padding: 4px 2px }
-@media (max-width: 460px) {
-  .page .privacy-links { font-size: 12px; gap: 0 10px }
-  .page .privacy-links > :is(a, button) { padding-inline: 0 }
+.privacy-links a:hover, button.link.privacy-button:hover:not(:disabled) { color: #991e14 }
+.privacy-links a, .privacy-links > button { padding: 4px 2px }
+/* At the compact game breakpoint the footer shares the 480px board column. */
+@media (max-width: 1130px) {
+  .privacy-links .social-links { flex-basis: 100% }
 }
-@media (max-width: 370px) {
-  .page .privacy-links { display: grid; grid-template-columns: auto auto; gap: 0 16px; justify-items: center }
+@media (max-width: 460px) {
+  .privacy-links { font-size: 12px; gap: 0 10px }
+  .privacy-links :is(a, button) { padding-inline: 0 }
 }
 .page:has(.fire:not([data-rage=""])) .privacy-links {
   background: #fffbef;
@@ -40,7 +41,13 @@ button.link.privacy-button,
   border: 2px solid;
   border-radius: var(--wobble-small);
 }
-button.settings-button, button.sound-button, a.instagram-button {
+.social-links {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 16px;
+}
+button.settings-button, button.sound-button, a.social-button {
   display: inline-grid;
   place-items: center;
   flex: none;
@@ -55,24 +62,27 @@ button.settings-button, button.sound-button, a.instagram-button {
   text-decoration: none;
   transition: transform 0.12s ease, background 0.15s ease, color 0.15s ease;
 }
-a.instagram-button .instagram-icon {
+a.social-button svg {
   width: 23px;
   height: 23px;
 }
-a.instagram-button:hover {
-  background: linear-gradient(135deg, #ffd859 0%, #ff7a45 48%, #d62976 100%);
+.social-links .social-button:hover {
   color: #fff;
   transform: translateY(-1px);
 }
-a.instagram-button:active {
+a.instagram-button:hover {
+  background: linear-gradient(135deg, #ffd859 0%, #ff7a45 48%, #d62976 100%);
+}
+a.youtube-button:hover { background: var(--red) }
+.social-links .social-button:active {
   transform: translateY(1px);
 }
-a.instagram-link {
+a.social-link {
   display: inline-flex;
   align-items: center;
   gap: 5px;
 }
-a.instagram-link .instagram-icon {
+a.social-link svg {
   width: 17px;
   height: 17px;
   flex: none;

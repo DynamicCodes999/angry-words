@@ -1,5 +1,5 @@
 import { pages, site } from '@/lib/seo'
-import { InstagramButton } from './InstagramButton'
+import { SocialLinks } from './SocialLinks'
 import { StructuredData } from './StructuredData'
 import '@/app/privacy/privacy.css'
 import './guide.css'
@@ -54,7 +54,7 @@ export function Guide({ path, title, intro, children, questions }: Props) {
             <span aria-hidden="true">›</span>
             <span aria-current="page">{guides[path]}</span>
           </nav>
-          <InstagramButton iconOnly />
+          <SocialLinks iconOnly />
         </div>
         <article>
           <header>

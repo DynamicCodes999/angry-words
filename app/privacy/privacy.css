@@ -28,6 +28,7 @@
 }
 
 .policy-tools > a,
+.policy-tools .social-link,
 .policy-sheet button.privacy-button {
   display: inline-flex;
   align-items: center;
@@ -41,7 +42,7 @@
 
 .policy-tools > a svg { width: 1.2em }
 .policy-sheet .privacy-button svg { width: 1.2em; height: 1.2em; fill: none; stroke: currentColor; stroke-width: 2 }
-.policy-tools > a:hover { color: var(--red) }
+.policy-tools > a:hover, .policy-tools .social-link:hover { color: var(--red) }
 .policy-sheet button.privacy-button,
 .policy-sheet button.privacy-button:hover:not(:disabled) {
   padding: 6px clamp(8px, 2vw, 16px);
@@ -88,6 +89,9 @@
 .policy-sheet article a { text-underline-offset: 3px; font-weight: 650 }
 .policy-sheet article a:hover { color: #ae2219 }
 
+@media (max-width: 680px) {
+  .policy-page:not(.game-guide) .policy-tools .social-links { flex-basis: 100% }
+}
 @media (max-width: 350px) {
   .policy-tools .privacy-button svg { display: none }
 }
